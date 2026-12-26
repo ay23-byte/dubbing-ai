@@ -1,16 +1,35 @@
 # ARCHITECTURE
 
-Status: **Phase 01 (audit)** — this document describes (A) what exists today, verified by inspection,
-and (B) the target architecture that Phases 02–10 implement. Anything in (B) is a plan, not a claim
-of existing functionality.
+Status: **Phase 02 (containment)** — this document describes (A) what exists today, verified by
+inspection and tests, and (B) the target architecture that Phases 03–10 implement. Anything in (B)
+is a plan, not a claim of existing functionality. Section 1.1 describes the *pre-Phase-02* behaviour
+and is retained as the audit record; see `docs/AUDIT_PHASE_02.md` for what replaced it.
 
 ---
 
-## 1. As-built system (verified at commit `01a92d1`)
+## 1. As-built system (Phase 02 — current)
 
 ```
 Browser (React 19 SPA, Vite 7, Tailwind 4)
-   │  src/lib/api.ts  — fetch('/api/...') with no credentials, no auth header
+   │  src/lib/auth.ts   — Supabase passwordless session, access token in memory
+   │  src/lib/api.ts    — fetch('/api/...') + Authorization: Bearer <token>; typed errors
+   ▼
+Vercel serverless entrypoints (api/**/*.js — 3 lines each: wire a handler to the kernel)
+   ▼
+server/kernel.js  — config → CORS → method → auth → body → handler → one error envelope
+   ├── server/config.js      fail-closed env validation (CONFIG_INVALID)
+   ├── server/auth.js        token → identity (no identity from query/body)
+   ├── server/validation.js  Zod schemas + server-owned field rejection
+   ├── server/repository.js  ownership predicates on every query
+   └── server/deps.js        the only place the service-role client is created
+   ▼
+Supabase Postgres (RLS to be added in Phase 03) · Storage (Phase 04)
+```
+
+### 1.0 As-built before Phase 02 (audit record, commit `01a92d1`)
+
+```
+Browser → fetch('/api/...') with no credentials, no auth header
    ▼
 Vercel serverless functions (api/*.js, plain Node ESM)
    │  each handler imports api/db-client.js which instantiates the Supabase client
@@ -19,7 +38,7 @@ Vercel serverless functions (api/*.js, plain Node ESM)
 Supabase Postgres + Storage bucket "videos" (public URL)
 ```
 
-### 1.1 Actual data flow of a "dub"
+### 1.1 Data flow of a "dub" **before** Phase 02 (audit record)
 
 1. `CreateDubModal` collects a title, target language and source (sample / URL / 11 MB base64 upload).
 2. It writes a `projects` row and N `subtitles` rows whose text comes from
@@ -36,17 +55,19 @@ Supabase Postgres + Storage bucket "videos" (public URL)
 6. `CheckoutModal` takes raw card number/expiry/CVC into React state, waits 1.4 s, POSTs a
    `purchases` row with `status:'completed'` from the browser, then PUTs a wallet credit increment.
 
-**Conclusion: no part of the dubbing pipeline exists.** The product's central promise is simulated.
+**Conclusion (Phase 01): no part of the dubbing pipeline exists.** The product's central promise was
+simulated. Phase 02 deleted every mechanism above; the pipeline is still not implemented, but nothing
+fakes it any more, and the UI now reports `503 FEATURE_NOT_CONFIGURED` instead of progress.
 This is recorded as defects D-01 … D-12 in `docs/AUDIT_PHASE_01.md` and as requirements `DUB-*`,
 `UI-*`, `BIL-*` in the ledger.
 
-### 1.2 Why the current backend cannot be extended in place
+### 1.2 Why the Phase 01 backend could not be extended in place
 
-| Constraint | Evidence | Consequence |
+| Constraint | Phase-01 evidence | Consequence (all addressed in P02 except the last three) |
 |---|---|---|
-| No authentication or tenancy | zero occurrences of `Authorization`/session verification under `api/`; identity is `?email=` / `body.user_email` | every record is world-readable and world-writable (IDOR) |
-| Service-role key on every request path | `api/db-client.js:4-8` | one handler bug = full database compromise |
-| Wildcard CORS | `Access-Control-Allow-Origin: *` in all 12 handlers | any website can drive the API |
+| No authentication or tenancy | zero occurrences of `Authorization`/session verification under `api/`; identity is `?email=` / `body.user_email` | every record was world-readable and world-writable (IDOR) |
+| Service-role key on every request path | `api/db-client.js:4-8` | one handler bug = full database compromise. Now confined to `server/deps.js` |
+| Wildcard CORS | `Access-Control-Allow-Origin: *` in all 12 handlers | any website could drive the API. Now an explicit allow-list, enforced at boot |
 | Serverless-only compute | `vercel.json`, `api/*.js` | no ffmpeg, no GPU, 4.5 MB body cap, no long-running jobs |
 | No queue/worker | none in repo | a real 10-minute transcription cannot run on this path |
 | No schema in repo | no migrations/SQL anywhere | the database cannot be created or versioned |

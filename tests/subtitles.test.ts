@@ -5,7 +5,7 @@ import {
   formatVttTime,
   generateSRT,
   generateVTT,
-} from '../src/lib/dubEngine';
+} from '../src/lib/subtitles';
 
 /**
  * These serialisers are the only part of the current "engine" that performs real work and that

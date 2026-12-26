@@ -4,32 +4,36 @@ AI video dubbing platform: upload a video, get it spoken in another language whi
 speaker's voice, the timing of the original delivery, and the background audio, with synchronised
 subtitles.
 
-> **Status: prototype under reconstruction.** The frontend (5 pages, custom video player, studio,
-> pricing) is real and is being preserved. The dubbing pipeline is **not yet real**: the current
-> code path uses a canned transcript with hand-written translations, a browser timer that fakes
-> progress, and a demo checkout that fakes payment. These are tracked as defects D-01…D-22 in
-> [`docs/AUDIT_PHASE_01.md`](docs/AUDIT_PHASE_01.md) and are being removed in Phase 02. Nothing in
-> this repository should be treated as production-ready until
+> **Status: containment complete (Phase 02), pipeline not yet implemented.** The invented
+> behaviour is gone: no canned transcript, no browser progress timer, no client-side credit
+> mutation, no demo checkout, no fabricated quality metrics. Every `/api/*` route now authenticates
+> a Supabase session token and scopes every read and write to that identity; unconfigured
+> integrations answer `503`/`501` instead of pretending to succeed. The dubbing worker itself
+> (ASR → MT → TTS → separation → mux) is Phase 05 work, so a job can be created but never advances
+> here. Nothing in this repository is production-ready until
 > [`docs/ACCEPTANCE_MATRIX.md`](docs/ACCEPTANCE_MATRIX.md) is fully `VERIFIED`.
 
 ## Quick start
 
 ```bash
 npm ci                 # lockfile-exact install (Node >= 22)
-cp .env.example .env.local   # optional today; required once auth/API work lands
+cp .env.example .env.local   # required for sign-in and for any /api/* route to serve
 npm run dev            # http://localhost:5173
 npm run verify         # typecheck + lint ratchet + tests + production build
 ```
 
-The SPA renders without a backend (pages degrade to empty/error states); the `/api/*` handlers
-require Supabase credentials and are unauthenticated today — see `docs/SECURITY.md`.
+The SPA renders without a backend (pages degrade to honest empty/error states). The `/api/*`
+handlers require `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` + `ALLOWED_ORIGINS` and reject every
+anonymous request with `401`; the app itself needs `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`
+for sign-in. Startup fails closed with `CONFIG_INVALID` rather than serving with a wildcard origin
+— see `docs/SECURITY.md`.
 
 ## Stack
 
 | Layer | Choice |
 |---|---|
 | Frontend | React 19 · TypeScript · Vite 7 · Tailwind CSS 4 · framer-motion · lucide-react · react-router 7 |
-| API (current) | Vercel-style Node serverless handlers in `api/` |
+| API (current) | Vercel-style Node serverless entrypoints in `api/` over a testable core in `server/` |
 | Persistence (current) | Supabase Postgres + Storage |
 | Pipelines (target) | Separate long-running worker with ffmpeg and ASR/MT/TTS provider adapters |
 | Tests | Vitest |
@@ -38,9 +42,10 @@ require Supabase credentials and are unauthenticated today — see `docs/SECURIT
 ## Repository layout
 
 ```
-api/            serverless HTTP handlers
+api/            thin serverless entrypoints (one file per route)
+server/         config, HTTP kernel, auth, repository, validation, handlers (unit-testable)
 src/            React app (pages/, components/, contexts/, lib/)
-tests/          Vitest suites; test-only fakes live in tests/fakes/ (none yet)
+tests/          Vitest suites; test-only fakes live in tests/fakes/ (never imported by src/ or api/)
 scripts/        tooling (lint ratchet)
 docs/           architecture, roadmap, ledger, acceptance matrix, security, deployment, audit
 ```
@@ -64,8 +69,9 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
 * `npm run typecheck` — app and test TypeScript projects.
 * `npm run lint:gate` — ESLint enforced through a committed debt budget
   (`docs/lint-baseline.json`); the budget may only shrink and must reach zero in Phase 08.
-* `npm test` — Vitest. Includes a guard that fails when **new** simulated output is added to
-  production code (`tests/simulation-debt.test.ts`).
+* `npm test` — Vitest. `tests/simulation-debt.test.ts` fails on **any** simulated output in
+  `src/`, `api/` or `server/`; `tests/security/` proves every route is authenticated and
+  ownership-scoped.
 * `npm run build` — production bundle.
 
 ## Licensing & model policy (summary)

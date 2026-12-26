@@ -1,22 +1,19 @@
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Guard test: production code must contain no simulated output (mission rule R1/R2).
+ * Guard test: production code must contain no simulated output (mission rules R1/R2).
  *
- * Phase 01 records the current amount of simulated behaviour in a committed budget
- * (`tests/fixtures/simulation-debt.json`). The gate fails when NEW simulated behaviour is added.
- * Phase 02 must drive every count to zero and delete this baseline file entirely.
- *
- * Regenerate the budget after removing (never after adding) simulated behaviour:
- *   UPDATE_DEBT_BASELINE=1 npx vitest run tests/simulation-debt.test.ts
+ * Phase 01 tracked this debt in `tests/fixtures/simulation-debt.json` because the counts were
+ * non-zero. Phase 02 removed every occurrence, so the budget file is gone and the gate is now
+ * absolute: a single occurrence fails the suite. Phase 08 keeps it that way.
  */
 
 const ROOT = join(import.meta.dirname, '..');
-const BASELINE_PATH = join(ROOT, 'tests', 'fixtures', 'simulation-debt.json');
-const SCANNED_DIRS = ['src', 'api'];
+const SCANNED_DIRS = ['src', 'api', 'server'];
 const SCANNED_EXTENSIONS = ['.ts', '.tsx', '.js', '.mjs'];
+const LEGACY_MODULES = ['src/lib/dubEngine.ts', 'src/contexts/WalletContext.tsx'];
 
 interface Rule {
   id: string;
@@ -68,18 +65,19 @@ const RULES: Rule[] = [
     req: 'UI-001',
     pattern: /Math\.random\(\)/g,
   },
+  {
+    id: 'SIM-008',
+    description: 'Reintroduced demo identity constant or the retired client-side engine module',
+    req: 'SEC-002/R1',
+    pattern: /\bDEMO_EMAIL\b|[\\/]dubEngine['"]/g,
+  },
 ];
 
 interface Finding {
   id: string;
   file: string;
   count: number;
-}
-
-interface Baseline {
-  generatedAt: string;
-  note: string;
-  findings: Finding[];
+  sample: string;
 }
 
 function listSourceFiles(dir: string): string[] {
@@ -97,71 +95,44 @@ function listSourceFiles(dir: string): string[] {
   return out;
 }
 
+const scannedFiles = SCANNED_DIRS.flatMap((dir) => listSourceFiles(dir));
+
 function scan(): Finding[] {
   const findings: Finding[] = [];
-  for (const file of SCANNED_DIRS.flatMap((dir) => listSourceFiles(dir))) {
+  for (const file of scannedFiles) {
     const relativePath = relative(ROOT, file).split(sep).join('/');
     const source = readFileSync(file, 'utf8');
     for (const rule of RULES) {
       const matches = source.match(rule.pattern);
-      if (matches && matches.length > 0) {
-        findings.push({ id: rule.id, file: relativePath, count: matches.length });
-      }
+      if (!matches) continue;
+      const first = source.slice(Math.max(0, source.search(rule.pattern) - 40), source.search(rule.pattern) + 60);
+      findings.push({ id: rule.id, file: relativePath, count: matches.length, sample: first.replace(/\s+/g, ' ') });
     }
   }
   return findings.sort((a, b) => a.id.localeCompare(b.id) || a.file.localeCompare(b.file));
 }
 
-const actual = scan();
+describe('no simulated output in production code', () => {
+  it('scans the production source tree (guards against a vacuous pass)', () => {
+    expect(scannedFiles.length).toBeGreaterThanOrEqual(40);
+    const relativePaths = scannedFiles.map((file) => relative(ROOT, file).split(sep).join('/'));
+    expect(relativePaths).toContain('src/lib/api.ts');
+    expect(relativePaths.some((path) => path.startsWith('api/'))).toBe(true);
+    expect(relativePaths.some((path) => path.startsWith('server/handlers/'))).toBe(true);
+  });
 
-describe('simulated-output debt budget', () => {
-  it('adds no new simulated behaviour to production code', () => {
-    const updating = process.env.UPDATE_DEBT_BASELINE === '1';
-
-    if (updating) {
-      writeFileSync(
-        BASELINE_PATH,
-        JSON.stringify(
-          {
-            generatedAt: new Date().toISOString(),
-            note: 'Simulated-output budget. May only shrink. Regenerate with UPDATE_DEBT_BASELINE=1.',
-            findings: actual,
-          },
-          null,
-          2,
-        ) + '\n',
-      );
-      return;
-    }
-
-    const baseline: Baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'));
-
-    const budget = new Map(baseline.findings.map((f) => [`${f.id}:${f.file}`, f.count]));
-    const regressions = actual.filter((f) => f.count > (budget.get(`${f.id}:${f.file}`) ?? 0));
-    const ruleFor = (id: string) => RULES.find((r) => r.id === id);
-
+  it('finds no simulated behaviour anywhere in src/ or api/', () => {
+    const findings = scan();
+    const ruleFor = (id: string) => RULES.find((rule) => rule.id === id);
     expect(
-      regressions.map(
-        (r) => `${r.id} (${ruleFor(r.id)?.description}) in ${r.file}: ${r.count} occurrence(s)`,
-      ),
-      'New simulated behaviour was introduced. Production code may not fake output (rule R1).',
+      findings.map((finding) => `${finding.id} (${ruleFor(finding.id)?.description}) in ${finding.file} ×${finding.count}: …${finding.sample}…`),
+      'Production code may not fake output (rule R1). Simulated behaviour belongs in a clearly identified test double.',
     ).toEqual([]);
   });
 
-  it('records a budget that matches the defect register', () => {
-    const baseline: Baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'));
-    const budgetedIds = new Set(baseline.findings.map((f) => f.id));
-
-    // Every rule that currently fires must be represented in the budget, so nothing is silently
-    // untracked, and the baseline cannot be emptied while the debt remains.
-    for (const finding of actual) {
-      expect(budgetedIds.has(finding.id), `${finding.id} missing from budget`).toBe(true);
-    }
-
-    const remaining = actual.reduce((sum, f) => sum + f.count, 0);
-    if (remaining > 0) {
-      // Deliberately informational: P02 shrinks this to zero and deletes the budget.
-      console.warn(`[simulation-debt] ${remaining} simulated-behaviour occurrence(s) still tracked.`);
+  it('keeps the retired simulation modules deleted', () => {
+    for (const module of LEGACY_MODULES) {
+      expect(existsSync(join(ROOT, module)), `${module} was deleted in Phase 02 and must not return`).toBe(false);
     }
   });
 });

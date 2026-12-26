@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BCP47, LANGUAGE_META } from '../src/lib/dubEngine';
+import { BCP47, LANGUAGE_META } from '../src/lib/languages';
 
 /**
  * Language metadata is consumed by the studio picker, the voice filter and (later) the pipeline's
