@@ -4,24 +4,24 @@ Single source of truth for requirement status. Vocabulary (`AGENTS.md` §3):
 `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `VERIFIED` · `BLOCKED` · `FAILED`.
 **`IMPLEMENTED` means code exists; `VERIFIED` means a test or executed check proves it.**
 
-Last updated: 2026-12-26 (end of Phase 02, CI verified).
+Last updated: 2026-12-26 (foundation complete and CI-verified: contracts, worker, migrations, containers, licence gate).
 
 ## Summary
 
 | Domain | Total | VERIFIED | IMPLEMENTED | IN_PROGRESS | NOT_STARTED | BLOCKED | FAILED |
 |---|---|---|---|---|---|---|---|
-| FND (foundation) | 7 | 5 | 1 | 0 | 1 | 0 | 0 |
+| FND (foundation) | 9 | 7 | 2 | 0 | 0 | 0 | 0 |
 | SEC (security) | 12 | 7 | 0 | 0 | 5 | 0 | 0 |
-| DAT (data) | 9 | 0 | 0 | 0 | 8 | 1 | 0 |
+| DAT (data) | 9 | 0 | 2 | 1 | 5 | 1 | 0 |
 | DUB (pipeline) | 16 | 0 | 0 | 1 | 7 | 8 | 0 |
 | CON (consent) | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
 | VOI (voices) | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
 | BIL (billing) | 8 | 0 | 0 | 0 | 7 | 1 | 0 |
 | UI (product UX) | 10 | 4 | 0 | 0 | 6 | 0 | 0 |
-| OPS (operations) | 7 | 0 | 0 | 0 | 7 | 0 | 0 |
+| OPS (operations) | 7 | 1 | 2 | 0 | 4 | 0 | 0 |
 | TST (test strategy) | 8 | 5 | 0 | 0 | 3 | 0 | 0 |
-| DOC (documentation) | 8 | 0 | 8 | 0 | 0 | 0 | 0 |
-| **Total** | 93 | 21 | 9 | 1 | 52 | 10 | 0 |
+| DOC (documentation) | 10 | 0 | 10 | 0 | 0 | 0 | 0 |
+| **Total** | 97 | 24 | 16 | 2 | 45 | 10 | 0 |
 
 ---
 
@@ -35,7 +35,9 @@ Last updated: 2026-12-26 (end of Phase 02, CI verified).
 | FND-004 | Runtime config validated at boot (typed env schema, fail fast, no secrets in client bundle) | P02 | `VERIFIED` | `server/config.js` validates env at boot: required `ALLOWED_ORIGINS` (no `*`), secret-shaped `VITE_*`/`NEXT_PUBLIC_*` names rejected (D-20), spend cap defaults to 0. Invalid config → `500 CONFIG_INVALID` with the problems listed (`tests/config.test.ts`, 11 tests). Executed in CI: push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) and PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build, plus post steps). |
 | FND-005 | Tracking documentation suite exists and is accurate | P01 | `IMPLEMENTED` | `AGENTS.md`, `docs/ARCHITECTURE.md`, `MASTER_ROADMAP.md`, `IMPLEMENTATION_LEDGER.md` (this), `ACCEPTANCE_MATRIX.md`, `SECURITY.md`, `DEPLOYMENT.md`, `AUDIT_PHASE_01.md`. |
 | FND-006 | Lint is enforced and cannot regress | P01 | `VERIFIED` | `scripts/lint-gate.mjs`: budget lowered **8/1 → 0/0**; `npm run lint:gate` reports `clean: 0 errors, 0 warnings`. Ratchet still fails on any new finding. Executed in CI: push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) and PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build, plus post steps). |
-| FND-007 | Local development datastore so the API runs and is testable without production credentials | P03 | `NOT_STARTED` | Required because the API currently cannot run at all without a live Supabase project (D-13). |
+| FND-008 | A dedicated media worker exists as its own deployable, with a validated config and its own tests | P01 | `VERIFIED` | `worker/` as its own deployable: config, logging, readiness, FFmpeg wrapper, Postgres queue, pipeline, adapters, health server, migration runner. 79 pytest tests + ruff clean locally and in CI; CI starts the process and asserts `/health` 200 with `/ready` 503 naming four checks. Provider adapters stay deliberately absent (rules R7/R8). CI runs [51958259260](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958259260) (push) and [51958265312](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958265312) (PR) at `08217ea` — all three jobs `success`: web/API gates, worker lint+tests+**startup probe**, container validation. |
+| FND-009 | Dependency licence inventory is generated from the installed tree and gated in CI | P01 | `VERIFIED` | `scripts/license-inventory.mjs` → `docs/DEPENDENCY_LICENSES.md` (221 npm + 23 Python packages). `--check` fails on AGPL/GPL/SSPL/BUSL/CC-BY-NC/unlicensed or an unrecorded Python dependency; runs in CI and in `tests/deploy-config.test.ts`. CI runs [51958259260](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958259260) (push) and [51958265312](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958265312) (PR) at `08217ea` — all three jobs `success`: web/API gates, worker lint+tests+**startup probe**, container validation. |
+| FND-007 | Local development datastore so the API runs and is testable without production credentials | P03 | `IMPLEMENTED` | `docker-compose.yml` provides Postgres 16, a one-shot `migrate` service, the API, the worker and the web dev server; `DATABASE_URL` is the only switch. Verified structurally by `scripts/validate-containers.mjs` (37 checks) — **not** executed here (no Docker daemon in this environment). |
 
 ## SEC — Security & authorization
 
@@ -58,13 +60,13 @@ Last updated: 2026-12-26 (end of Phase 02, CI verified).
 
 | ID | Requirement | Phase | Status | Evidence / note |
 |---|---|---|---|---|
-| DAT-001 | Versioned schema migrations reproduce the database from zero | P03 | `NOT_STARTED` | Defect D-13. Target schema: `ARCHITECTURE.md` §3. |
+| DAT-001 | Versioned schema migrations reproduce the database from zero | P03 | `IN_PROGRESS` | Migration runner (`worker/dubverse_worker/migrate.py`) with ordered application, checksum recording and drift detection, plus `db/migrations/0001_jobs_queue.sql` (queue + audit trail, RLS with no policies). **Remaining:** capture the existing application tables (projects, subtitles, wallets…) from the live schema into migrations — guessing them would be worse than not having them. |
 | DAT-002 | Row-level security policies per table with tests proving cross-tenant denial | P03 | `NOT_STARTED` | |
 | DAT-003 | Credits are an append-only ledger; balance is derived, never set by a client | P03 | `NOT_STARTED` | Defect D-06. |
-| DAT-004 | Job state machine enforced server-side; `job_events` append-only; clients read-only | P03 | `NOT_STARTED` | Defect D-02. |
+| DAT-004 | Job state machine enforced server-side; `job_events` append-only; clients read-only | P03 | `IMPLEMENTED` | Job state machine lives in SQL: `queued → running → succeeded|failed` with an attempt bound and lease (`CLAIM_SQL`/`FAIL_SQL`), append-only `job_events`, and no client endpoint that can write status or progress. Tests: `worker/tests/test_queue.py`, `tests/security/authz.test.ts`. |
 | DAT-005 | Subtitle records use integer milliseconds, are ordered, non-overlapping, validated on write | P03 | `NOT_STARTED` | Current schema uses float seconds and no validation. |
 | DAT-006 | Retention, deletion and export (GDPR-style) for media and consent artefacts | P09 | `NOT_STARTED` | |
-| DAT-007 | Development/test datastore reproducible without production credentials | P03 | `NOT_STARTED` | Same as FND-007. |
+| DAT-007 | Development/test datastore reproducible without production credentials | P03 | `IMPLEMENTED` | Same as FND-007: a throwaway local Postgres with the queue schema, no production credentials. Execution requires a Docker daemon (absent here). |
 | DAT-008 | Media objects carry sha256, bytes, duration, codec and owner metadata | P04 | `NOT_STARTED` | |
 | DAT-009 | Remote media / provider credential coupling | — | `BLOCKED` | Depends on decision D-1. |
 
@@ -139,9 +141,9 @@ Last updated: 2026-12-26 (end of Phase 02, CI verified).
 
 | ID | Requirement | Phase | Status |
 |---|---|---|---|
-| OPS-001 | Deployment topology documented and automated (web, API, worker, storage, DB) | P09 | `NOT_STARTED` |
-| OPS-002 | Structured logs with correlation ids, traces across API→queue→worker | P09 | `NOT_STARTED` |
-| OPS-003 | Health/readiness endpoints for API and worker | P09 | `NOT_STARTED` |
+| OPS-001 | Deployment topology documented and automated (web, API, worker, storage, DB) | P09 | `IMPLEMENTED` | Topology, ports, start commands and failure modes in `docs/DEPLOYMENT.md` §2.1–2.3; images (`Dockerfile`, `Dockerfile.api`, `web.Dockerfile`, `worker/Dockerfile`) and the compose stack are validated in CI. Image builds are unverified (no daemon). 
+| OPS-002 | Structured logs with correlation ids, traces across API→queue→worker | P09 | `IMPLEMENTED` | `server/log.js` and `worker/dubverse_worker/log.py` emit one JSON record per line with `requestId`/`correlationId`/`jobId` and redact secret-shaped fields. The API passes `correlationId` into the queued job (`X-Job-Id` returned); the worker logs it on claim/complete/fail. Tests: `tests/foundation.test.ts` (15), `worker/tests/test_log.py`, `worker/tests/test_worker.py`. End-to-end through a live queue is still unverified (no database here). 
+| OPS-003 | Health/readiness endpoints for API and worker | P09 | `VERIFIED` | API `GET /api/health` (liveness, dependency-free) + `GET /api/ready` (blocking: database, queue, auth; informational: pipeline, billing); worker `/health`, `/ready`, `/version`. Executed locally (API 200/503, worker 200/503) and in CI, where the worker is started and both endpoints asserted. CI runs [51958259260](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958259260) (push) and [51958265312](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958265312) (PR) at `08217ea` — all three jobs `success`: web/API gates, worker lint+tests+**startup probe**, container validation. 
 | OPS-004 | Backups + restore rehearsal (DB and media) | P09 | `NOT_STARTED` |
 | OPS-005 | Hard cost caps per month and per user, with kill-switch | P09 | `NOT_STARTED` |
 | OPS-006 | Incident runbooks (provider outage, queue backlog, bad model rollout) | P09 | `NOT_STARTED` |
@@ -172,3 +174,5 @@ Last updated: 2026-12-26 (end of Phase 02, CI verified).
 | DOC-006 | `docs/ACCEPTANCE_MATRIX.md` requirement → verification method | P01 | `IMPLEMENTED` |
 | DOC-007 | `docs/SECURITY.md` threat model, findings, policies | P01 | `IMPLEMENTED` |
 | DOC-008 | `docs/DEPLOYMENT.md` environments, topology, budget caps, release checklist | P01 | `IMPLEMENTED` |
+| DOC-009 | `docs/API_CONTRACT.md` — versioned API contract, error taxonomy and the worker's operational surface | P01 | `IMPLEMENTED` |
+| DOC-010 | `docs/DEPENDENCY_LICENSES.md` — generated dependency licence inventory, linked from the model registry | P01 | `IMPLEMENTED` |

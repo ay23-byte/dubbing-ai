@@ -1,0 +1,6 @@
+# Runtime dependencies, pinned exactly (rule R9). Regenerate the lock file with:
+#   python -m pip freeze --exclude-editable > requirements.lock.txt
+anyio==4.7.0  # pinned: 4.12 emits a DeprecationWarning through starlette's TestClient
+fastapi==0.115.6
+psycopg[binary]==3.2.3
+uvicorn==0.34.0

@@ -9,6 +9,8 @@
  *   - creation fails closed with 503 while no dubbing provider is configured, because a job that
  *     cannot be processed must never appear to be processing (rule R3).
  */
+import { z } from 'zod';
+import { arrayOf, okSchema, projectSchema } from '../contracts.js';
 import { conflict, HttpError, notConfigured, notFound, unprocessable } from '../http.js';
 import {
   assertOnlyKeys,
@@ -41,8 +43,12 @@ function pipelineNotConfiguredError() {
   );
 }
 
+// GET returns a list or one project; POST/PUT return one project; DELETE returns {ok:true}.
+const projectResponse = z.union([projectSchema, arrayOf(projectSchema), okSchema]);
+
 export const projectsRoute = {
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  response: projectResponse,
 
   async run(ctx) {
     const { req, repo, config, ownerEmail } = ctx;
@@ -87,7 +93,39 @@ export const projectsRoute = {
         stage: 'Queued — waiting for the dubbing worker',
         credits_used: 0,
       });
-      return { status: 201, body: project };
+
+      // Hand the work to the durable queue. The worker is the only consumer and the only writer of
+      // job progress, so a created project cannot be "advanced" by the browser (D-02).
+      let job;
+      try {
+        job = await repo.enqueueJob({
+          projectId: project.id,
+          ownerEmail,
+          correlationId: ctx.correlationId,
+          payload: {
+            project_id: project.id,
+            target_language: payload.target_language,
+            source_language: payload.source_language ?? 'en',
+            voice_id: payload.voice_id ?? null,
+            video_url: payload.video_url,
+          },
+        });
+      } catch (error) {
+        ctx.log?.error('job.enqueue_failed', { projectId: project.id, error });
+        throw new HttpError(
+          502,
+          'QUEUE_UNAVAILABLE',
+          `The project was saved (id ${project.id}) but could not be queued, so it will not be processed. ` +
+            'Operator action: apply db/migrations and check the queue (see /api/ready).',
+          { projectId: project.id },
+        );
+      }
+
+      return {
+        status: 201,
+        body: project,
+        headers: job?.id ? { 'X-Job-Id': String(job.id), 'X-Correlation-Id': ctx.correlationId } : undefined,
+      };
     }
 
     if (req.method === 'PUT') {

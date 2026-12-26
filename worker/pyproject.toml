@@ -1,0 +1,25 @@
+[project]
+name = "dubverse-worker"
+version = "0.1.0"
+description = "DubVerse media-processing worker: durable queue consumer, FFmpeg pipeline, provider adapters"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = ["error::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["dubverse_worker", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = [
+    # Docstrings are required on public modules/classes by review, not lint noise.
+    "RUF001",  # ambiguous unicode (we print "—" in messages)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]  # asserts are the point of tests

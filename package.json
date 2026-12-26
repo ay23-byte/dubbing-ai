@@ -15,7 +15,11 @@
     "lint:gate": "node scripts/lint-gate.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify": "npm run typecheck && npm run lint:gate && npm test && npm run build",
+    "dev:api": "node scripts/dev-api.mjs",
+    "containers:check": "node scripts/validate-containers.mjs",
+    "licenses": "node scripts/license-inventory.mjs",
+    "licenses:check": "node scripts/license-inventory.mjs --check",
+    "verify": "npm run typecheck && npm run lint:gate && npm test && npm run licenses:check && npm run build",
     "preview": "vite preview"
   },
   "dependencies": {

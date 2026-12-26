@@ -5,10 +5,12 @@
  * could mint unlimited dubbing minutes (D-06). Balances will be derived from an append-only ledger
  * written only by verified billing events (Phase 07, DAT-003/BIL-003).
  */
+import { walletSchema } from '../contracts.js';
 import { HttpError, notConfigured } from '../http.js';
 
 export const walletRoute = {
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  response: walletSchema,
 
   async run(ctx) {
     const { req, repo, config, ownerEmail } = ctx;

@@ -7,7 +7,8 @@
  *   - authentication                                   (SEC-002)
  *   - body limits and schema validation                (SEC-006)
  *   - one error envelope, no stack traces to clients   (SEC-009)
- *   - request correlation                              (OPS-002)
+ *   - request + job correlation                        (OPS-002)
+ *   - structured logs and response-contract checks     (OPS-002, FND-004)
  *
  * Handlers describe *what* they do; they never set headers or catch errors themselves.
  */
@@ -25,8 +26,11 @@ import {
 } from './http.js';
 import { createAuthenticator, requireIdentityEmail, TokenRejected } from './auth.js';
 import { RepositoryError } from './repository.js';
+import { API_VERSION, contractViolations } from './contracts.js';
+import { createLogger } from './log.js';
 
 const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const defaultLogger = createLogger({ service: 'dubbing-ai-api' });
 
 let cachedConfig = null;
 function defaultConfig() {
@@ -43,17 +47,26 @@ export function resetConfigCache() {
  * @param {{
  *   methods: string[],
  *   auth?: boolean,
+ *   response?: import('zod').ZodTypeAny,
  *   run: (ctx: any) => Promise<{status?: number, body?: unknown, headers?: Record<string,string>} | void>,
  * }} spec
- * @param {{ getConfig?: () => object, getDeps?: (config: object) => object }} options
+ * @param {{ getConfig?: () => object, getDeps?: (config: object) => object, logger?: object }} options
  */
 export function makeRoute(spec, options = {}) {
   const resolveConfig = options.getConfig ?? defaultConfig;
   const resolveDeps = options.getDeps;
+  const logger = options.logger ?? defaultLogger;
 
   return async function route(req, res) {
+    const startedAt = Date.now();
     const requestId = getRequestId(req);
+    // One identifier for the whole cause-and-effect chain: the API passes it to the queue and the
+    // worker logs it with the job, so a support ticket maps to exactly one request (OPS-002).
+    const correlationId = requestId;
     res.setHeader('X-Request-Id', requestId);
+    res.setHeader('X-Correlation-Id', correlationId);
+    res.setHeader('X-API-Version', API_VERSION);
+    const log = logger.child({ requestId, correlationId });
 
     let config;
     try {
@@ -61,11 +74,11 @@ export function makeRoute(spec, options = {}) {
     } catch (error) {
       applyBaseHeaders(res);
       if (error instanceof ConfigError) {
-        console.error('[config] invalid configuration', { requestId, problems: error.problems });
+        log.error('config.invalid', { problems: error.problems });
         sendError(res, 500, 'CONFIG_INVALID', 'Server configuration is invalid', requestId, error.problems);
         return;
       }
-      console.error('[config] unexpected failure', { requestId, message: error?.message });
+      log.error('config.failure', { error });
       sendError(res, 500, 'INTERNAL', 'Unexpected server error', requestId);
       return;
     }
@@ -104,6 +117,8 @@ export function makeRoute(spec, options = {}) {
         deps,
         repo: deps.repository,
         requestId,
+        correlationId,
+        log,
         user: null,
         ownerEmail: null,
         body: undefined,
@@ -124,22 +139,54 @@ export function makeRoute(spec, options = {}) {
       if (BODY_METHODS.has(req.method)) ctx.body = await readJsonBody(req);
 
       const result = (await spec.run(ctx)) ?? {};
-      sendJson(res, result.status ?? 200, result.body ?? { ok: true }, result.headers);
+      const status = result.status ?? 200;
+      const body = result.body ?? { ok: true };
+
+      if (spec.response) {
+        const violations = contractViolations(spec.response, body);
+        if (violations.length > 0) {
+          log.error('response.contract_violation', {
+            route: req.url,
+            violations,
+            durationMs: Date.now() - startedAt,
+          });
+          sendError(res, 500, 'CONTRACT_VIOLATION', 'The server produced a response that violates its contract', requestId, {
+            violations,
+          });
+          return;
+        }
+      }
+
+      sendJson(res, status, body, result.headers);
+      log.info('request.completed', {
+        method: req.method,
+        path: String(req.url ?? '').split('?')[0],
+        status,
+        durationMs: Date.now() - startedAt,
+        userId: ctx.user?.id ?? null,
+      });
     } catch (error) {
       if (error instanceof HttpError) {
         sendError(res, error.status, error.code, error.message, requestId, error.details);
+        log.warn('request.rejected', {
+          method: req.method,
+          path: String(req.url ?? '').split('?')[0],
+          status: error.status,
+          code: error.code,
+          durationMs: Date.now() - startedAt,
+        });
         return;
       }
       if (error instanceof RepositoryError) {
-        console.error('[api] repository failure', {
-          requestId,
+        log.error('repository.failure', {
           operation: error.operation,
-          cause: error.cause?.message,
+          error: error.cause ?? error,
+          durationMs: Date.now() - startedAt,
         });
         sendError(res, 502, 'UPSTREAM_UNAVAILABLE', 'A data dependency is unavailable', requestId);
         return;
       }
-      console.error('[api] unhandled error', { requestId, message: error?.message, stack: error?.stack });
+      log.error('request.unhandled', { error, durationMs: Date.now() - startedAt });
       sendError(res, 500, 'INTERNAL', 'Unexpected server error', requestId);
     }
   };

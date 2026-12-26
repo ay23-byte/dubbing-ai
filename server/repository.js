@@ -48,6 +48,48 @@ export function createSupabaseRepository({ adminClient, publicClient }) {
   };
 
   return {
+    // ---------------------------------------------------------------- operations
+
+    /** Cheapest possible round-trip: used by /api/ready, never by a user-facing route. */
+    ping: () =>
+      admin('ping', async (db) => {
+        const { error } = await db.from('languages').select('id').limit(1);
+        if (error) throw new RepositoryError('ping', error);
+        return true;
+      }),
+
+    /** True when the durable job queue exists; the worker owns consumption (see worker/). */
+    queueReady: () =>
+      admin('queueReady', async (db) => {
+        const { error } = await db.from('jobs').select('id').limit(1);
+        if (error) {
+          // 42P01 / PGRST205 = relation not found in the exposed schema.
+          if (error.code === '42P01' || error.code === 'PGRST205') return false;
+          throw new RepositoryError('queueReady', error);
+        }
+        return true;
+      }),
+
+    enqueueJob: ({ projectId, ownerEmail, correlationId, payload = {} }) =>
+      admin('enqueueJob', async (db) =>
+        assertOk(
+          'enqueueJob',
+          await db
+            .from('jobs')
+            .insert({
+              project_id: projectId,
+              owner_email: ownerEmail,
+              correlation_id: correlationId,
+              payload,
+              kind: 'dub',
+              status: 'queued',
+              attempts: 0,
+            })
+            .select()
+            .single(),
+        ),
+      ),
+
     // ---------------------------------------------------------------- public catalogue
     listLanguages: () =>
       publicRead('listLanguages', async (db) =>

@@ -21,6 +21,10 @@ export default defineConfig(async ({ mode }) => {
   }
 
   const env = loadEnv(mode, process.cwd(), ['VITE_', 'NEXT_PUBLIC_']);
+
+  // Local/docker development: the SPA calls same-origin `/api/*`, so the dev server proxies those
+  // requests to the API service. Production needs no proxy — the platform routes /api itself.
+  const apiTarget = process.env.VITE_API_PROXY_TARGET || (mode === 'development' ? 'http://127.0.0.1:8787' : '');
   const processEnvDefines: Record<string, string> = {};
   for (const [key, value] of Object.entries(env)) {
     processEnvDefines[`process.env.${key}`] = JSON.stringify(value);
@@ -28,7 +32,14 @@ export default defineConfig(async ({ mode }) => {
 
   return {
     plugins,
-    server: { host: true, allowedHosts: true as const },
+    server: {
+      host: true,
+      allowedHosts: true as const,
+      // VITE_API_PROXY_TARGET wins (docker compose sets http://api:8787); default is the local API.
+      proxy: apiTarget
+        ? { '/api': { target: apiTarget, changeOrigin: false, secure: false } }
+        : undefined,
+    },
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     define: processEnvDefines,
   };
