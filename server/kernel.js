@@ -26,6 +26,9 @@ import {
 } from './http.js';
 import { createAuthenticator, requireIdentityEmail, TokenRejected } from './auth.js';
 import { RepositoryError } from './repository.js';
+import { AccessDenied, NotFound } from './tenancy.js';
+import { Conflict, StoreError } from './store-postgres.js';
+import { tooManyRequests } from './http.js';
 import { API_VERSION, contractViolations } from './contracts.js';
 import { createLogger } from './log.js';
 
@@ -99,6 +102,9 @@ export function makeRoute(spec, options = {}) {
       return;
     }
 
+    /** Declared outside the try: the error path attributes denials to the authenticated user. */
+    let ctx = null;
+
     try {
       if (!resolveDeps) throw new Error('Route was created without a dependency factory');
 
@@ -110,12 +116,14 @@ export function makeRoute(spec, options = {}) {
       }
       if (!deps || typeof deps !== 'object') throw notConfigured('Server data access');
 
-      const ctx = {
+      ctx = {
         req,
         res,
         config,
         deps,
         repo: deps.repository,
+        store: deps.store ?? null,
+        storage: deps.storage ?? null,
         requestId,
         correlationId,
         log,
@@ -123,17 +131,36 @@ export function makeRoute(spec, options = {}) {
         ownerEmail: null,
         body: undefined,
         query: req.query ?? {},
+        ip: clientIp(req),
       };
 
       if (spec.auth !== false) {
         if (!config.authConfigured) throw notConfigured('Authentication');
         try {
           ctx.user = await createAuthenticator({ verifyToken: deps.verifyToken })(req);
-          ctx.ownerEmail = requireIdentityEmail(ctx.user);
+          ctx.ownerEmail = ctx.user.email ?? null;
+          // Routes that still key ownership on the e-mail claim (legacy tables) must refuse a token
+          // without one; workspace-scoped routes do not need it and set `requireEmail: false`.
+          if (spec.requireEmail !== false && !ctx.ownerEmail) {
+            throw unauthorized('Authenticated user has no e-mail address; ownership cannot be proven');
+          }
         } catch (error) {
-          if (error instanceof TokenRejected) throw unauthorized('A valid session token is required');
+          if (error instanceof TokenRejected) {
+            // Distinguish "expired" from "invalid" so the client knows to refresh instead of
+            // asking the user to sign in again (both are 401, both say nothing about the token).
+            const code = error.code === 'TOKEN_EXPIRED' ? 'TOKEN_EXPIRED' : 'UNAUTHORIZED';
+            const message =
+              code === 'TOKEN_EXPIRED' ? 'Your session has expired; refresh it and retry' : 'A valid session token is required';
+            throw new HttpError(401, code, message);
+          }
           throw error;
         }
+      }
+
+      // Per-route rate limiting, evaluated after authentication so the bucket is per identity rather
+      // than per IP address behind a shared NAT.
+      if (spec.rateLimit) {
+        await applyRateLimit(spec.rateLimit, { ctx, res, requestId, log });
       }
 
       if (BODY_METHODS.has(req.method)) ctx.body = await readJsonBody(req);
@@ -177,6 +204,37 @@ export function makeRoute(spec, options = {}) {
         });
         return;
       }
+      if (error instanceof AccessDenied) {
+        log.warn('request.denied', {
+          method: req.method,
+          path: String(req.url ?? '').split('?')[0],
+          userId: ctx?.user?.id ?? null,
+          code: error.code,
+        });
+        sendError(res, 403, error.code, error.message, requestId);
+        return;
+      }
+      if (error instanceof NotFound) {
+        sendError(res, 404, error.code, error.message, requestId);
+        return;
+      }
+      if (error instanceof Conflict) {
+        sendError(res, 409, error.code, error.message, requestId);
+        return;
+      }
+      if (error?.name === 'ValidationError' && Array.isArray(error.fieldErrors)) {
+        sendError(res, 422, 'VALIDATION_FAILED', error.message, requestId, { fields: error.fieldErrors });
+        return;
+      }
+      if (error instanceof StoreError) {
+        log.error('store.failure', { code: error.code, error: error.cause ?? error });
+        if (error.code === 'INVALID_INPUT') {
+          sendError(res, 422, 'INVALID_INPUT', error.message, requestId);
+          return;
+        }
+        sendError(res, 500, 'INTERNAL', 'Unexpected server error', requestId);
+        return;
+      }
       if (error instanceof RepositoryError) {
         log.error('repository.failure', {
           operation: error.operation,
@@ -190,4 +248,37 @@ export function makeRoute(spec, options = {}) {
       sendError(res, 500, 'INTERNAL', 'Unexpected server error', requestId);
     }
   };
+}
+
+/** Client IP as the platform reports it; used only for anonymous rate-limit buckets and audit rows. */
+function clientIp(req) {
+  const forwarded = req.headers?.['x-forwarded-for'];
+  if (typeof forwarded === 'string') return forwarded.split(',')[0].trim().slice(0, 64);
+  return req.socket?.remoteAddress ?? null;
+}
+
+/**
+ * Fixed-window limiting backed by Postgres (`app.consume_rate_limit`). It fails *open* only when no
+ * store is configured (a route that does not touch the database cannot be limited there); a database
+ * error propagates, because silently dropping the limit is how an abuse window opens.
+ */
+async function applyRateLimit(spec, { ctx, res, requestId, log }) {
+  const store = ctx.deps?.store;
+  if (!store?.consumeRateLimit) {
+    log.warn('rate_limit.unavailable', { route: String(ctx.req.url ?? '') });
+    return;
+  }
+  const identity = spec.scope === 'ip' ? `ip:${ctx.ip ?? 'unknown'}` : `user:${ctx.user?.id ?? 'anon'}`;
+  const bucket = `${spec.name ?? String(ctx.req.url ?? '').split('?')[0]}:${identity}`;
+  const windowSeconds = spec.windowSeconds ?? 3600;
+  const result = await store.consumeRateLimit(bucket, windowSeconds, spec.limit);
+  if (!result) return;
+
+  res.setHeader('X-RateLimit-Limit', String(spec.limit));
+  res.setHeader('X-RateLimit-Remaining', String(result.remaining));
+  res.setHeader('X-RateLimit-Reset', new Date(result.reset_at).toISOString());
+  if (!result.allowed) {
+    log.warn('rate_limit.exceeded', { bucket, limit: spec.limit });
+    throw tooManyRequests('Too many requests; try again shortly');
+  }
 }

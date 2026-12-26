@@ -54,10 +54,51 @@ returns a shape that violates its contract produces `500 CONTRACT_VIOLATION` plu
 `POST /api/subtitles` and `POST /api/purchases` are refused (`405`): evidence of speech and evidence
 of payment may only be written by the pipeline and the payment webhook respectively.
 
+## Workspace-scoped routes (Phase 02)
+
+These are the routes new clients should use. Every one resolves the caller's role from
+`workspace_members` and answers `404` for a resource in a workspace the caller does not belong to
+(the existence of someone else's project is not confirmed). Unknown or server-owned fields in a body
+are a `422` with a `details.fields` list.
+
+| Method | Path | Min role | Success | Notes |
+|---|---|---|---|---|
+| GET | `/api/auth/session` | any (verified) | `200` `{user, workspaces[]}` | Profile + memberships + credit balance. Use this instead of trusting client state. |
+| GET | `/api/workspaces` | any (verified) | `200` `Workspace[]` | Only the caller's workspaces. |
+| POST | `/api/workspaces` | any (verified) | `201` `Workspace` | Creates workspace + owner membership + 15-minute grant transactionally. Rate limited per user. |
+| GET | `/api/workspace?id=` | viewer | `200` `Workspace` | |
+| PATCH | `/api/workspace` | admin | `200` `Workspace` | Body `{workspace_id, name}`. |
+| GET | `/api/workspace/members?workspace_id=` | viewer | `200` `Member[]` | |
+| PATCH | `/api/workspace/members` | admin | `200` `{ok:true}` | Body `{workspace_id, profile_id, role}`; `role: owner` is refused (`403`). |
+| DELETE | `/api/workspace/members` | admin (self: any) | `200` `{ok:true}` | Body `{workspace_id, profile_id}`; removing the owner is refused. |
+| GET | `/api/workspace/invites?workspace_id=` | admin | `200` `Invite[]` | Never contains the token or its hash. |
+| POST | `/api/workspace/invites` | admin | `201` `Invite & {token, accept_url}` | The raw token is returned exactly once. |
+| DELETE | `/api/workspace/invites?workspace_id=&id=` | admin | `200` `{ok:true}` | Revokes a pending invite. |
+| POST | `/api/invites/accept` | any (verified) | `200` `{ok:true, workspace_id}` | Body `{token}`; must match the caller's verified e-mail, single use, `409` when used/expired/revoked. |
+| GET | `/api/workspace/audit-logs?workspace_id=` | admin | `200` `AuditEntry[]` | `limit` 1–200, newest first. |
+| GET | `/api/workspace/projects?workspace_id=` | viewer | `200` `Project[]` | |
+| POST | `/api/workspace/projects` | editor | `201` `Project` | Body `{workspace_id, title, source_language?, target_language, consent_attested?}`. |
+| GET | `/api/workspace/project?id=` | viewer | `200` `Project` | `404` for a foreign project. |
+| DELETE | `/api/workspace/project` | editor | `200` `{ok:true}` | Soft delete + audit. |
+| GET | `/api/workspace/subtitles?id=` | viewer | `200` `Subtitle[]` | Integer milliseconds. |
+| GET | `/api/workspace/exports?workspace_id=` | viewer | `200` `Export[]` | |
+| GET | `/api/media?workspace_id=` | viewer | `200` `MediaAsset[]` | Metadata only, never a public URL. |
+| POST | `/api/media` | editor | `201` `MediaAsset` | `object_key` must start with `<workspace_id>/` → else `422`. |
+| POST | `/api/media/signed-url` | viewer | `200` `{url, expires_at, ttl_seconds, bucket}` | Body `{asset_id \| export_id, ttl_seconds?}`. TTL clamped 30–900 s (default 300); foreign asset → `404`. |
+| GET | `/api/account` | any (verified) | `200` `Profile` | |
+| PATCH | `/api/account` | any (verified) | `200` `Profile` | `display_name`, `locale`, `avatar_url`. |
+| DELETE | `/api/account` | any (verified) | `200` `{ok:true, deletion:{…, retention_days:30}}` | Marks the account; the token then gets `403`. |
+
+Rate limiting returns `429 RATE_LIMITED` with `X-RateLimit-Limit`, `X-RateLimit-Remaining` and
+`X-RateLimit-Reset`. Expired sessions return `401 TOKEN_EXPIRED` (refresh and retry) rather than the
+generic `401 UNAUTHORIZED`.
+
 ## Error taxonomy
 
 | Code | Status | Meaning |
 |---|---|---|
+| `TOKEN_EXPIRED` | 401 | The bearer token was valid but has expired; refresh it and retry. |
+| `RATE_LIMITED` | 429 | The per-identity window for this route is exhausted. |
 | `UNAUTHORIZED` | 401 | Missing/invalid session token. |
 | `FORBIDDEN` | 403 | Authenticated but not permitted. |
 | `NOT_FOUND` | 404 | Resource absent **or not owned by the caller** (never leak existence). |

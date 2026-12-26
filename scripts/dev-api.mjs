@@ -42,16 +42,29 @@ function resolveHandlerFile(pathname) {
   return join(API_DIR, ...rest) + '.js';
 }
 
-async function loadHandler(pathname) {
+/**
+ * Directories: `/api/workspace` may be served by `api/workspace.js` or `api/workspace/index.js`,
+ * mirroring how Vercel resolves a folder route.
+ */
+function candidateFiles(pathname) {
   const file = resolveHandlerFile(pathname);
-  if (!file) return null;
-  try {
-    const module = await import(pathToFileURL(file).href);
-    return typeof module.default === 'function' ? module.default : null;
-  } catch (error) {
-    if (error?.code === 'ERR_MODULE_NOT_FOUND') return null;
-    throw error;
+  if (!file) return [];
+  const segments = pathname.replace(/^\/+/, '').split('/').filter(Boolean);
+  const rest = segments.slice(1);
+  if (/^v\d+$/.test(rest[0])) rest.shift();
+  return [file, join(API_DIR, ...rest, 'index.js')];
+}
+
+async function loadHandler(pathname) {
+  for (const file of candidateFiles(pathname)) {
+    try {
+      const module = await import(pathToFileURL(file).href);
+      if (typeof module.default === 'function') return module.default;
+    } catch (error) {
+      if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+    }
   }
+  return null;
 }
 
 function readBody(req) {

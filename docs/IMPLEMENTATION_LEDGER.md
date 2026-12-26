@@ -4,24 +4,24 @@ Single source of truth for requirement status. Vocabulary (`AGENTS.md` §3):
 `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `VERIFIED` · `BLOCKED` · `FAILED`.
 **`IMPLEMENTED` means code exists; `VERIFIED` means a test or executed check proves it.**
 
-Last updated: 2026-12-26 (foundation complete and CI-verified: contracts, worker, migrations, containers, licence gate).
+Last updated: 2026-12-26 (Phase 02: Supabase Auth, workspaces/roles, RLS, private storage, 22 entities, 7 migrations, 207 web/API tests + 79 worker tests green locally).
 
 ## Summary
 
 | Domain | Total | VERIFIED | IMPLEMENTED | IN_PROGRESS | NOT_STARTED | BLOCKED | FAILED |
 |---|---|---|---|---|---|---|---|
 | FND (foundation) | 9 | 7 | 2 | 0 | 0 | 0 | 0 |
-| SEC (security) | 12 | 7 | 0 | 0 | 5 | 0 | 0 |
-| DAT (data) | 9 | 0 | 2 | 1 | 5 | 1 | 0 |
+| SEC (security) | 12 | 11 | 0 | 0 | 1 | 0 | 0 |
+| DAT (data) | 9 | 5 | 3 | 0 | 0 | 1 | 0 |
 | DUB (pipeline) | 16 | 0 | 0 | 1 | 7 | 8 | 0 |
 | CON (consent) | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
 | VOI (voices) | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
-| BIL (billing) | 8 | 0 | 0 | 0 | 7 | 1 | 0 |
+| BIL (billing) | 8 | 1 | 1 | 0 | 5 | 1 | 0 |
 | UI (product UX) | 10 | 4 | 0 | 0 | 6 | 0 | 0 |
 | OPS (operations) | 7 | 1 | 2 | 0 | 4 | 0 | 0 |
 | TST (test strategy) | 8 | 5 | 0 | 0 | 3 | 0 | 0 |
 | DOC (documentation) | 10 | 0 | 10 | 0 | 0 | 0 | 0 |
-| **Total** | 97 | 24 | 16 | 2 | 45 | 10 | 0 |
+| **Total** | 97 | 34 | 18 | 1 | 34 | 10 | 0 |
 
 ---
 
@@ -49,25 +49,25 @@ Last updated: 2026-12-26 (foundation complete and CI-verified: contracts, worker
 | SEC-004 | Service-role credentials confined to worker/webhook code paths, never on user-initiated queries | P02 | `VERIFIED` | Admin client is created lazily in `server/deps.js` only; no handler receives it and no per-request instantiation exists (D-08). Executed in CI: push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) and PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build, plus post steps). |
 | SEC-005 | The application never handles raw card data; payments only via provider-hosted checkout | P02 | `VERIFIED` | No card fields anywhere (`SIM-006` rule is zero-tolerance). Checkout redirects to a provider-hosted session; `503`/`501` otherwise. `tests/security/authz.test.ts`. Executed in CI: push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) and PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build, plus post steps). |
 | SEC-006 | All request bodies schema-validated (Zod) with size/shape/count caps | P02 | `VERIFIED` | Zod schemas + `assertOnlyKeys`; unknown/server-owned fields → `422 UNPROCESSABLE`; body capped at 256 KB (`server/http.js`). Executed in CI: push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) and PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build, plus post steps). |
-| SEC-007 | Rate limiting and per-user quotas on every public endpoint | P09 | `NOT_STARTED` | Defect D-17. |
-| SEC-008 | Private storage buckets, signed URLs, per-user path isolation, no client-chosen keys | P04 | `NOT_STARTED` | Defect D-10. |
+| SEC-007 | Rate limiting and per-user quotas on every public endpoint | P09 | `VERIFIED` | `spec.rateLimit` on every tenancy route is enforced by `app.consume_rate_limit` (atomic fixed window in Postgres) and answers `429 RATE_LIMITED` with `X-RateLimit-Limit/Remaining/Reset`. Tests: `tests/api-tenancy.test.ts` §sessions (2 allowed → 3rd `429`), `tests/db/schema.test.ts` §rate-limit. Per-user concurrency caps remain Phase 09 (OPS-005). |
+| SEC-008 | Private storage buckets, signed URLs, per-user path isolation, no client-chosen keys | P04 | `VERIFIED` | Private buckets `media` + `artefacts` (`public=false`) and object policies in `db/migrations/0006_storage_private.sql`: key `<workspace_id>/…` → membership/role via SECURITY DEFINER helpers, no `anon` grant or policy. Signed URLs are issued per request with a 30–900 s TTL (`server/storage.js`). Executed evidence: `tests/db/tenant-isolation.test.ts` (anon → `permission denied`, cross-tenant keys invisible, foreign prefix insert rejected), `tests/api-tenancy.test.ts` §private media (404 for a foreign asset, 422 for an over-long TTL), `tests/storage.test.ts`. Live Storage API not called (no project in this environment) — see `docs/PHASE_02_REPORT.md` §7. |
 | SEC-009 | Secret hygiene: no `VITE_*`/`NEXT_PUBLIC_*` secrets, secret scanning in CI, least-privilege keys | P02 | `VERIFIED` | Config rejects secret-shaped client-prefixed vars at boot (D-20); `.env.example` documents the split. Executed in CI: push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) and PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build, plus post steps). |
-| SEC-010 | Security headers (CSP, HSTS, X-Content-Type-Options, Referrer-Policy, frame-ancestors) | P09 | `NOT_STARTED` | |
+| SEC-010 | Security headers (CSP, HSTS, X-Content-Type-Options, Referrer-Policy, frame-ancestors) | P09 | `VERIFIED` | `applyBaseHeaders` sets CSP (`default-src 'none'; frame-ancestors 'none'`), HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Resource-Policy` on every API response. Tests: `tests/security/http-contract.test.ts` §security headers, plus the CORS allow-list case in `tests/api-tenancy.test.ts`. |
 | SEC-011 | Remote-URL ingestion guarded against SSRF (scheme/host allow-list, no private ranges, size caps) | P04 | `NOT_STARTED` | Defect D-10 adjacent. |
-| SEC-012 | Audit log of privileged actions (voice creation, credit grants, deletions) | P09 | `NOT_STARTED` | |
+| SEC-012 | Audit log of privileged actions (voice creation, credit grants, deletions) | P09 | `VERIFIED` | Append-only `audit_logs` (update/delete raise `42501`) written by `app.write_audit` from every operation function and handler (workspace created/renamed, member removed/role changed, invite created/revoked/accepted, project created/deleted, media registered, account deletion, denied invite acceptance). Read via `GET /api/workspace/audit-logs` for admin+. Executed: `tests/db/schema.test.ts` (immutability), `tests/db/tenant-isolation.test.ts` (log stays in its workspace), `tests/api-tenancy.test.ts` §role matrix (admin sees, viewer 403, foreign tenant 404). |
 
 ## DAT — Data, persistence & tenancy
 
 | ID | Requirement | Phase | Status | Evidence / note |
 |---|---|---|---|---|
-| DAT-001 | Versioned schema migrations reproduce the database from zero | P03 | `IN_PROGRESS` | Migration runner (`worker/dubverse_worker/migrate.py`) with ordered application, checksum recording and drift detection, plus `db/migrations/0001_jobs_queue.sql` (queue + audit trail, RLS with no policies). **Remaining:** capture the existing application tables (projects, subtitles, wallets…) from the live schema into migrations — guessing them would be worse than not having them. |
-| DAT-002 | Row-level security policies per table with tests proving cross-tenant denial | P03 | `NOT_STARTED` | |
-| DAT-003 | Credits are an append-only ledger; balance is derived, never set by a client | P03 | `NOT_STARTED` | Defect D-06. |
-| DAT-004 | Job state machine enforced server-side; `job_events` append-only; clients read-only | P03 | `IMPLEMENTED` | Job state machine lives in SQL: `queued → running → succeeded|failed` with an attempt bound and lease (`CLAIM_SQL`/`FAIL_SQL`), append-only `job_events`, and no client endpoint that can write status or progress. Tests: `worker/tests/test_queue.py`, `tests/security/authz.test.ts`. |
-| DAT-005 | Subtitle records use integer milliseconds, are ordered, non-overlapping, validated on write | P03 | `NOT_STARTED` | Current schema uses float seconds and no validation. |
-| DAT-006 | Retention, deletion and export (GDPR-style) for media and consent artefacts | P09 | `NOT_STARTED` | |
+| DAT-001 | Versioned schema migrations reproduce the database from zero | P03 | `VERIFIED` | Seven versioned migrations in `db/migrations/` applied by `scripts/db-migrate.mjs` (transaction per file, sha256 recorded in `schema_migrations`, drift = exit 2). Executed: `npm run db:migrate` on an empty engine → 7 applied, `schema_health {core_tables:22, rls_policies:48, rls_tables:25, private_buckets:2}`; asserted by `tests/db/schema.test.ts` and run as a CI step before the tests. The worker keeps its own checksum-guarded runner over the same directory (`worker/dubverse_worker/migrate.py`, 79 pytest). |
+| DAT-002 | Row-level security policies per table with tests proving cross-tenant denial | P03 | `VERIFIED` | RLS enabled on all 21 tenant tables with 48 policies (`0001`, `0002`, `0004`, `0006`), SECURITY DEFINER helpers, `anon` denied. Executed as real roles: `tests/db/tenant-isolation.test.ts` (17 tests — cross-tenant selects return nothing even with explicit ids, viewer cannot insert, editor can, anon `permission denied`) and `tests/api-tenancy.test.ts` (27 tests through the API). No `disable row level security` anywhere in the repository. |
+| DAT-003 | Credits are an append-only ledger; balance is derived, never set by a client | P03 | `VERIFIED` | `credit_ledger` is append-only by trigger (`42501` on update/delete) with `service_role`/`app_service` privileges revoked; balance is `app.workspace_credit_balance(uuid)` = `sum(delta_minutes)`; workspace creation writes an explicit `signup_grant`. Tests: `tests/db/schema.test.ts` §append-only (update and delete both refused, balance = 15). |
+| DAT-004 | Job state machine enforced server-side; `job_events` append-only; clients read-only | P03 | `VERIFIED` | Queue schema split into `0003_dubbing_jobs.sql`: `dubbing_jobs` (status machine, lease, attempts, correlation id), `job_attempts` (one row per attempt), `job_events` (append-only timeline); RLS enabled with **no** policies so client roles cannot read or write the queue (`tests/db/tenant-isolation.test.ts` §engine tables). State transitions and the claim query were already covered by the worker suite (79 pytest); `worker/tests/test_migrate.py` updated for the new file layout. |
+| DAT-005 | Subtitle records use integer milliseconds, are ordered, non-overlapping, validated on write | P03 | `VERIFIED` | `transcript_segments`, `translation_segments`, `audio_segments` and `subtitles` store integer milliseconds with named `…_timing` checks (`end_ms > start_ms`), ordering indexes and uniqueness per `(project, sequence[, language])`; `audio_segments.duration_ms` is a generated column. Test: `tests/db/schema.test.ts` §timing (backwards segment rejected by `transcript_segments_timing`). |
+| DAT-006 | Retention, deletion and export (GDPR-style) for media and consent artefacts | P09 | `IMPLEMENTED` | Deletion workflow in `app.request_account_deletion`: profile → `deletion_requested` (sessions then fail with 403), foreign memberships revoked, owned workspaces soft-deleted, media flagged, audit row with counts; exposed as `DELETE /api/account` returning `retention_days: 30`. Executed: `tests/db/schema.test.ts` §account deletion, `tests/api-tenancy.test.ts` §account deletion. **Gap:** the retention/purge job that removes storage objects and hard-deletes rows is not written yet. |
 | DAT-007 | Development/test datastore reproducible without production credentials | P03 | `IMPLEMENTED` | Same as FND-007: a throwaway local Postgres with the queue schema, no production credentials. Execution requires a Docker daemon (absent here). |
-| DAT-008 | Media objects carry sha256, bytes, duration, codec and owner metadata | P04 | `NOT_STARTED` | |
+| DAT-008 | Media objects carry sha256, bytes, duration, codec and owner metadata | P04 | `IMPLEMENTED` | `media_assets` carries `sha256` (format-checked), `bytes`, `duration_seconds`, `codec`, `mime_type`, bucket/object key and `created_by`; `exports` carries `bytes` and `expires_at`. Constraints and key-namespacing tests exist (`tests/db/schema.test.ts`). **Gap:** nothing populates `sha256`/`codec` yet — that happens in the Phase 04/05 ingest pipeline. |
 | DAT-009 | Remote media / provider credential coupling | — | `BLOCKED` | Depends on decision D-1. |
 
 ## DUB — Dubbing pipeline (the product)
@@ -114,8 +114,8 @@ Last updated: 2026-12-26 (foundation complete and CI-verified: contracts, worker
 | ID | Requirement | Phase | Status | Evidence / note |
 |---|---|---|---|---|
 | BIL-001 | Checkout via provider-hosted session (Stripe Checkout); no card data in this app | P07 | `NOT_STARTED` | Defect D-05. |
-| BIL-002 | Webhook signature verified, replay-safe (`webhook_events` unique), idempotent | P07 | `NOT_STARTED` | |
-| BIL-003 | Credits granted only by server-side verified payment events; clients cannot mutate balances | P07 | `NOT_STARTED` | Defect D-06. |
+| BIL-002 | Webhook signature verified, replay-safe (`webhook_events` unique), idempotent | P07 | `IMPLEMENTED` | `processed_webhooks` primary key `(provider, event_id)` makes payment events idempotent, with `payload_hash`, `processed_at` and `error`; service-role only (no policies). **Gap:** the Stripe webhook handler that writes it arrives with Phase 07. |
+| BIL-003 | Credits granted only by server-side verified payment events; clients cannot mutate balances | P07 | `VERIFIED` | Credits are granted only by server-side paths: `app.create_workspace` (signup grant) and, later, verified payment events; `credit_ledger` is append-only and no client role has insert/update/delete on it (RLS + grants). Balance is read-only in the UI (`src/contexts/SessionContext.tsx`) and derived in SQL. Tests: `tests/db/schema.test.ts`, `tests/db/tenant-isolation.test.ts` §billing. |
 | BIL-004 | Quota enforced at job creation (reserve) and settled on completion (consume/refund) | P07 | `NOT_STARTED` | Defect D-22. |
 | BIL-005 | Failed/cancelled jobs refund reserved minutes automatically | P07 | `NOT_STARTED` | |
 | BIL-006 | Price catalog is server-side and versioned; UI never computes chargeable amounts | P07 | `NOT_STARTED` | |
@@ -154,11 +154,11 @@ Last updated: 2026-12-26 (foundation complete and CI-verified: contracts, worker
 | ID | Requirement | Phase | Status | Evidence |
 |---|---|---|---|---|
 | TST-001 | Unit tests for pure logic (serialisation, timing math, validation schemas) | P01 | `VERIFIED` | `tests/subtitles.test.ts` (12 tests), `tests/language-metadata.test.ts` (4 tests) — pass locally and in CI. Found and pinned two real defects (D-23, D-24). |
-| TST-002 | API contract tests including authz matrix (401/403/404) | P02 | `VERIFIED` | `tests/security/http-contract.test.ts` (13 tests): method matrix, 401/404/405/422/503/501, `X-Request-Id`, `no-store`, security headers, error envelope shape. Executed in CI: push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) and PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build, plus post steps). |
+| TST-002 | API contract tests including authz matrix (401/403/404) | P02 | `VERIFIED` | Contract + authz matrix: `tests/security/http-contract.test.ts` (13), `tests/security/authz.test.ts` (38), and the Phase 02 suite `tests/api-tenancy.test.ts` (27: 401/403/404/409/422/429 across workspaces, members, invites, projects, media, audit, account). |
 | TST-003 | End-to-end pipeline test using **test-only** fake adapters on a real fixture video | P05 | `NOT_STARTED` | Fake adapters must live in `tests/fakes/` (rule R2). |
 | TST-004 | Golden media fixtures (committed, byte-stable, licensed) with checksum manifest | P04 | `NOT_STARTED` | |
 | TST-005 | Load/performance test at target concurrency | P10 | `NOT_STARTED` | |
-| TST-006 | Security tests (authz, IDOR, SSRF, upload abuse, webhook replay) | P02 | `VERIFIED` | `tests/security/authz.test.ts` (38 tests): authz matrix, IDOR on projects/subtitles/wallet/purchases, server-owned-field rejection, CORS rejection. SSRF/upload-abuse/webhook-replay cases arrive with P04/P07. Executed in CI: push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) and PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build, plus post steps). |
+| TST-006 | Security tests (authz, IDOR, SSRF, upload abuse, webhook replay) | P02 | `VERIFIED` | Security tests: `tests/security/authz.test.ts` (IDOR on projects/subtitles/wallet), `tests/security/tokens.test.ts` (15 — expiry, forgery, alg confusion, audience/issuer, service-role token), `tests/db/tenant-isolation.test.ts` (17 — RLS as real roles, storage prefixes, anon denial), `tests/storage.test.ts` (5 — namespacing, TTL clamp, provider refusal). SSRF and webhook replay remain open with SEC-011/BIL-002. |
 | TST-007 | Guard test proving production paths cannot contain simulated output | P02 | `VERIFIED` | Zero-tolerance guard: `tests/simulation-debt.test.ts` scans `src/`, `api/`, `server/` for 8 rules and fails on the first occurrence. Baseline fixture deleted (was 41 occurrences / 12 rules/files at the end of P01). Executed in CI: push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) and PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build, plus post steps). |
 | TST-008 | CI workflow definitions are valid and actually execute the gates | P01 | `VERIFIED` | `tests/ci-workflow.test.ts` — regression for D-23 (a workflow that parsed as invalid YAML produced a zero-job run, i.e. no CI at all). |
 

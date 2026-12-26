@@ -4,8 +4,12 @@ import {
   authConfigured,
   currentUserEmail,
   onAuthStateChange,
+  requestPasswordReset as requestPasswordResetLink,
   sendMagicLink,
+  signInWithPassword as passwordSignIn,
   signOut as signOutOfSession,
+  signUp,
+  updatePassword as setPassword,
 } from '../lib/auth';
 import { SessionCtx, type SessionValue } from './session-context';
 
@@ -97,6 +101,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [email]);
 
   const signIn = useCallback(async (address: string) => sendMagicLink(address), []);
+  const signInWithPassword = useCallback(async (address: string, password: string) => passwordSignIn(address, password), []);
+  const register = useCallback(async (address: string, password: string, name?: string) => signUp(address, password, name), []);
+  const requestPasswordReset = useCallback(async (address: string) => requestPasswordResetLink(address), []);
+  const updatePassword = useCallback(async (password: string) => setPassword(password), []);
 
   const signOut = useCallback(async () => {
     await signOutOfSession();
@@ -116,10 +124,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       walletLoading,
       walletError,
       signIn,
+      signInWithPassword,
+      register,
+      requestPasswordReset,
+      updatePassword,
       signOut,
       refreshWallet,
     }),
-    [email, ready, capabilities, capabilitiesError, wallet, walletLoading, walletError, signIn, signOut, refreshWallet],
+    [
+      email,
+      ready,
+      capabilities,
+      capabilitiesError,
+      wallet,
+      walletLoading,
+      walletError,
+      signIn,
+      signInWithPassword,
+      register,
+      requestPasswordReset,
+      updatePassword,
+      signOut,
+      refreshWallet,
+    ],
   );
 
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;

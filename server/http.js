@@ -21,6 +21,8 @@ export const notFound = (message = 'Not found') => new HttpError(404, 'NOT_FOUND
 export const conflict = (message, details) => new HttpError(409, 'CONFLICT', message, details);
 export const tooLarge = (message) => new HttpError(413, 'PAYLOAD_TOO_LARGE', message);
 export const unprocessable = (message, details) => new HttpError(422, 'UNPROCESSABLE', message, details);
+export const tooManyRequests = (message = 'Too many requests', details) =>
+  new HttpError(429, 'RATE_LIMITED', message, details);
 export const notConfigured = (feature) =>
   new HttpError(503, 'FEATURE_NOT_CONFIGURED', `${feature} is not configured on this deployment.`);
 

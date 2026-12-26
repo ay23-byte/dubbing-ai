@@ -21,6 +21,7 @@ export class ConfigError extends Error {
 /** Variables that must never be exposed to the browser. */
 export const SECRET_ENV_NAMES = [
   'SUPABASE_SERVICE_ROLE_KEY',
+  'SUPABASE_JWT_SECRET',
   'DATABASE_URL',
   'STRIPE_SECRET_KEY',
   'STRIPE_WEBHOOK_SECRET',
@@ -69,6 +70,8 @@ export function loadConfig(env = process.env) {
   const serviceRoleKey = (env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
   const anonKey = (env.SUPABASE_ANON_KEY ?? env.VITE_SUPABASE_ANON_KEY ?? '').trim();
 
+  const jwtSecret = (env.SUPABASE_JWT_SECRET ?? '').trim();
+  const databaseUrl = (env.DATABASE_URL ?? '').trim();
   const stripeSecretKey = (env.STRIPE_SECRET_KEY ?? '').trim();
   const stripeWebhookSecret = (env.STRIPE_WEBHOOK_SECRET ?? '').trim();
 
@@ -81,14 +84,28 @@ export function loadConfig(env = process.env) {
 
   const spendCapUsd = Number(env.MONTHLY_SPEND_CAP_USD ?? 0);
 
+  const authMode = (env.AUTH_MODE ?? '').trim();
+  if (authMode && !['supabase', 'disabled'].includes(authMode)) {
+    problems.push(`AUTH_MODE must be "supabase" or "disabled", got "${authMode}"`);
+  }
+  if (authMode === 'disabled' && env.NODE_ENV === 'production' && env.ALLOW_DISABLED_AUTH !== 'true') {
+    problems.push('AUTH_MODE=disabled is refused in production without ALLOW_DISABLED_AUTH=true (SEC-002)');
+  }
+
   return {
     allowedOrigins,
     supabaseUrl,
     serviceRoleKey,
     anonKey,
+    jwtSecret,
+    databaseUrl,
     // Capabilities: what this deployment can actually do right now.
     authConfigured: Boolean(supabaseUrl && serviceRoleKey && anonKey),
     databaseConfigured: Boolean(supabaseUrl && serviceRoleKey),
+    // The tenancy API needs a real SQL connection: Supabase's REST surface cannot run the
+    // transaction-scoped functions in db/migrations/0005.
+    tenancyConfigured: Boolean(databaseUrl),
+    storageConfigured: Boolean(supabaseUrl && serviceRoleKey),
     billingConfigured: Boolean(stripeSecretKey && stripeWebhookSecret),
     resendConfigured: Boolean(env.RESEND_API_KEY),
     providers,

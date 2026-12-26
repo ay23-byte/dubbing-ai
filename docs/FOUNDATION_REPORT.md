@@ -108,3 +108,12 @@ Phase 03 (data): capture the live application schema as migrations, add RLS poli
 cross-tenant denial tests, and make credits an append-only ledger. Phase 04 (media): private buckets,
 presigned uploads, SSRF-guarded ingest, real fixture media. Phase 05 (pipeline) needs the two
 decisions that are still open in `docs/ARCHITECTURE.md` §6: compute topology and a budget cap.
+
+---
+
+## Phase 02 (follow-up)
+
+Authentication, workspaces/roles, row-level security, private storage and the 22-entity schema are
+documented in `docs/PHASE_02_REPORT.md` and `docs/DATA_MODEL.md`. The foundation described above is
+unchanged; the API now additionally requires `DATABASE_URL` for the workspace-scoped routes, and CI
+installs the schema from zero before running the test suite.
