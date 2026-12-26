@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Clapperboard, Menu, Plus, X, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useWallet } from '../contexts/WalletContext';
+import { useSession } from '../contexts/session-context';
 
 const links = [
   { to: '/', label: 'Home' },
@@ -13,9 +13,10 @@ const links = [
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
-  const { wallet } = useWallet();
+  const { wallet, email } = useSession();
   const navigate = useNavigate();
   const credits = wallet ? Number(wallet.credits_minutes) : null;
+  const balanceLabel = !email ? 'Sign in' : credits === null ? '…' : `${credits} min`;
 
   return (
     <header className='sticky top-0 z-50 border-b border-white/10 bg-[#07070f]/85 backdrop-blur-xl'>
@@ -34,7 +35,7 @@ export default function Navbar() {
         <div className='hidden items-center gap-2.5 md:flex'>
           <button onClick={() => navigate('/pricing')} className='group flex items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1.5 pl-3 pr-1.5 text-sm text-white transition hover:border-fuchsia-400/40 hover:bg-white/10'>
             <Zap className='h-4 w-4 text-amber-300' />
-            <span className='font-semibold'>{credits === null ? '…' : credits + ' min'}</span>
+            <span className='font-semibold'>{balanceLabel}</span>
             <span className='flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition group-hover:scale-110'><Plus className='h-3.5 w-3.5 text-white' /></span>
           </button>
           <button onClick={() => navigate('/studio')} className='rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-fuchsia-500/25 transition hover:brightness-110'>Start dubbing</button>
@@ -50,7 +51,7 @@ export default function Navbar() {
               {links.map((l) => (
                 <NavLink key={l.to} to={l.to} onClick={() => setOpen(false)} className={({ isActive }) => 'block rounded-lg px-3 py-2.5 text-sm font-medium ' + (isActive ? 'bg-white/10 text-white' : 'text-slate-300')}>{l.label}</NavLink>
               ))}
-              <button onClick={() => { setOpen(false); navigate('/studio'); }} className='mt-2 w-full rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-3 text-sm font-semibold text-white'>Start dubbing — {credits === null ? '…' : credits + ' min left'}</button>
+              <button onClick={() => { setOpen(false); navigate('/studio'); }} className='mt-2 w-full rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-3 text-sm font-semibold text-white'>Open studio — {balanceLabel}</button>
             </div>
           </motion.div>
         )}

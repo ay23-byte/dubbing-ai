@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, BadgeCheck, Play, ShieldCheck, Square, Star } from 'lucide-react';
 import type { Voice } from '../lib/api';
-import { LANGUAGE_META, speakPreview, stopPreview } from '../lib/dubEngine';
+import { BCP47, LANGUAGE_META } from '../lib/languages';
+import { speakBrowserPreview, stopBrowserPreview } from '../lib/preview';
 
 interface Props { voice: Voice; onUse?: (v: Voice) => void; }
 
@@ -15,11 +16,11 @@ export default function VoiceCard({ voice, onUse }: Props) {
   const meta = LANGUAGE_META[voice.language_code];
   const initials = voice.name.split(' ').map((w) => w[0]).slice(0, 2).join('');
 
-  useEffect(() => () => { if (playing) stopPreview(); }, [playing]);
+  useEffect(() => () => { if (playing) stopBrowserPreview(); }, [playing]);
 
   const toggle = () => {
-    if (playing) { stopPreview(); setPlaying(false); }
-    else { speakPreview(voice.preview_text, voice.language_code); setPlaying(true); window.setTimeout(() => setPlaying(false), 9000); }
+    if (playing) { stopBrowserPreview(); setPlaying(false); }
+    else { speakBrowserPreview(voice.preview_text, voice.language_code, BCP47); setPlaying(true); window.setTimeout(() => setPlaying(false), 9000); }
   };
 
   return (
@@ -46,7 +47,7 @@ export default function VoiceCard({ voice, onUse }: Props) {
       <p className='mt-4 line-clamp-2 min-h-[2.5rem] text-[13px] leading-relaxed text-slate-300'>{voice.description}</p>
       <div className='mt-3 flex items-center justify-between border-t border-white/10 pt-3 text-xs text-slate-400'>
         <span className='flex items-center gap-1'><Star className='h-3.5 w-3.5 fill-amber-300 text-amber-300' /><span className='font-semibold text-white'>{Number(voice.rating).toFixed(1)}</span> · {formatUses(voice.uses_count)} dubs</span>
-        <span className='flex items-center gap-1 text-emerald-300'><ShieldCheck className='h-3.5 w-3.5' /> Licensed</span>
+        <span className='flex items-center gap-1 text-emerald-300'><ShieldCheck className='h-3.5 w-3.5' /> Licensed · browser preview</span>
       </div>
       {onUse && (
         <button onClick={() => onUse(voice)} className='mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/5 py-2.5 text-sm font-semibold text-white transition group-hover:bg-gradient-to-r group-hover:from-violet-500 group-hover:to-fuchsia-500'>Dub with {voice.name.split(' ')[0]} <ArrowRight className='h-4 w-4' /></button>

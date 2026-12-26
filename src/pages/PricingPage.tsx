@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Loader2, Sparkles, Zap } from 'lucide-react';
 import { api, type CreditPack, type Plan, type Purchase } from '../lib/api';
-import { useWallet } from '../contexts/WalletContext';
+import { useSession } from '../contexts/session-context';
 import CheckoutModal from '../components/CheckoutModal';
 
 type Billing = 'monthly' | 'yearly';
 
 export default function PricingPage() {
-  const { wallet, refresh } = useWallet();
+  const { wallet, email } = useSession();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [packs, setPacks] = useState<CreditPack[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
@@ -16,15 +16,37 @@ export default function PricingPage() {
   const [checkout, setCheckout] = useState<{ kind: 'plan' | 'pack'; item: Plan | CreditPack } | null>(null);
   const [calc, setCalc] = useState(120);
 
-  const fetchAll = async () => {
-    try {
-      const [pl, pa, pu] = await Promise.all([api.getPlans(), api.getPacks(), api.getPurchases()]);
-      setPlans(pl); setPacks(pa); setPurchases(pu);
-    } catch { /* noop */ } finally {
-      setLoading(false);
-    }
-  };
-  useEffect(() => { fetchAll(); }, []);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([api.getPlans(), api.getPacks()])
+      .then(([planList, packList]) => {
+        if (cancelled) return;
+        setPlans(planList);
+        setPacks(packList);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Purchase history is private data: it is only requested once an identity exists.
+  useEffect(() => {
+    if (!email) return undefined;
+    let cancelled = false;
+    api
+      .getPurchases()
+      .then((list) => {
+        if (!cancelled) setPurchases(list);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [email]);
 
   const recommendation = useMemo(() => {
     const covering = plans.filter((p) => p.credits_per_month >= calc).sort((a, b) => a.price_monthly - b.price_monthly)[0];
@@ -42,7 +64,11 @@ export default function PricingPage() {
         <div className='text-center'>
           <p className='inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/10 px-3.5 py-1.5 text-xs font-bold text-fuchsia-200'><Sparkles className='h-3.5 w-3.5' /> 1 credit = 1 dubbed minute · subtitles always included</p>
           <h1 className='mt-4 font-display text-3xl font-bold text-white sm:text-5xl'>Pay per minute.<br className='sm:hidden' /> Subscribe to scale.</h1>
-          <p className='mx-auto mt-3 max-w-xl text-[15px] text-slate-400'>Start with 25 free minutes (balance: <span className='font-bold text-amber-300'>{wallet ? Number(wallet.credits_minutes) : '…'} min</span>). Upgrade when your global audience takes off.</p>
+          <p className='mx-auto mt-3 max-w-xl text-[15px] text-slate-400'>
+            {email
+              ? <>Your balance: <span className='font-bold text-amber-300'>{wallet ? Number(wallet.credits_minutes) : '…'} min</span> — top up or subscribe when your global audience takes off.</>
+              : <>Sign in to see your balance. Minutes are billed against the measured duration of each completed dub.</>}
+          </p>
           <div className='mt-6 inline-flex rounded-2xl bg-white/5 p-1 text-sm font-bold'>
             <button onClick={() => setBilling('monthly')} className={'rounded-xl px-6 py-2.5 transition ' + (billing === 'monthly' ? 'bg-white text-slate-900' : 'text-slate-400')}>Monthly</button>
             <button onClick={() => setBilling('yearly')} className={'rounded-xl px-6 py-2.5 transition ' + (billing === 'yearly' ? 'bg-white text-slate-900' : 'text-slate-400')}>Yearly <span className='ml-1 rounded-full bg-emerald-400/20 px-2 py-0.5 text-[11px] text-emerald-300'>−20%</span></button>
@@ -122,7 +148,7 @@ export default function PricingPage() {
           </>
         )}
       </div>
-      {checkout && <CheckoutModal open={!!checkout} onClose={() => setCheckout(null)} kind={checkout.kind} item={checkout.item} billing={billing} onSuccess={() => { refresh(); fetchAll(); }} />}
+      {checkout && <CheckoutModal open={!!checkout} onClose={() => setCheckout(null)} kind={checkout.kind} item={checkout.item} billing={billing} />}
     </div>
   );
 }
