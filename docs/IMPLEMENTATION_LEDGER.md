@@ -4,13 +4,13 @@ Single source of truth for requirement status. Vocabulary (`AGENTS.md` §3):
 `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `VERIFIED` · `BLOCKED` · `FAILED`.
 **`IMPLEMENTED` means code exists; `VERIFIED` means a test or executed check proves it.**
 
-Last updated: 2026-12-26 (foundation complete: API contracts, worker, migrations, containers, licence gate).
+Last updated: 2026-12-26 (foundation complete and CI-verified: contracts, worker, migrations, containers, licence gate).
 
 ## Summary
 
 | Domain | Total | VERIFIED | IMPLEMENTED | IN_PROGRESS | NOT_STARTED | BLOCKED | FAILED |
 |---|---|---|---|---|---|---|---|
-| FND (foundation) | 9 | 5 | 4 | 0 | 0 | 0 | 0 |
+| FND (foundation) | 9 | 7 | 2 | 0 | 0 | 0 | 0 |
 | SEC (security) | 12 | 7 | 0 | 0 | 5 | 0 | 0 |
 | DAT (data) | 9 | 0 | 2 | 1 | 5 | 1 | 0 |
 | DUB (pipeline) | 16 | 0 | 0 | 1 | 7 | 8 | 0 |
@@ -18,10 +18,10 @@ Last updated: 2026-12-26 (foundation complete: API contracts, worker, migrations
 | VOI (voices) | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
 | BIL (billing) | 8 | 0 | 0 | 0 | 7 | 1 | 0 |
 | UI (product UX) | 10 | 4 | 0 | 0 | 6 | 0 | 0 |
-| OPS (operations) | 7 | 0 | 3 | 0 | 4 | 0 | 0 |
+| OPS (operations) | 7 | 1 | 2 | 0 | 4 | 0 | 0 |
 | TST (test strategy) | 8 | 5 | 0 | 0 | 3 | 0 | 0 |
 | DOC (documentation) | 10 | 0 | 10 | 0 | 0 | 0 | 0 |
-| **Total** | 97 | 21 | 19 | 2 | 45 | 10 | 0 |
+| **Total** | 97 | 24 | 16 | 2 | 45 | 10 | 0 |
 
 ---
 
@@ -35,8 +35,8 @@ Last updated: 2026-12-26 (foundation complete: API contracts, worker, migrations
 | FND-004 | Runtime config validated at boot (typed env schema, fail fast, no secrets in client bundle) | P02 | `VERIFIED` | `server/config.js` validates env at boot: required `ALLOWED_ORIGINS` (no `*`), secret-shaped `VITE_*`/`NEXT_PUBLIC_*` names rejected (D-20), spend cap defaults to 0. Invalid config → `500 CONFIG_INVALID` with the problems listed (`tests/config.test.ts`, 11 tests). Executed in CI: push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) and PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build, plus post steps). |
 | FND-005 | Tracking documentation suite exists and is accurate | P01 | `IMPLEMENTED` | `AGENTS.md`, `docs/ARCHITECTURE.md`, `MASTER_ROADMAP.md`, `IMPLEMENTATION_LEDGER.md` (this), `ACCEPTANCE_MATRIX.md`, `SECURITY.md`, `DEPLOYMENT.md`, `AUDIT_PHASE_01.md`. |
 | FND-006 | Lint is enforced and cannot regress | P01 | `VERIFIED` | `scripts/lint-gate.mjs`: budget lowered **8/1 → 0/0**; `npm run lint:gate` reports `clean: 0 errors, 0 warnings`. Ratchet still fails on any new finding. Executed in CI: push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) and PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build, plus post steps). |
-| FND-008 | A dedicated media worker exists as its own deployable, with a validated config and its own tests | P01 | `IMPLEMENTED` | `worker/` (config, readiness, FFmpeg wrapper, queue, pipeline, adapters, health, migrations). 79 pytest tests + `ruff` clean; process started and probed. Provider adapters are deliberately absent (rule R7/R8) and resolve to a fail-closed `MissingAdapter`. |
-| FND-009 | Dependency licence inventory is generated from the installed tree and gated in CI | P01 | `IMPLEMENTED` | `scripts/license-inventory.mjs` → `docs/DEPENDENCY_LICENSES.md` (221 npm + 23 Python packages), `--check` fails on AGPL/GPL/SSPL/BUSL/CC-BY-NC/unlicensed or an unrecorded Python dependency. CI step + `tests/deploy-config.test.ts`. |
+| FND-008 | A dedicated media worker exists as its own deployable, with a validated config and its own tests | P01 | `VERIFIED` | `worker/` as its own deployable: config, logging, readiness, FFmpeg wrapper, Postgres queue, pipeline, adapters, health server, migration runner. 79 pytest tests + ruff clean locally and in CI; CI starts the process and asserts `/health` 200 with `/ready` 503 naming four checks. Provider adapters stay deliberately absent (rules R7/R8). CI runs [51958259260](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958259260) (push) and [51958265312](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958265312) (PR) at `08217ea` — all three jobs `success`: web/API gates, worker lint+tests+**startup probe**, container validation. |
+| FND-009 | Dependency licence inventory is generated from the installed tree and gated in CI | P01 | `VERIFIED` | `scripts/license-inventory.mjs` → `docs/DEPENDENCY_LICENSES.md` (221 npm + 23 Python packages). `--check` fails on AGPL/GPL/SSPL/BUSL/CC-BY-NC/unlicensed or an unrecorded Python dependency; runs in CI and in `tests/deploy-config.test.ts`. CI runs [51958259260](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958259260) (push) and [51958265312](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958265312) (PR) at `08217ea` — all three jobs `success`: web/API gates, worker lint+tests+**startup probe**, container validation. |
 | FND-007 | Local development datastore so the API runs and is testable without production credentials | P03 | `IMPLEMENTED` | `docker-compose.yml` provides Postgres 16, a one-shot `migrate` service, the API, the worker and the web dev server; `DATABASE_URL` is the only switch. Verified structurally by `scripts/validate-containers.mjs` (37 checks) — **not** executed here (no Docker daemon in this environment). |
 
 ## SEC — Security & authorization
@@ -143,7 +143,7 @@ Last updated: 2026-12-26 (foundation complete: API contracts, worker, migrations
 |---|---|---|---|
 | OPS-001 | Deployment topology documented and automated (web, API, worker, storage, DB) | P09 | `IMPLEMENTED` | Topology, ports, start commands and failure modes in `docs/DEPLOYMENT.md` §2.1–2.3; images (`Dockerfile`, `Dockerfile.api`, `web.Dockerfile`, `worker/Dockerfile`) and the compose stack are validated in CI. Image builds are unverified (no daemon). 
 | OPS-002 | Structured logs with correlation ids, traces across API→queue→worker | P09 | `IMPLEMENTED` | `server/log.js` and `worker/dubverse_worker/log.py` emit one JSON record per line with `requestId`/`correlationId`/`jobId` and redact secret-shaped fields. The API passes `correlationId` into the queued job (`X-Job-Id` returned); the worker logs it on claim/complete/fail. Tests: `tests/foundation.test.ts` (15), `worker/tests/test_log.py`, `worker/tests/test_worker.py`. End-to-end through a live queue is still unverified (no database here). 
-| OPS-003 | Health/readiness endpoints for API and worker | P09 | `IMPLEMENTED` | API: `GET /api/health` (liveness, dependency-free) and `GET /api/ready` (blocking checks: database, queue, auth; informational: pipeline, billing). Worker: `/health`, `/ready`, `/version`. Executed locally: API `/api/health` 200 and `/api/ready` 503 with five named checks; worker `/health` 200 and `/ready` 503 with four named checks. CI starts the worker and asserts the same. 
+| OPS-003 | Health/readiness endpoints for API and worker | P09 | `VERIFIED` | API `GET /api/health` (liveness, dependency-free) + `GET /api/ready` (blocking: database, queue, auth; informational: pipeline, billing); worker `/health`, `/ready`, `/version`. Executed locally (API 200/503, worker 200/503) and in CI, where the worker is started and both endpoints asserted. CI runs [51958259260](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958259260) (push) and [51958265312](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958265312) (PR) at `08217ea` — all three jobs `success`: web/API gates, worker lint+tests+**startup probe**, container validation. 
 | OPS-004 | Backups + restore rehearsal (DB and media) | P09 | `NOT_STARTED` |
 | OPS-005 | Hard cost caps per month and per user, with kill-switch | P09 | `NOT_STARTED` |
 | OPS-006 | Incident runbooks (provider outage, queue backlog, bad model rollout) | P09 | `NOT_STARTED` |

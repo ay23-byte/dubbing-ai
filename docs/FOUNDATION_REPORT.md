@@ -67,6 +67,25 @@ system says so instead of simulating output.
 | Missing env is actionable | `WORKER_PORT=70000 python -m dubverse_worker` | exit `2`, stderr lists `WORKER_PORT must be between 1 and 65535` |
 | Migrations discovered | `pytest worker/tests/test_migrate.py` | `db/migrations/0001_jobs_queue.sql` parsed, checksummed, drift detected |
 
+### 2.1 CI evidence
+
+Three jobs, all executed at `08217ea`:
+
+* push run [51958259260](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958259260) — `success`
+* PR run [51958265312](https://github.com/ay23-byte/dubbing-ai/actions/runs/51958265312) — `success`
+
+| Job | Steps executed |
+|---|---|
+| Typecheck, lint ratchet, tests, licence inventory, build | 10 steps incl. simulation guard and licence gate — all `success` |
+| Worker lint, tests and startup (Python) | install pinned lock, `ruff check .`, `pytest tests`, **start the worker and assert `/health` 200 while `/ready` 503 with all four check names** — all `success` |
+| Docker configuration is valid | `npm ci`, then `scripts/validate-containers.mjs` (37 checks) — `success` |
+
+Two failures occurred before this point and were fixed rather than bypassed: the worker job ran
+`python -m dubverse_worker` from the repository root (package not importable there), and the container
+job parsed the compose file without installing the pinned YAML parser. Both fixes are in
+`.github/workflows/ci.yml`; the `grep -q`-in-a-pipefail-pipeline pitfall in the startup assertion was
+also removed.
+
 ## 3. Blockers and honest gaps
 
 1. **Docker is not installed in this environment.** The compose stack and images are validated
