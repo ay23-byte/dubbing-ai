@@ -312,6 +312,105 @@ export interface TranslationSegment {
   stale: boolean;
 }
 
+
+export interface VoiceClip {
+  id: number;
+  sequence: number | null;
+  start_ms: number;
+  end_ms: number;
+  /** The text this clip is meant to speak. */
+  text: string;
+  /** What was actually spoken after normalisation, in the script the voice reads. */
+  spoken_text: string | null;
+  speaker_label: string | null;
+  voice_label: string | null;
+  provider: string | null;
+  model: string | null;
+  language: string | null;
+  sample_rate: number | null;
+  status: 'pending' | 'ok' | 'flagged' | 'failed' | 'skipped';
+  /** Machine-readable reasons a reviewer was asked to listen, e.g. `silent`, `asr_noise_floor`. */
+  flags: string[];
+  qa: Record<string, unknown>;
+  peak: number | null;
+  rms: number | null;
+  clipping_ratio: number | null;
+  silence_ratio: number | null;
+  wer: number | null;
+  consistency: number | null;
+  clip_sha256: string | null;
+  bytes: number | null;
+  cached: boolean;
+  attempts: number;
+  regenerated: number;
+  /** True only when a machine measured this clip and it passed; a flagged clip is inspectable, not approved. */
+  verified: boolean;
+}
+
+export interface VoiceRun {
+  id: number;
+  status: 'running' | 'succeeded' | 'flagged' | 'failed';
+  language: string;
+  spoken_language: string | null;
+  tone: string;
+  emotion: string;
+  rate: number;
+  provider: string | null;
+  model: string | null;
+  voice_ids: string[];
+  segment_count: number;
+  ok_count: number;
+  flagged_count: number;
+  failed_count: number;
+  chars: number;
+  audio_ms: number;
+  cache_hits: number;
+  requests: number;
+  retries: number;
+  latency_ms: number | null;
+  cost_usd: number | null;
+  cost_status: 'known' | 'unknown' | 'free';
+  quality: Record<string, unknown>;
+  notes: string[];
+  /** Segment ids that still fail QA. A run with any of these is `failed`, not "shipped". */
+  unresolved: number[];
+  error_code: string | null;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface VoiceTrack {
+  project_id: number;
+  language: string;
+  clips: VoiceClip[];
+  latest_run: VoiceRun | null;
+  counts: {
+    clips: number;
+    ok: number;
+    flagged: number;
+    failed: number;
+    cached: number;
+    unverified: number;
+  };
+}
+
+export interface VoiceCapabilities {
+  languages: string[];
+  tones: string[];
+  emotions: string[];
+  providers: { id: string; configured: boolean; detail: string; voices: number; licence: string | null }[];
+  voices: {
+    id: string;
+    name: string;
+    language: string;
+    gender: string;
+    licence: string;
+    commercial_use: 'allowed' | 'requires_review' | 'not_allowed';
+  }[];
+  cloning: { status: string; detail: string };
+  note: string;
+}
+
 export interface TranslationRun {
   id: number;
   status: 'running' | 'succeeded' | 'flagged' | 'failed';
@@ -454,6 +553,45 @@ export const api = {
     tone?: string;
     glossary_id?: number;
   }) => request<QueuedJob>('/api/workspace/translations/regenerate', { method: 'POST', body }),
+
+  getVoiceTrack: (projectId: number | string, language: string, includeRuns = true) =>
+    request<VoiceTrack>(
+      `/api/workspace/voice?project_id=${encodeURIComponent(String(projectId))}` +
+        `&language=${encodeURIComponent(language)}` +
+        (includeRuns ? '&include_runs=true' : ''),
+    ),
+  getVoiceCapabilities: () => request<VoiceCapabilities>('/api/workspace/voice/capabilities'),
+  requestSynthesis: (body: {
+    project_id: number;
+    language: string;
+    tone?: string;
+    emotion?: string;
+    rate?: number;
+    voices?: Record<string, string>;
+    segment_ids?: number[];
+    regeneration_rounds?: number;
+    pronounce?: boolean;
+  }) => request<QueuedJob>('/api/workspace/voice/request', { method: 'POST', body }),
+  regenerateVoiceClips: (body: {
+    project_id: number;
+    language: string;
+    segment_ids?: number[];
+    only_flagged?: boolean;
+    tone?: string;
+    emotion?: string;
+  }) => request<QueuedJob>('/api/workspace/voice/regenerate', { method: 'POST', body }),
+  savePronunciation: (body: {
+    project_id: number;
+    language: string;
+    term: string;
+    spoken: string;
+    kind?: 'term' | 'phoneme' | 'literal';
+    note?: string;
+  }) =>
+    request<{ entry: { id: number }; message: string }>('/api/workspace/voice/pronunciation', {
+      method: 'POST',
+      body,
+    }),
 
   createCheckoutSession: (body: { kind: 'plan' | 'pack'; item_id: number; billing_cycle?: 'monthly' | 'yearly' }) =>
     request<{ url: string }>('/api/billing/checkout', { method: 'POST', body }),

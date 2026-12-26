@@ -4,6 +4,7 @@ anyio==4.7.0  # pinned: 4.12 emits a DeprecationWarning through starlette's Test
 av==18.1.1  # PyAV: libav* bindings, used when the ffmpeg binaries are absent (BSD-3-Clause)
 fastapi==0.115.6
 numpy==2.4.6  # signal analysis for VAD, RMS and MFCC (BSD-3-Clause)
+num2words==0.5.14  # digits -> words for en/es/fr/it/pt/ja in the voice normaliser (LGPL-2.1, unmodified library)
 pocketsphinx==5.1.1  # offline en-US ASR engine with its model in the wheel (BSD-2-Clause)
 psycopg[binary]==3.2.3
 uvicorn==0.34.0

@@ -16,7 +16,7 @@ def test_build_runtime_reports_readiness_and_never_claims_to_be_ready_when_uncon
 
     runtime = build_runtime(base_env)
     config, logger, readiness, pipeline_factory, queue = runtime[:5]
-    transcribe_factory, can_dub, translate_factory = runtime[5], runtime[6], runtime[7]
+    transcribe_factory, can_dub, translate_factory, synthesize_factory = runtime[5], runtime[6], runtime[7], runtime[8]
     report = readiness()
 
     assert config.database_url.startswith("postgresql://")
@@ -25,19 +25,28 @@ def test_build_runtime_reports_readiness_and_never_claims_to_be_ready_when_uncon
     # No providers, no ffmpeg in this environment: not ready, with reasons.
     assert report.ready is False
     names = set(report.as_dict()["checks"])
-    assert names == {"database", "ffmpeg", "asr", "mt", "spend_cap", "pipeline"}
+    assert names == {"database", "ffmpeg", "asr", "mt", "tts", "spend_cap", "pipeline"}
     # Transcription is required and missing; the full pipeline is reported but not blocking.
     assert report.as_dict()["checks"]["asr"]["ok"] is False
     assert report.as_dict()["checks"]["pipeline"]["required"] is False
     # Translation is informational: reported unavailable, but it does not make the worker unready.
     assert report.as_dict()["checks"]["mt"]["ok"] is False
     assert report.as_dict()["checks"]["mt"]["required"] is False
+    # Synthesis is informational in the same way, and says why it cannot run instead of pretending.
+    assert report.as_dict()["checks"]["tts"]["required"] is False
+    tts_check = report.as_dict()["checks"]["tts"]
+    if not tts_check["ok"]:
+        # When no voice model is installed the check must say what is missing, not merely be false.
+        assert "no TTS provider can run" in tts_check["detail"]
     # No ASR engine and no translation/synthesis: transcription cannot run and dubbing must not start.
     assert can_dub() is False
     with pytest.raises(WorkerError, match="ASR is not configured"):
         transcribe_factory()
     with pytest.raises(WorkerError, match="MT_PROVIDER|no transcript can be translated"):
         translate_factory()
+    # A synthesis runner needs the translated segments it speaks, so without a database it refuses too.
+    with pytest.raises(WorkerError, match="voice provider can run|DATABASE_URL"):
+        synthesize_factory()
 
 
 def test_main_exits_non_zero_with_the_problem_list(monkeypatch, capsys):
@@ -67,6 +76,7 @@ def test_a_transcribe_capable_worker_reports_ready_without_translation(base_env)
         transcribe_factory,
         can_dub,
         translate_factory,
+        synthesize_factory,
     ) = runtime
 
     report = readiness()
@@ -81,3 +91,6 @@ def test_a_transcribe_capable_worker_reports_ready_without_translation(base_env)
     # ... and the translation runner refuses, by name, instead of translating with nothing.
     with pytest.raises(WorkerError, match="MT_PROVIDER|no transcript can be translated"):
         translate_factory()
+    # Synthesis is always reported, and never silently absent: either it can speak, or it names the gap.
+    assert checks["tts"]["required"] is False
+    assert checks["tts"]["ok"] or "no TTS provider can run" in checks["tts"]["detail"]

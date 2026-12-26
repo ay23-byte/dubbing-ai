@@ -4,23 +4,30 @@ AI video dubbing platform: upload a video, get it spoken in another language whi
 speaker's voice, the timing of the original delivery, and the background audio, with synchronised
 subtitles.
 
-> **Status: real speech recognition (Phase 03) and a real translation stage (Phase 04); TTS,
-> separation and mux are not implemented.** Uploads are resumable, a source file is validated by its
-> bytes (not its name) and decoded in a sandboxed subprocess, and the transcript the UI shows is
-> recognition output persisted with word timings, per-segment confidence, provider/model provenance
-> and speaker labels — or nothing at all. The translation stage is a worker job with six providers, a
-> glossary, a length budget and a quality report; a translated line carries the flags that asked for a
-> human, and a review edit is attributed and kept in history. Silence produces an empty transcript
-> rather than fabricated text, an unconfigured engine releases the job instead of guessing, an
-> English-only engine refuses Hindi rather than transliterating it, and with `MT_PROVIDER` unset a
-> translation request answers `503` and queues nothing. **TTS → separation → mux remain Phase 05
-> work**, so a translation cannot yet become a dubbed track. Accuracy is measured, not claimed: see
+> **Status: real speech recognition (Phase 03), a real translation stage (Phase 04) and a real voice
+> engine (Phase 05); separation, mux and subtitles are not implemented.** Uploads are resumable, a
+> source file is validated by its bytes (not its name) and decoded in a sandboxed subprocess, and the
+> transcript the UI shows is recognition output persisted with word timings, per-segment confidence,
+> provider/model provenance and speaker labels — or nothing at all. Translation is a worker job with six
+> providers, a glossary, a length budget and a quality report; a translated line carries the flags that
+> asked for a human, and a review edit is attributed and kept in history. Synthesis renders those lines
+> with licensed Kokoro voices — one voice per speaker, normalised numbers and names, segment-level
+> caching, and independent QA that re-recognises English, measures clipping and silence, checks speaker
+> consistency and re-renders defective segments a bounded number of times, then reports what is still
+> wrong instead of shipping it. Fifteen real WAVs across English, Hindi, Hinglish, Japanese and Spanish
+> are committed under `docs/phase05/`. Silence produces an empty transcript rather than fabricated text,
+> an unconfigured engine releases the job instead of guessing, an English-only engine refuses Hindi
+> rather than transliterating it, and with `TTS_PROVIDER` unset a synthesis request answers `503` and
+> queues nothing. **Separation → mux remain Phase 05 work**, so a rendered track cannot yet become a
+> dubbed MP4. Accuracy is measured, not claimed: see
 > [`docs/PHASE_03_ASR_EVALUATION.md`](docs/PHASE_03_ASR_EVALUATION.md) (WER 0.21–0.50 on English;
-> Hindi/Hinglish/Japanese/Spanish recorded as *not executable*) and
-> [`docs/PHASE_04_MT_EVALUATION.md`](docs/PHASE_04_MT_EVALUATION.md) (one executed transliteration
-> pair; the four vendor pairs recorded as *not executable* with no score at all). Nothing in this
-> repository is production-ready until [`docs/ACCEPTANCE_MATRIX.md`](docs/ACCEPTANCE_MATRIX.md) is
-> fully `VERIFIED`.
+> Hindi/Hinglish/Japanese/Spanish recorded as *not executable*),
+> [`docs/PHASE_04_MT_EVALUATION.md`](docs/PHASE_04_MT_EVALUATION.md) (one executed transliteration pair;
+> the four vendor pairs recorded as *not executable* with no score at all) and
+> [`docs/PHASE_05_VOICE_EVALUATION.md`](docs/PHASE_05_VOICE_EVALUATION.md) (five languages rendered;
+> English intelligibility measured with a documented ASR noise floor; the other four report
+> `asr_unavailable` rather than a score). Nothing in this repository is production-ready until
+> [`docs/ACCEPTANCE_MATRIX.md`](docs/ACCEPTANCE_MATRIX.md) is fully `VERIFIED`.
 
 ## Quick start
 
@@ -104,8 +111,14 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
     measured numbers and the limits of what this environment could execute.
 11. [`docs/PHASE_03_ASR_EVALUATION.md`](docs/PHASE_03_ASR_EVALUATION.md) — generated WER/CER/RTF and
     timestamp checks per recording.
-12. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — versioned API contract, error taxonomy, worker surface.
-13. [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md) — generated dependency licence inventory.
+12. [`docs/PHASE_04_MT_EVALUATION.md`](docs/PHASE_04_MT_EVALUATION.md) — translation corpus results and
+    which pairs could not be executed.
+13. [`docs/PHASE_05_VOICE_EVALUATION.md`](docs/PHASE_05_VOICE_EVALUATION.md) — voice engine: 15 rendered
+    clips in five languages, QA measurements, and what no recogniser could verify.
+14. [`docs/phase05/models.md`](docs/phase05/models.md) — TTS model/licence registry, digests and how the
+    weights were obtained.
+15. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — versioned API contract, error taxonomy, worker surface.
+16. [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md) — generated dependency licence inventory.
 
 ## Quality gates
 
@@ -127,8 +140,10 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
 
 Verified 2026-12-26; full table with sources in `docs/ARCHITECTURE.md` §2.3.
 
-* **In use now:** PocketSphinx (BSD-2, en-US model bundled) as the offline engine, with
-  faster-whisper (MIT) and hosted Whisper available through configuration.
+* **In use now:** PocketSphinx (BSD-2, en-US model bundled) as the offline ASR engine, with
+  faster-whisper (MIT) and hosted Whisper available through configuration; **Kokoro-82M** (Apache-2.0,
+  q8 ONNX) for speech, with espeak-ng (GPL-3.0) used only to phonemise. Model digests, licences and the
+  route each weight was obtained by are in [`docs/phase05/models.md`](docs/phase05/models.md).
 * **Approved:** Whisper (MIT/Apache-2.0) for ASR, MADLAD-400 (Apache-2.0) for MT, Chatterbox
   (MIT, watermarked) for TTS/cloning, Kokoro (Apache-2.0) for preset voices, ffmpeg **LGPL** build.
 * **Forbidden in the production path:** NLLB-200 (CC-BY-NC-4.0), XTTS-v2 (CPoL non-commercial),

@@ -10,11 +10,11 @@ Model weights, datasets and media binaries are inventoried separately in
 
 * **Default-accepted (permissive):** MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD.
 * **Denied outright:** AGPL/GPL/SSPL/BUSL, `CC-BY-NC*`, and anything with no declared licence.
-* **Accepted with an explicit note (reviewed case by case):** MPL-2.0, CC-BY-4.0, LGPL-3.0, PSF-2.0, BlueOak-1.0.0, Python-2.0, Apache-2.0, Apache-2.0 OR BSD-2-Clause, MIT OR Apache-2.0, 0BSD, BSD-2-Clause.
+* **Accepted with an explicit note (reviewed case by case):** MPL-2.0, CC-BY-4.0, LGPL-3.0, LGPL-2.1, PSF-2.0, BlueOak-1.0.0, Python-2.0, Apache-2.0, Apache-2.0 OR BSD-2-Clause, MIT OR Apache-2.0, 0BSD, BSD-2-Clause.
 * CI runs `node scripts/license-inventory.mjs --check` and fails on any violation or any
   Python dependency missing from the inventory map.
 
-## Summary — 239 npm packages, 29 Python packages
+## Summary — 239 npm packages, 31 Python packages
 
 | Licence | npm |
 |---|---|
@@ -34,6 +34,7 @@ Model weights, datasets and media binaries are inventoried separately in
 * **MPL-2.0** — file-level copyleft; used unmodified as a dependency (lightningcss, certifi) (3 package(s))
 * **CC-BY-4.0** — data licence with attribution (caniuse-lite); attribution lives in this inventory (1 package(s))
 * **LGPL-3.0** — dynamic linking only (psycopg); no modified library is distributed
+* **LGPL-2.1** — imported unmodified as a library (num2words); no static linkage, no modified source, and the dependency is confined to the optional voice path
 * **PSF-2.0** — permissive (typing_extensions)
 * **BlueOak-1.0.0** — permissive; no attribution requirement (graceful-fs, glob matchers) (2 package(s))
 * **Python-2.0** — permissive; attribution required if redistributed (argparse) (1 package(s))
@@ -53,12 +54,14 @@ Model weights, datasets and media binaries are inventoried separately in
 | certifi | 2026.11.20 | MPL-2.0 |
 | cffi | 2.1.1 | MIT-0 |
 | click | 8.5.1 | BSD-3-Clause |
+| docopt | 0.6.2 | MIT |
 | fastapi | 0.115.6 | MIT |
 | h11 | 0.16.0 | MIT |
 | httpcore | 1.0.9 | BSD-3-Clause |
 | httpx | 0.28.1 | BSD-3-Clause |
 | idna | 3.22 | BSD-3-Clause |
 | iniconfig | 2.3.1 | MIT |
+| num2words | 0.5.14 | LGPL-2.1 |
 | numpy | 2.4.6 | BSD-3-Clause |
 | packaging | 26.4 | Apache-2.0 OR BSD-2-Clause |
 | pluggy | 1.7.0 | MIT |

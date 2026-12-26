@@ -1,0 +1,17 @@
+# Optional synthesis extras for the worker image (Phase 05).
+#
+# NOT installed by the base image and NOT part of worker/requirements.lock.txt: a deployment that only
+# transcribes or translates must not carry 200 MB of ONNX runtime. Install with:
+#   .venv/bin/pip install -r worker/requirements-tts.txt
+#
+# Licences and verdicts for every package here are recorded in docs/phase05/models.md, which is the audit for
+# this file (the licence gate reads the base lock only, so this list is reviewed by hand).
+kokoro-onnx==0.7.0        # Apache-2.0 wrapper; the Kokoro weights themselves are Apache-2.0
+onnxruntime==1.32.0       # MIT
+misaki[en]==0.9.4         # MIT — Japanese/phoneme front-end helpers
+pyopenjtalk-plus==0.4.1.post11  # MIT — Japanese phonemisation (pyopenjtalk itself does not build here)
+fugashi==1.5.2            # MIT
+jaconv==0.4.0             # MIT
+mojimoji==0.1.8           # MIT
+unidic-lite==1.0.8        # MIT-like dictionary data; full `unidic` breaks misaki's JAG2P
+espeakng-loader==0.2.4    # GPL-3.0, phonemiser data only — see the note in docs/phase05/models.md

@@ -674,6 +674,157 @@ export function createPostgresStore(db) {
       return job;
     },
 
+    // ---------------------------------------------------------------- voice runs (Phase 05)
+
+    /** Clips for one language, with the QA verdict a reviewer needs and the transcript timing. */
+    async listVoiceClips(actor, projectId, language) {
+      await requireActor(actor);
+      if (!/^\d+$/.test(String(projectId)) || typeof language !== 'string') return [];
+      return run(
+        `select a.id, a.start_ms, a.end_ms, a.voice_run_id, a.spoken_text, a.speaker_label, a.voice_label,
+                a.provider, a.model, a.language, a.sample_rate, a.status, a.flags, a.qa, a.peak, a.rms,
+                a.clipping_ratio, a.silence_ratio, a.wer, a.consistency, a.clip_sha256, a.bytes, a.cached,
+                a.attempts, a.regenerated, a.created_at,
+                coalesce(tr.text, ts.text) as text,
+                ts.sequence
+           from audio_segments a
+           join transcript_segments ts on ts.id = a.transcript_segment_id
+           left join translation_segments tr
+             on tr.transcript_segment_id = ts.id and tr.language = a.language
+          where a.project_id = $1 and a.language = $2
+          order by a.start_ms`,
+        [String(projectId), language],
+      );
+    },
+
+    async latestVoiceRun(actor, projectId, language) {
+      await requireActor(actor);
+      if (!/^\d+$/.test(String(projectId)) || typeof language !== 'string') return null;
+      return one(
+        `select id, status, language, spoken_language, tone, emotion, rate, provider, model, voice_ids,
+                segment_count, ok_count, flagged_count, failed_count, chars, audio_ms, cache_hits,
+                requests, retries, latency_ms, cost_usd, cost_status, quality, notes, unresolved,
+                error_code, error_message, created_at, completed_at
+           from voice_runs
+          where project_id = $1 and language = $2
+          order by created_at desc, id desc
+          limit 1`,
+        [String(projectId), language],
+      );
+    },
+
+    /**
+     * Queue a synthesis (or a selective regeneration).
+     *
+     * Only a job row is written; the worker decides whether it can speak and releases the job if no voice
+     * provider is configured (rule R3). `NO_TRANSLATION` is raised here because a project with nothing
+     * translatable into that language has nothing to say, and the caller deserves to know immediately
+     * rather than waiting for a worker to discover it.
+     */
+    async queueVoiceRun(actor, input, requestId, options = {}) {
+      await requireActor(actor);
+      const project = await one(
+        `select p.id, p.workspace_id, p.source_language,
+                (select count(*) from transcript_segments ts where ts.project_id = p.id) as transcript_segments,
+                (select count(*) from translation_segments tr
+                  where tr.project_id = p.id and tr.language = $2
+                    and tr.status in ('machine', 'flagged', 'edited')) as translated_segments
+           from projects p
+          where p.id = $1 and p.deleted_at is null`,
+        [String(input.projectId), String(input.language)],
+      );
+      if (!project) return null;
+      if (Number(project.transcript_segments) === 0) {
+        throw new StoreError('This project has no transcript to speak', { code: 'NO_TRANSCRIPT' });
+      }
+      const speaksSource = String(project.source_language ?? '').toLowerCase() === String(input.language).toLowerCase();
+      if (Number(project.translated_segments) === 0 && !speaksSource) {
+        throw new StoreError('This project has no translation in that language yet', { code: 'NO_TRANSLATION' });
+      }
+
+      const payload = {
+        kind: 'synthesize',
+        project_id: Number(input.projectId),
+        language: input.language,
+        tone: input.tone ?? 'neutral',
+        emotion: input.emotion ?? 'neutral',
+        rate: input.rate ?? 1,
+        intent: options.intent ?? 'synthesize',
+      };
+      if (input.voices && Object.keys(input.voices).length) payload.voices = input.voices;
+      if (Array.isArray(input.segmentIds) && input.segmentIds.length) payload.segment_ids = input.segmentIds;
+      if (input.onlyFlagged) payload.only_flagged = true;
+      if (Number.isInteger(input.regenerationRounds)) payload.regeneration_rounds = input.regenerationRounds;
+      if (input.pronounce) payload.pronunciations = true;
+
+      const job = await one(
+        `insert into dubbing_jobs (workspace_id, project_id, created_by, kind, status, payload, correlation_id)
+         values ($1, $2, $3, 'synthesize', 'queued', $4::jsonb, $5)
+         returning id, kind, status, stage, progress, created_at`,
+        [
+          project.workspace_id,
+          String(input.projectId),
+          actor,
+          JSON.stringify(payload),
+          requestId ?? `synthesize-${input.projectId}-${Date.now()}`,
+        ],
+      );
+      await run('select app.write_audit($1, $2, $3, $4, $5, $6, $7, $8)', [
+        actor,
+        project.workspace_id,
+        options.intent === 'regenerate' ? 'voice.regenerate_requested' : 'voice.requested',
+        'project',
+        String(input.projectId),
+        'success',
+        JSON.stringify({ job_id: job.id, language: input.language, tone: payload.tone, emotion: payload.emotion }),
+        requestId ?? null,
+      ]);
+      return job;
+    },
+
+    /**
+     * Save a pronunciation entry for a project's workspace.
+     *
+     * The workspace is resolved from the project here rather than trusted from the request: a caller can only
+     * add terminology to a tenant they can already edit, and one project cannot write into another's
+     * dictionary. The row is rejected by the database if it maps a term to itself (`0010_voice_engine.sql`).
+     */
+    async upsertPronunciation(actor, input) {
+      await requireActor(actor);
+      const project = await one(
+        'select id, workspace_id from projects where id = $1 and deleted_at is null',
+        [String(input.projectId)],
+      );
+      if (!project) return null;
+      const row = await one(
+        `insert into pronunciation_entries (workspace_id, language, term, spoken, kind, note, created_by)
+         values ($1, $2, $3, $4, $5, $6, $7)
+         on conflict (workspace_id, language, term) do update
+            set spoken = excluded.spoken, kind = excluded.kind, note = excluded.note, updated_at = now()
+         returning id, language, term, spoken, kind, note`,
+        [
+          project.workspace_id,
+          input.language,
+          input.term,
+          input.spoken,
+          input.kind ?? 'term',
+          input.note ?? null,
+          actor,
+        ],
+      );
+      await run('select app.write_audit($1, $2, $3, $4, $5, $6, $7, $8)', [
+        actor,
+        project.workspace_id,
+        'voice.pronunciation_saved',
+        'project',
+        String(input.projectId),
+        'success',
+        JSON.stringify({ language: input.language, term: input.term }),
+        null,
+      ]);
+      return row;
+    },
+
     // ---------------------------------------------------------------- resumable uploads (Phase 03)
     async createUploadSession(actor, input) {
       await requireActor(actor);
