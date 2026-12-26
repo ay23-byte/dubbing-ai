@@ -103,6 +103,65 @@ class MissingAdapter:
         self._fail()
 
 
+class TranslationAdapter:
+    """The dubbing pipeline's view of the Phase 04 translation engine.
+
+    `MtAdapter` speaks in `Segment`s; `mt.pipeline` speaks in `TranslationSegment`s with integer
+    millisecond timings and a quality report. This bridge converts between the two and *keeps* the report:
+    a translation that came back flagged is not quietly passed on as if it were clean -- the flag travels
+    with the segment so the caller can decide, and `last_outcome` exposes the whole run.
+    """
+
+    def __init__(self, chain: object, *, tone: str = "neutral", back_translation_chain: object = None):
+        self.chain = chain
+        self.back_translation_chain = back_translation_chain
+        self.tone = tone
+        self.name = chain.providers[0].name
+        self.model = chain.providers[0].model_name
+        self.last_outcome = None
+
+    def translate(self, segments: list[Segment], *, source: str, target: str) -> list[Segment]:
+        from .mt.pipeline import TranslationOptions, translate_segments
+        from .mt.types import TranslationSegment
+
+        if not segments:
+            return []
+        request = [
+            TranslationSegment(
+                segment_id=segment.index,
+                sequence=segment.index,
+                start_ms=int(round(segment.start_seconds * 1000)),
+                end_ms=max(int(round(segment.end_seconds * 1000)), int(round(segment.start_seconds * 1000)) + 1),
+                source_text=segment.source_text,
+                source_language=source,
+            )
+            for segment in segments
+        ]
+        outcome = translate_segments(
+            request,
+            TranslationOptions(
+                source_language=source,
+                target_language=target,
+                tone=self.tone,
+                back_translate=self.back_translation_chain is not None,
+            ),
+            chain=self.chain,
+            back_translation_chain=self.back_translation_chain,
+        )
+        self.last_outcome = outcome
+        by_id = {translated.segment_id: translated for translated in outcome.segments}
+        return [
+            Segment(
+                index=segment.index,
+                start_seconds=segment.start_seconds,
+                end_seconds=segment.end_seconds,
+                source_text=segment.source_text,
+                translated_text=(by_id.get(segment.index).text if segment.index in by_id else ""),
+            )
+            for segment in segments
+        ]
+
+
 @dataclass(frozen=True)
 class AdapterSet:
     asr: object
@@ -129,9 +188,10 @@ class AdapterSet:
 def resolve_adapters(config: WorkerConfig, *, env: dict | None = None) -> AdapterSet:
     """Build the adapter set for this deployment.
 
-    ASR has a real implementation (Phase 03): a configured `ASR_PROVIDER` that can actually run here
-    resolves to a live adapter. Everything else stays `MissingAdapter`, because no MT/TTS integration is
-    authorised yet — which is why a full dubbing job is still refused while a transcription job runs.
+    ASR has a real implementation (Phase 03) and translation a real one (Phase 04): a configured provider
+    that can actually run here resolves to a live adapter. TTS and separation stay `MissingAdapter` because
+    no integration exists for them yet — which is why a full dubbing job is still refused while a
+    transcription job or a translate job runs.
     """
     asr: object
     asr_name = config.providers.get("asr", "")
@@ -146,9 +206,22 @@ def resolve_adapters(config: WorkerConfig, *, env: dict | None = None) -> Adapte
     else:
         asr = MissingAdapter("transcription", "")
 
+    mt: object
+    mt_name = (config.providers.get("mt") or "").strip()
+    if mt_name:
+        from .mt.registry import build_chain
+
+        try:
+            mt = TranslationAdapter(build_chain(config, env=env))
+        except ProviderNotConfigured:
+            # Named but unusable here (no key, no checkpoint, no spend cap): fail closed, by name.
+            mt = MissingAdapter("translation", mt_name)
+    else:
+        mt = MissingAdapter("translation", "")
+
     return AdapterSet(
         asr=asr,
-        mt=MissingAdapter("translation", config.providers.get("mt", "")),
+        mt=mt,
         tts=MissingAdapter("speech synthesis", config.providers.get("tts", "")),
         separation=MissingAdapter("source separation", config.providers.get("separation", "")),
     )

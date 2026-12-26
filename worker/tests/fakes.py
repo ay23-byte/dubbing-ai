@@ -25,9 +25,15 @@ class FakeQueue:
         self.fail_status = "queued"
 
     # --- JobQueue protocol -------------------------------------------------------------------
-    def claim(self) -> QueuedJob | None:
-        self.calls.append(("claim", {}))
-        return self.jobs.pop(0) if self.jobs else None
+    def claim(self, kind: str | None = None) -> QueuedJob | None:
+        """`kind` is recorded: a typed claim is how a translate-only worker avoids taking ASR work."""
+        self.calls.append(("claim", {"kind": kind}))
+        if kind is None:
+            return self.jobs.pop(0) if self.jobs else None
+        for index, job in enumerate(self.jobs):
+            if getattr(job, "kind", "") == kind:
+                return self.jobs.pop(index)
+        return None
 
     def progress(self, job: QueuedJob, *, stage: str, percent: int) -> None:
         self.calls.append(("progress", {"job": job.id, "stage": stage, "percent": percent}))
@@ -142,4 +148,5 @@ def make_job(**overrides) -> QueuedJob:
         correlation_id=overrides.pop("correlation_id", "req-123"),
         attempts=overrides.pop("attempts", 1),
         payload=payload,
+        kind=overrides.pop("kind", "dub"),
     )

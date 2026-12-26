@@ -11,6 +11,7 @@ with the list of problems — it never starts half-configured.
 
 from __future__ import annotations
 
+import os
 import sys
 
 from .adapters import resolve_adapters
@@ -69,12 +70,26 @@ def build_runtime(env=None):
             raise WorkerError(capability.reason)
         return f"{capability.provider} ({capability.engine}) — {capability.languages}"
 
+    def mt_probe() -> str:
+        """Translation availability, from the capability registry rather than from configuration alone."""
+        from .mt.registry import availability_report
+
+        report = availability_report(config)
+        if not report["available"]:
+            detail = next(
+                (entry["detail"] for entry in report["providers"] if entry["name"] == report["provider"]),
+                "MT_PROVIDER is not set",
+            )
+            raise WorkerError(detail)
+        return f"{report['provider']} ({report['model']})"
+
     def readiness() -> ReadinessReport:
         return evaluate_readiness(
             config,
             database_probe=database_probe,
             ffmpeg_probe=ffmpeg_probe,
             asr_probe=asr_probe,
+            mt_probe=mt_probe,
         )
 
     def pipeline_factory() -> Pipeline:
@@ -102,17 +117,64 @@ def build_runtime(env=None):
             log=logger,
         )
 
+    def translate_factory():
+        """Build a translation runner: provider chain + transcript-backed store."""
+        from .mt.registry import build_chain
+        from .translate_job import TranslateJobRunner
+        from .translations import TranslationStore, connect_from_dsn
+
+        dsn = config.database_url
+        if not dsn:
+            raise WorkerError(
+                "DATABASE_URL is not set — a translation job needs the transcript it is translating"
+            )
+        chain = build_chain(config)
+        fallback_chain = None
+        secondary = (os.environ.get("MT_FALLBACK_PROVIDER") or "").strip()
+        if secondary and secondary.lower() not in {"none", "off", "disabled", ""}:
+            # The fallback chain is also the *independent* checker for back-translation.
+            fallback_chain = build_chain(
+                config,
+                env={**os.environ, "MT_PROVIDER": secondary, "MT_FALLBACK_PROVIDER": ""},
+            )
+        store = TranslationStore(lambda: connect_from_dsn(dsn))
+        return TranslateJobRunner(
+            chain=chain,
+            store=store,
+            work_dir=config.work_dir,
+            fallback_chain=fallback_chain,
+            log=logger,
+        )
+
     def can_dub() -> bool:
         return adapters.is_complete()
 
-    return config, logger, readiness, pipeline_factory, queue, transcribe_factory, can_dub
+    return (
+        config,
+        logger,
+        readiness,
+        pipeline_factory,
+        queue,
+        transcribe_factory,
+        can_dub,
+        translate_factory,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
 
     try:
-        config, logger, readiness, pipeline_factory, queue, transcribe_factory, can_dub = build_runtime()
+        (
+            config,
+            logger,
+            readiness,
+            pipeline_factory,
+            queue,
+            transcribe_factory,
+            can_dub,
+            translate_factory,
+        ) = build_runtime()
     except ConfigError as error:
         # Structured and human-readable: the operator needs the list, not a stack trace.
         sys.stderr.write(str(error) + "\n")
@@ -144,6 +206,7 @@ def main(argv: list[str] | None = None) -> int:
             logger=logger,
             transcribe_factory=transcribe_factory,
             can_dub=can_dub,
+            translate_factory=translate_factory,
         )
         loop.install_signal_handlers()
         thread = threading.Thread(target=loop.run_forever, name="dubverse-job-loop", daemon=True)

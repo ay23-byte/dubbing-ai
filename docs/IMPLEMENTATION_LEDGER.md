@@ -4,7 +4,7 @@ Single source of truth for requirement status. Vocabulary (`AGENTS.md` §3):
 `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `VERIFIED` · `BLOCKED` · `FAILED`.
 **`IMPLEMENTED` means code exists; `VERIFIED` means a test or executed check proves it.**
 
-Last updated: 2026-12-26 (Phase 03: real media ingestion + ASR, transcript persistence/editing, resumable uploads; 228 web/API tests + 144 worker tests green locally).
+Last updated: 2026-12-26 (Phase 04: translation engine with six providers, quality report, attributed review, measured evaluation; 246 web/API tests + 315 worker tests green locally).
 
 ## Summary
 
@@ -13,8 +13,9 @@ Last updated: 2026-12-26 (Phase 03: real media ingestion + ASR, transcript persi
 | FND (foundation) | 9 | 7 | 2 | 0 | 0 | 0 | 0 |
 | SEC (security) | 12 | 11 | 0 | 0 | 1 | 0 | 0 |
 | DAT (data) | 9 | 5 | 3 | 0 | 0 | 1 | 0 |
-| DUB (pipeline) | 16 | 4 | 5 | 1 | 2 | 4 | 0 |
+| DUB (pipeline) | 16 | 4 | 6 | 1 | 2 | 3 | 0 |
 | ASR (speech recognition) | 12 | 9 | 2 | 0 | 0 | 1 | 0 |
+| MT (translation) | 10 | 8 | 1 | 0 | 0 | 1 | 0 |
 | CON (consent) | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
 | VOI (voices) | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
 | BIL (billing) | 8 | 1 | 1 | 0 | 5 | 1 | 0 |
@@ -22,7 +23,7 @@ Last updated: 2026-12-26 (Phase 03: real media ingestion + ASR, transcript persi
 | OPS (operations) | 7 | 1 | 2 | 0 | 4 | 0 | 0 |
 | TST (testing) | 8 | 5 | 0 | 0 | 3 | 0 | 0 |
 | DOC (documentation) | 10 | 0 | 10 | 0 | 0 | 0 | 0 |
-| **Total** | 109 | 47 | 25 | 1 | 29 | 7 | 0 |
+| **Total** | 119 | 55 | 27 | 1 | 29 | 7 | 0 |
 
 ---
 
@@ -79,7 +80,7 @@ Last updated: 2026-12-26 (Phase 03: real media ingestion + ASR, transcript persi
 | DUB-002 | Audio extracted to 16 kHz mono PCM (ASR) and 48 kHz stereo (mixing) | P03 | `IMPLEMENTED` | 16 kHz mono extraction verified end to end (`extract_audio`, loudnorm on the CLI path, measured RMS/peak gain on the PyAV path). 48 kHz stereo mixing for the dub is still outstanding (needs TTS/mux). |
 | DUB-003 | Real ASR with word-level timestamps (Whisper large-v3-turbo via faster-whisper) | P03 | `IMPLEMENTED` | Real recognition runs: `pocketsphinx` (executed here, measured WER in `docs/PHASE_03_ASR_EVALUATION.md`), `faster_whisper` and `hosted_whisper` adapters implemented and fail closed. Whisper weights are unreachable in this sandbox (huggingface.co blocked) → the Whisper path is code-complete but unmeasured here. |
 | DUB-004 | Sentence/clause segmentation aligned to word timestamps | P03 | `VERIFIED` | `worker/dubverse_worker/asr/segmenter.py` + tests: pause, punctuation, character and duration bounds; CJK segments join without spaces. |
-| DUB-005 | Context-aware MT with glossary (MADLAD-400 3B; NLLB forbidden — CC-BY-NC) | P05 | `BLOCKED` | Canned translations D-01. |
+| DUB-005 | Context-aware MT with glossary (MADLAD-400 3B; NLLB forbidden — CC-BY-NC) | P04 | `IMPLEMENTED` | `worker/dubverse_worker/mt/` — batching with neighbour context, glossary masking/enforcement, one retry pass, timeline invariants, six providers with MADLAD-400 as the local path; NLLB and XTTS are refused by name. 135 MT engine tests + 18 translation API tests. No vendor translation was executed here (no keys, no network) and no local checkpoint is present, so output quality on real pairs is unmeasured — `docs/PHASE_04_MT_EVALUATION.md` §3. |
 | DUB-006 | TTS with target-speaker characteristics and length-aware fitting inside segment slots | P05 | `BLOCKED` | Chatterbox Multilingual V3 (MIT) candidate; needs consent for cloning (CON-*). |
 | DUB-007 | Voice cloning from consent-verified reference audio only | P06 | `BLOCKED` | Depends on CON-001 and D-4. |
 | DUB-008 | Background/music preserved under the dub (separation or licensed alternative) | P05 | `BLOCKED` | Demucs **weights are not MIT** → forbidden. Needs D-6. |
@@ -90,7 +91,7 @@ Last updated: 2026-12-26 (Phase 03: real media ingestion + ASR, transcript persi
 | DUB-013 | Durable queue + worker with leases, retries, backoff and cancellation | P03 | `VERIFIED` | Queue now targets the shipped `dubbing_jobs` table (the previous `jobs` name was unreachable), claims with `FOR UPDATE SKIP LOCKED`, releases a job without consuming a retry when a deployment cannot run the stage. Tests: `worker/tests/test_queue.py`, `test_worker.py`. |
 | DUB-014 | Idempotent stage execution (safe re-run, no duplicate artefacts/charges) | P05 | `NOT_STARTED` | |
 | DUB-015 | Quality metrics are measured (ASR confidence, length deviation, LUFS, mux check), never invented | P03 | `IMPLEMENTED` | Real-time factor, WER/CER, word counts, silent ratio and timestamp invariants are measured by `asr/evaluate.py` and persisted per run. Length deviation and mux check still depend on TTS/mux. |
-| DUB-016 | Model registry with verified licences, pinned revisions and hardware requirements | P05 | `IN_PROGRESS` | Registry drafted with licences verified 2026-12-26 (`ARCHITECTURE.md` §2.3); revisions pinned at integration time. |
+| DUB-016 | Model registry with verified licences, pinned revisions and hardware requirements | P05 | `IN_PROGRESS` | The **translation** half is now real: `mt/capabilities.py` records licence, prices with a `verified_on` date, request limits and hardware notes per model, and is exported to the API (`server/translation-capabilities.json`, drift-tested). TTS/separation/mux models are still only listed in `ARCHITECTURE.md` §2.3. |
 | ASR-001 | Provider-independent ASR interface; the pipeline never sees a vendor wire format | P03 | `VERIFIED` | `asr/types.py` (`AsrWord`/`AsrSegment`/`AsrResult`), `asr/adapter.py`; three engines behind one contract. |
 | ASR-002 | No ASR output without a configured, runnable engine (fail closed) | P03 | `VERIFIED` | `asr/registry.py`, `transcribe_job.py` release path, `worker/tests/test_transcribe_job.py`; API returns 503 `FEATURE_NOT_CONFIGURED` when nothing is configured. |
 | ASR-003 | Automatic language detection and manual override | P03 | `IMPLEMENTED` | Detection comes from the engine (faster-whisper `info.language`, hosted `verbose_json`); override is a request field. Only the English engine is executable here, so Hindi/Japanese/Spanish detection is unmeasured (`docs/PHASE_03_ASR_EVALUATION.md`). |
@@ -104,6 +105,21 @@ Last updated: 2026-12-26 (Phase 03: real media ingestion + ASR, transcript persi
 | ASR-011 | Resumable uploads with progress | P03 | `VERIFIED` | `upload_sessions` state machine, signed upload target, monotonic progress, resume token, size-verified completion that registers the asset. API tests. |
 | ASR-012 | No hardcoded transcript can be returned in production | P03 | `VERIFIED` | No table, handler or component can create transcript text; `tests/simulation-debt.test.ts` guard + transcript API tests; `subtitles` POST remains 405. |
 
+
+## MT — Machine translation (Phase 04)
+
+| ID | Requirement | Phase | Status | Evidence / note |
+|---|---|---|---|---|
+| MT-001 | Language, tone and formality coverage is a registry, not a hand-written list, and refuses unknown ids | P04 | `VERIFIED` | `mt/capabilities.py` (6 providers, 13 languages, 5 tones, `native_formality`, request limits, `verified_on` dates) exported by `mt/export_capabilities.py`; the API's `server/validation-translations.js` reads the export, and `worker/tests/test_mt_evaluate.py::test_the_exported_capability_file_matches_the_live_registry` fails if they drift. Unknown model ⇒ `MT_MODEL_UNKNOWN` with the valid ids. |
+| MT-002 | Six provider adapters behind one transport, with forbidden providers refused by name | P04 | `IMPLEMENTED` | `mt/providers/` gemini, openai, deepl, google_cloud, madlad, script_variant + `base.py` (host allow-list, HTTPS only, `Retry-After`, capped retries). 29 tests over fake transports assert request shape, refusal handling and error mapping. **No vendor call was executed here** (no keys, provider hosts unreachable), so live behaviour is unverified. |
+| MT-003 | Context-aware batching that preserves ids and timings | P04 | `VERIFIED` | `mt/pipeline.py` + `worker/tests/test_mt_pipeline.py` (25): batch limits, neighbours as context (capped), oversized segment sent alone, ids preserved across batches, a changed/reordered/reduced id set raises `MT_TIMELINE_CHANGED` rather than shipping a misaligned dub. |
+| MT-004 | Length-aware fitting: a budget from measured duration, with explicit advice | P04 | `VERIFIED` | `mt/length.py` (`assess`, `tighten_instruction`); budget scales with duration and target-language expansion; warnings `length_over` / `length_short` and a prompt instruction naming the exact segments and characters. |
+| MT-005 | Glossary/terminology enforcement with do-not-translate masking | P04 | `VERIFIED` | `mt/glossary.py`: validation (a term needs a target or exemption; a do-not-translate term may not have one), `⟦n⟧` masking keeps brands out of the provider prompt, and post-hoc verification yields `glossary_missing` as an **error**. |
+| MT-006 | Quality flags computed from the output, with errors separated from warnings | P04 | `VERIFIED` | `mt/qa.py`: 10 error flags (including `untranslated`, `instruction_echo`, `number_missing`, `script_mismatch`) and 8 warnings; a run with any error is `failed`. Names that cannot be transliterated are flagged `name_unverified` rather than assumed kept. |
+| MT-007 | A review edit is attributed, keeps the machine's flags, and cannot launder a flag it did not fix | P04 | `VERIFIED` | `mt/editor.py` re-runs QA (`apply_edit`); `PATCH /api/workspace/translations` writes `translation_edits` (previous text, actor, flags after) + audit `translation.edited`, marks the row `edited`. `tests/translations-api.test.ts` asserts attribution and history. |
+| MT-008 | Selective regeneration never overwrites a human edit unless it is named | P04 | `VERIFIED` | `mt/editor.py:plan_regeneration` + `POST /api/workspace/translations/regenerate` (requires `segment_ids` or `only_flagged`); tests in `test_mt_engine.py` and `tests/translations-api.test.ts`. |
+| MT-009 | Translation quality measured on a golden corpus for every promised pair | P04 | `BLOCKED` | Harness `mt/evaluate.py`, corpus `worker/tests/fixtures/mt/golden-corpus.json` (5 items, 14 segments, hand-authored references with provenance), artifact `docs/phase04/mt-evaluation.json`, controls that prove the metric tells good from wrong. 1 of 5 pairs executed (`hi-Latn → hi`, chrF 0.6770 / TER 0.3611 / entity recall 1.0000); the four vendor pairs are `not_executable` — no keys, no network — and carry **no score key at all**, each with the exact rerun command. |
+| MT-010 | A translation cannot be written by the client, and no run happens without a configured provider | P04 | `VERIFIED` | `POST /api/workspace/translations/request` only enqueues (202); with `providers.mt` unset it returns 503 and queues nothing; a project without a transcript is 422 `NO_TRANSCRIPT`. `tests/translations-api.test.ts` (18) runs against the real migrations and store; `tests/simulation-debt.test.ts` guards the UI. |
 
 ## CON — Consent & provenance for voice cloning
 

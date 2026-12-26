@@ -220,3 +220,81 @@ cannot rewind the session. `422` if `received_bytes` exceeds the declared size o
 match the declaration (`422` otherwise) and a session completes once. Byte-level validation (magic
 numbers, codecs, duration) happens in the worker before any transcription, so a file that is not media
 fails there with `MEDIA_UNSUPPORTED_CONTAINER` / `MEDIA_MIME_MISMATCH` rather than producing a transcript.
+
+## Phase 04 — translations, attributed edits and selective regeneration
+
+Same authorization model as Phase 03: viewer to read, editor to write. Language and tone lists are not
+documented from memory — they are the contents of `server/translation-capabilities.json`, which the
+worker's registry exports, so an unknown language is a `422` here rather than a queued job that cannot
+run.
+
+### `GET /api/workspace/translations?project_id=<id>&language=<code>&include_runs=true|false`
+
+```json
+{
+  "project_id": 12,
+  "language": "hi",
+  "segments": [
+    {
+      "id": 91, "transcript_segment_id": 41, "sequence": 0, "start_ms": 210, "end_ms": 1400,
+      "source_text": "Good morning, this is Priya calling from Aurora Support.",
+      "text": "सुप्रभात, मैं ऑरोरा सपोर्ट से प्रिया बोल रही हूँ।",
+      "language": "hi", "speaker_label": "SPK_1",
+      "status": "flagged", "flags": ["number_missing"], "qa": { "detail": {} },
+      "confidence": 0.9, "provider": "gemini", "model": "gemini-2.5-flash", "tone": "neutral",
+      "prompt_version": "mt-2026-12-26.1", "transliteration": null, "pronunciation": null,
+      "edit_count": 0, "edited_at": null, "stale": false
+    }
+  ],
+  "latest_run": {
+    "id": 7, "status": "flagged", "source_language": "en", "target_language": "hi", "tone": "neutral",
+    "provider": "gemini", "model": "gemini-2.5-flash", "prompt_version": "mt-2026-12-26.1",
+    "segment_count": 2, "translated_count": 2, "flagged_count": 1, "error_count": 0,
+    "cost_usd": 0.000081, "cost_status": "known", "latency_ms": 900,
+    "error_code": null, "error_message": null, "quality": { "status": "flagged" },
+    "created_at": "2026-12-26T18:02:00.000Z"
+  },
+  "counts": { "segments": 2, "machine": 1, "flagged": 1, "edited": 0, "missing": 0, "stale": 0 }
+}
+```
+
+`status` is `machine | flagged | edited | missing | rejected`. `missing`/`rejected` are the only states
+whose `text` may be empty: a segment the provider did not answer for is stored empty and flagged, never
+filled from the source. `stale` compares the SHA-256 of the current transcript text with the
+`source_hash` recorded when the line was translated, so a correction made after translation is visible
+instead of silently shipped. `cost_status` is `known | unknown | free`; `cost_usd` is `null` when
+unknown — never `0`, which would read as free.
+
+### `PATCH /api/workspace/translations`
+
+```json
+{ "project_id": 12, "segment_id": 41, "language": "hi", "text": "आपका ऑर्डर 48213 12 मार्च को भेजा गया।" }
+```
+
+`segment_id` is the **transcript** segment id (stable across regeneration). The row becomes `edited`,
+`edit_count` increments, the machine's `flags` stay on the row as history, a `translation_edits` row
+records the previous text, the actor and the flags after the edit, and `translation.edited` is audited.
+`422` for empty or over-long text (4000 characters); re-sending the same text returns
+`changed: false` without a second history row. Re-running the quality rules belongs to the worker
+(`mt/editor.py`): an edit cannot launder a flag it did not fix.
+
+### `POST /api/workspace/translations/request`
+
+```json
+{ "project_id": 12, "target_languages": ["hi", "ja"], "tone": "formal", "back_translate": false }
+```
+
+`202` with the queued `translate` job, or `503 FEATURE_NOT_CONFIGURED` when `MT_PROVIDER` is unset on the
+deployment (nothing is queued), or `422 NO_TRANSCRIPT` when the project has no transcript segments.
+`target_languages` accepts 1–4 codes; `tone` is one of `neutral | formal | casual | educational |
+documentary`; `glossary_id` and `source_language` are optional. No request field carries translated text.
+
+### `POST /api/workspace/translations/regenerate`
+
+```json
+{ "project_id": 12, "language": "hi", "segment_ids": [41], "tone": "formal" }
+```
+
+or `{ "project_id": 12, "language": "hi", "only_flagged": true }`. `202` with the queued job. A
+regeneration must name what it regenerates (`422` otherwise), and segments edited by hand are preserved
+unless they are named explicitly.

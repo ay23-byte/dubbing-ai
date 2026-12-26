@@ -16,7 +16,7 @@ def test_build_runtime_reports_readiness_and_never_claims_to_be_ready_when_uncon
 
     runtime = build_runtime(base_env)
     config, logger, readiness, pipeline_factory, queue = runtime[:5]
-    transcribe_factory, can_dub = runtime[5], runtime[6]
+    transcribe_factory, can_dub, translate_factory = runtime[5], runtime[6], runtime[7]
     report = readiness()
 
     assert config.database_url.startswith("postgresql://")
@@ -25,14 +25,19 @@ def test_build_runtime_reports_readiness_and_never_claims_to_be_ready_when_uncon
     # No providers, no ffmpeg in this environment: not ready, with reasons.
     assert report.ready is False
     names = set(report.as_dict()["checks"])
-    assert names == {"database", "ffmpeg", "asr", "spend_cap", "pipeline"}
+    assert names == {"database", "ffmpeg", "asr", "mt", "spend_cap", "pipeline"}
     # Transcription is required and missing; the full pipeline is reported but not blocking.
     assert report.as_dict()["checks"]["asr"]["ok"] is False
     assert report.as_dict()["checks"]["pipeline"]["required"] is False
+    # Translation is informational: reported unavailable, but it does not make the worker unready.
+    assert report.as_dict()["checks"]["mt"]["ok"] is False
+    assert report.as_dict()["checks"]["mt"]["required"] is False
     # No ASR engine and no translation/synthesis: transcription cannot run and dubbing must not start.
     assert can_dub() is False
     with pytest.raises(WorkerError, match="ASR is not configured"):
         transcribe_factory()
+    with pytest.raises(WorkerError, match="MT_PROVIDER|no transcript can be translated"):
+        translate_factory()
 
 
 def test_main_exits_non_zero_with_the_problem_list(monkeypatch, capsys):
@@ -53,7 +58,16 @@ def test_a_transcribe_capable_worker_reports_ready_without_translation(base_env)
     from dubverse_worker.__main__ import build_runtime
 
     runtime = build_runtime({**base_env, "ASR_PROVIDER": "pocketsphinx", "WORKER_RUN_LOOP": "false"})
-    config, logger, readiness, pipeline_factory, queue, transcribe_factory, can_dub = runtime
+    (
+        config,
+        logger,
+        readiness,
+        pipeline_factory,
+        queue,
+        transcribe_factory,
+        can_dub,
+        translate_factory,
+    ) = runtime
 
     report = readiness()
     checks = report.as_dict()["checks"]
@@ -64,3 +78,6 @@ def test_a_transcribe_capable_worker_reports_ready_without_translation(base_env)
     assert can_dub() is False
     # The runner is constructible even though no translation provider exists.
     assert transcribe_factory() is not None
+    # ... and the translation runner refuses, by name, instead of translating with nothing.
+    with pytest.raises(WorkerError, match="MT_PROVIDER|no transcript can be translated"):
+        translate_factory()

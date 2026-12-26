@@ -511,6 +511,169 @@ export function createPostgresStore(db) {
       return job;
     },
 
+    // ---------------------------------------------------------------- translations (Phase 04)
+    /**
+     * One language's translated segments, joined to the transcript rows they belong to.
+     *
+     * `source_hash` travels with the row so the API can tell whether the transcript text has been
+     * corrected since this translation was produced: a translation of a sentence that no longer exists
+     * must not be presented as current.
+     */
+    async listTranslationSegments(actor, projectId, language) {
+      await requireActor(actor);
+      if (!/^\d+$/.test(String(projectId)) || typeof language !== 'string') return [];
+      return run(
+        `select tr.id, tr.transcript_segment_id, tr.language, tr.text, tr.status, tr.flags, tr.qa,
+                tr.confidence, tr.provider, tr.model, tr.tone, tr.prompt_version, tr.transliteration,
+                tr.pronunciation, tr.edit_count, tr.edited_at, tr.source_hash,
+                ts.sequence, ts.start_ms, ts.end_ms, ts.text as source_text, ts.speaker_label
+           from translation_segments tr
+           join transcript_segments ts on ts.id = tr.transcript_segment_id
+          where tr.project_id = $1 and tr.language = $2
+          order by ts.sequence`,
+        [String(projectId), language],
+      );
+    },
+
+    async latestTranslationRun(actor, projectId, language) {
+      await requireActor(actor);
+      if (!/^\d+$/.test(String(projectId)) || typeof language !== 'string') return null;
+      return one(
+        `select id, status, source_language, target_language, tone, provider, model, prompt_version,
+                segment_count, translated_count, flagged_count, error_count, cost_usd, cost_status,
+                latency_ms, error_code, error_message, quality, created_at
+           from translation_runs
+          where project_id = $1 and target_language = $2
+          order by created_at desc, id desc
+          limit 1`,
+        [String(projectId), language],
+      );
+    },
+
+    /**
+     * Correct one translated segment.
+     *
+     * The previous text goes into `translation_edits` with the actor, so a review decision is attributable
+     * and reversible. The flags the machine raised are *kept* on the row: an edit marks the row `edited`
+     * and increments `edit_count`, but it does not erase the reason a reviewer looked at it. Re-checking
+     * the edited text is the worker's job (the quality rules live in Python, in `mt/editor.py`), and the
+     * API says so rather than pretending an edit was verified here.
+     */
+    async editTranslationSegment(actor, { projectId, segmentId, language, text }, requestId) {
+      await requireActor(actor);
+      const existing = await one(
+        `select id, text, flags from translation_segments
+          where id = $1 and project_id = $2 and language = $3`,
+        [String(segmentId), String(projectId), language],
+      );
+      if (!existing) return null;
+
+      const segmentQuery = `select tr.id, tr.transcript_segment_id, tr.language, tr.text, tr.status,
+                                   tr.flags, tr.qa, tr.confidence, tr.provider, tr.model, tr.tone,
+                                   tr.prompt_version, tr.transliteration, tr.pronunciation, tr.edit_count,
+                                   tr.edited_at, tr.source_hash,
+                                   ts.sequence, ts.start_ms, ts.end_ms, ts.text as source_text,
+                                   ts.speaker_label
+                              from translation_segments tr
+                              join transcript_segments ts on ts.id = tr.transcript_segment_id
+                             where tr.id = $1`;
+      if (existing.text === text) {
+        return { changed: false, segment: await one(segmentQuery, [String(segmentId)]) };
+      }
+
+      await run(
+        `update translation_segments
+            set text = $2,
+                status = 'edited',
+                edit_count = edit_count + 1,
+                edited_at = now(),
+                updated_at = now()
+          where id = $1 and project_id = $3 and language = $4`,
+        [String(segmentId), text, String(projectId), language],
+      );
+      await run(
+        `insert into translation_edits
+             (translation_segment_id, project_id, actor, previous_text, text, flags_after)
+         values ($1, $2, $3, $4, $5, $6::jsonb)`,
+        [String(segmentId), String(projectId), actor, existing.text, text, JSON.stringify(existing.flags ?? [])],
+      );
+      const project = await one('select workspace_id from projects where id = $1', [String(projectId)]);
+      await run('select app.write_audit($1, $2, $3, $4, $5, $6, $7, $8)', [
+        actor,
+        project?.workspace_id ?? null,
+        'translation.edited',
+        'translation_segment',
+        String(segmentId),
+        'success',
+        JSON.stringify({
+          language,
+          characters_before: existing.text.length,
+          characters_after: text.length,
+          flags_at_edit: existing.flags ?? [],
+        }),
+        requestId ?? null,
+      ]);
+      return { changed: true, segment: await one(segmentQuery, [String(segmentId)]) };
+    },
+
+    /**
+     * Queue a translation (or a selective regeneration) for a project's transcript.
+     *
+     * Only a job row is written; the worker decides whether it can run and releases the job if its
+     * provider is not configured (rule R3). `NO_TRANSCRIPT` is raised here because a project with no
+     * transcript has nothing to translate and the caller deserves to know immediately.
+     */
+    async queueTranslation(actor, input, requestId, options = {}) {
+      await requireActor(actor);
+      const project = await one(
+        `select p.id, p.workspace_id, p.source_language,
+                (select count(*) from transcript_segments ts where ts.project_id = p.id) as transcript_segments
+           from projects p
+          where p.id = $1 and p.deleted_at is null`,
+        [String(input.projectId)],
+      );
+      if (!project) return null;
+      if (Number(project.transcript_segments) === 0) {
+        throw new StoreError('This project has no transcript to translate', { code: 'NO_TRANSCRIPT' });
+      }
+      const payload = {
+        kind: 'translate',
+        project_id: Number(input.projectId),
+        target_languages: input.targetLanguages,
+        tone: input.tone ?? 'neutral',
+        intent: options.intent ?? 'translate',
+      };
+      if (input.sourceLanguage) payload.source_language = input.sourceLanguage;
+      if (input.glossaryId) payload.glossary_id = input.glossaryId;
+      if (input.backTranslate) payload.back_translate = true;
+      if (Array.isArray(input.segmentIds) && input.segmentIds.length) payload.segment_ids = input.segmentIds;
+      if (input.onlyFlagged) payload.only_flagged = true;
+
+      const job = await one(
+        `insert into dubbing_jobs (workspace_id, project_id, created_by, kind, status, payload, correlation_id)
+         values ($1, $2, $3, 'translate', 'queued', $4::jsonb, $5)
+         returning id, kind, status, stage, progress, created_at`,
+        [
+          project.workspace_id,
+          String(input.projectId),
+          actor,
+          JSON.stringify(payload),
+          requestId ?? `translate-${input.projectId}-${Date.now()}`,
+        ],
+      );
+      await run('select app.write_audit($1, $2, $3, $4, $5, $6, $7, $8)', [
+        actor,
+        project.workspace_id,
+        options.intent === 'regenerate' ? 'translation.regenerate_requested' : 'translation.requested',
+        'project',
+        String(input.projectId),
+        'success',
+        JSON.stringify({ job_id: job.id, languages: input.targetLanguages, tone: payload.tone }),
+        requestId ?? null,
+      ]);
+      return job;
+    },
+
     // ---------------------------------------------------------------- resumable uploads (Phase 03)
     async createUploadSession(actor, input) {
       await requireActor(actor);

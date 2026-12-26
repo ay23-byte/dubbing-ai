@@ -4,19 +4,23 @@ AI video dubbing platform: upload a video, get it spoken in another language whi
 speaker's voice, the timing of the original delivery, and the background audio, with synchronised
 subtitles.
 
-> **Status: real speech recognition (Phase 03), translation onward not implemented.** Uploads are
-> resumable, a source file is validated by its bytes (not its name) and decoded in a sandboxed
-> subprocess, and the transcript the UI shows is recognition output persisted with word timings,
-> per-segment confidence, provider/model provenance and speaker labels — or nothing at all. Silence
-> produces an empty transcript rather than fabricated text, an unconfigured engine releases the job
-> instead of guessing, and an English-only engine refuses Hindi rather than transliterating it.
-> **MT → TTS → separation → mux remain Phase 05 work**, so a transcript cannot yet become a dubbed
-> track. Accuracy is measured, not claimed: see
-> [`docs/PHASE_03_ASR_EVALUATION.md`](docs/PHASE_03_ASR_EVALUATION.md) — the only engine whose model
-> this build can obtain scores WER 0.21–0.50 on English, and Hindi/Hinglish/Japanese/Spanish are
-> recorded as *not executable* rather than estimated. Nothing in this repository is
-> production-ready until [`docs/ACCEPTANCE_MATRIX.md`](docs/ACCEPTANCE_MATRIX.md) is fully
-> `VERIFIED`.
+> **Status: real speech recognition (Phase 03) and a real translation stage (Phase 04); TTS,
+> separation and mux are not implemented.** Uploads are resumable, a source file is validated by its
+> bytes (not its name) and decoded in a sandboxed subprocess, and the transcript the UI shows is
+> recognition output persisted with word timings, per-segment confidence, provider/model provenance
+> and speaker labels — or nothing at all. The translation stage is a worker job with six providers, a
+> glossary, a length budget and a quality report; a translated line carries the flags that asked for a
+> human, and a review edit is attributed and kept in history. Silence produces an empty transcript
+> rather than fabricated text, an unconfigured engine releases the job instead of guessing, an
+> English-only engine refuses Hindi rather than transliterating it, and with `MT_PROVIDER` unset a
+> translation request answers `503` and queues nothing. **TTS → separation → mux remain Phase 05
+> work**, so a translation cannot yet become a dubbed track. Accuracy is measured, not claimed: see
+> [`docs/PHASE_03_ASR_EVALUATION.md`](docs/PHASE_03_ASR_EVALUATION.md) (WER 0.21–0.50 on English;
+> Hindi/Hinglish/Japanese/Spanish recorded as *not executable*) and
+> [`docs/PHASE_04_MT_EVALUATION.md`](docs/PHASE_04_MT_EVALUATION.md) (one executed transliteration
+> pair; the four vendor pairs recorded as *not executable* with no score at all). Nothing in this
+> repository is production-ready until [`docs/ACCEPTANCE_MATRIX.md`](docs/ACCEPTANCE_MATRIX.md) is
+> fully `VERIFIED`.
 
 ## Quick start
 
@@ -38,6 +42,13 @@ worker/.venv/bin/python -m pytest worker/tests -q
 export ASR_PROVIDER=pocketsphinx
 worker/.venv/bin/python -m dubverse_worker.asr.evaluate --provider pocketsphinx \
   --json docs/phase03/asr-evaluation.json --markdown docs/PHASE_03_ASR_EVALUATION.md
+
+# Translation: the offline provider needs no key; the hosted ones need PROVIDER_API_KEY_MT and a spend cap
+export MT_PROVIDER=script_variant        # hi ⇄ hi-Latn only, in-repo tables, free
+# export MT_PROVIDER=gemini PROVIDER_API_KEY_MT=... MONTHLY_SPEND_CAP_USD=...
+worker/.venv/bin/python -m dubverse_worker.mt.evaluate \
+  --output docs/phase04/mt-evaluation.json --markdown /tmp/mt-table.md
+worker/.venv/bin/python -m dubverse_worker.mt.export_capabilities   # rewrites server/translation-capabilities.json
 
 # Everything in containers
 docker compose up -d postgres   # database only

@@ -284,6 +284,78 @@ export interface UploadSession {
   upload?: { method: 'PUT'; url: string | null; headers: Record<string, string>; resumable: boolean };
 }
 
+export interface TranslationSegment {
+  id: number;
+  transcript_segment_id: number;
+  sequence: number;
+  start_ms: number;
+  end_ms: number;
+  /** The transcript line this was translated from — what the reviewer compares against. */
+  source_text: string;
+  text: string;
+  language: string;
+  speaker_label: string | null;
+  status: 'machine' | 'flagged' | 'edited' | 'missing' | 'rejected';
+  /** Machine-readable reasons a reviewer was asked to look, e.g. `number_missing`, `name_invented`. */
+  flags: string[];
+  qa: Record<string, unknown>;
+  confidence: number | null;
+  provider: string | null;
+  model: string | null;
+  tone: string | null;
+  prompt_version: string | null;
+  transliteration: string | null;
+  pronunciation: string | null;
+  edit_count: number;
+  edited_at: string | null;
+  /** True when the transcript line changed after this translation was produced. */
+  stale: boolean;
+}
+
+export interface TranslationRun {
+  id: number;
+  status: 'running' | 'succeeded' | 'flagged' | 'failed';
+  source_language: string;
+  target_language: string;
+  tone: string;
+  provider: string | null;
+  model: string | null;
+  prompt_version: string | null;
+  segment_count: number;
+  translated_count: number;
+  flagged_count: number;
+  error_count: number;
+  cost_usd: number | null;
+  cost_status: 'known' | 'unknown' | 'free';
+  latency_ms: number | null;
+  error_code: string | null;
+  error_message: string | null;
+  quality: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface TranslationCounts {
+  segments: number;
+  machine: number;
+  flagged: number;
+  edited: number;
+  missing: number;
+  stale: number;
+}
+
+export interface Translation {
+  project_id: number;
+  language: string;
+  segments: TranslationSegment[];
+  latest_run: TranslationRun | null;
+  counts: TranslationCounts;
+}
+
+export interface QueuedJob {
+  job: { id: string; status: string; created_at: string };
+  message: string;
+}
+
 // --------------------------------------------------------------------------- endpoints
 
 export const api = {
@@ -354,6 +426,34 @@ export const api = {
       '/api/media/uploads/complete',
       { method: 'POST', body },
     ),
+
+  getTranslations: (projectId: number | string, language: string, includeRuns = true) =>
+    request<Translation>(
+      `/api/workspace/translations?project_id=${encodeURIComponent(String(projectId))}` +
+        `&language=${encodeURIComponent(language)}` +
+        (includeRuns ? '&include_runs=true' : ''),
+    ),
+  editTranslation: (body: { project_id: number; segment_id: number; language: string; text: string }) =>
+    request<{ segment: TranslationSegment; changed: boolean }>('/api/workspace/translations', {
+      method: 'PATCH',
+      body,
+    }),
+  requestTranslation: (body: {
+    project_id: number;
+    target_languages: string[];
+    source_language?: string;
+    tone?: string;
+    glossary_id?: number;
+    back_translate?: boolean;
+  }) => request<QueuedJob>('/api/workspace/translations/request', { method: 'POST', body }),
+  regenerateTranslation: (body: {
+    project_id: number;
+    language: string;
+    segment_ids?: number[];
+    only_flagged?: boolean;
+    tone?: string;
+    glossary_id?: number;
+  }) => request<QueuedJob>('/api/workspace/translations/regenerate', { method: 'POST', body }),
 
   createCheckoutSession: (body: { kind: 'plan' | 'pack'; item_id: number; billing_cycle?: 'monthly' | 'yearly' }) =>
     request<{ url: string }>('/api/billing/checkout', { method: 'POST', body }),

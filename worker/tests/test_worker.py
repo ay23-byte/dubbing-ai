@@ -184,3 +184,148 @@ def test_a_dubbing_job_is_released_not_failed_when_the_worker_cannot_dub(config,
     assert queue.named("release")[0]["code"] == "PROVIDER_NOT_CONFIGURED"
     assert queue.named("fail") == []
     assert loop.state.skipped_unready == 1
+
+
+# ---------------------------------------------------------------- translate jobs (Phase 04)
+
+
+class TranslateRunner:
+    """Records the job it ran; the real runner is covered in `test_translate_job.py`."""
+
+    def __init__(self, *, raises: Exception | None = None) -> None:
+        self.ran: list[str] = []
+        self.raises = raises
+
+    def run(self, job, *, queue):
+        if self.raises is not None:
+            raise self.raises
+        self.ran.append(job.id)
+        queue.complete(job)
+        return None
+
+
+def _translate_job(**overrides):
+    return make_job(kind="translate", payload={"target_languages": ["hi"]}, **overrides)
+
+
+def test_a_translate_job_runs_on_its_own_runner(config, tmp_path):
+    runner = TranslateRunner()
+    queue = FakeQueue([_translate_job()])
+    loop = WorkerLoop(
+        config=config,
+        queue=queue,
+        pipeline_factory=lambda: Pipeline(ffmpeg=FakeFfmpeg(), adapters=AdapterSet(
+            MissingAdapter("transcription", ""),
+            MissingAdapter("translation", ""),
+            MissingAdapter("tts", ""),
+            MissingAdapter("separation", ""),
+        ), work_dir=tmp_path),
+        readiness=lambda: READY,
+        logger=configure_logging("debug", stream=io.StringIO()),
+        sleep=lambda _seconds: None,
+        translate_factory=lambda: runner,
+        can_dub=lambda: False,
+    )
+
+    assert loop.run_once() is True
+    assert runner.ran == ["11111111-1111-1111-1111-111111111111"]
+    assert loop.state.completed == 1
+    assert queue.named("fail") == []
+
+
+def test_a_translate_job_on_a_worker_without_a_translation_runner_fails_with_a_code(config, tmp_path):
+    queue = FakeQueue([_translate_job()])
+    loop, _ = build_loop(config, queue, tmp_path=tmp_path)
+
+    assert loop.run_once() is True
+    assert queue.named("fail")[0]["code"] == "TRANSLATE_RUNNER_MISSING"
+    assert loop.state.failed == 1
+
+
+def test_a_translate_job_whose_provider_is_unconfigured_is_counted_as_unready_not_failed(config, tmp_path):
+    from dubverse_worker.errors import ProviderNotConfigured
+
+    queue = FakeQueue([_translate_job()])
+    loop = WorkerLoop(
+        config=config,
+        queue=queue,
+        pipeline_factory=lambda: Pipeline(ffmpeg=FakeFfmpeg(), adapters=AdapterSet(
+            FakeAsr(),
+            MissingAdapter("translation", ""),
+            MissingAdapter("tts", ""),
+            MissingAdapter("separation", ""),
+        ), work_dir=tmp_path),
+        readiness=lambda: READY,
+        logger=configure_logging("debug", stream=io.StringIO()),
+        sleep=lambda _seconds: None,
+        translate_factory=lambda: TranslateRunner(raises=ProviderNotConfigured("mt", "no key")),
+        can_dub=lambda: False,
+    )
+
+    assert loop.run_once() is True
+    assert loop.state.skipped_unready == 1
+    assert loop.state.failed == 0
+    assert queue.named("fail") == []
+
+
+TRANSLATE_ONLY = ReadinessReport(
+    checks=(
+        Check("database", True, True, "reachable"),
+        Check("asr", True, False, "ASR_PROVIDER is not set — no transcript can be produced"),
+        Check("mt", False, True, "gemini (gemini-2.5-flash)"),
+    )
+)
+
+
+def test_a_worker_that_cannot_transcribe_still_translates_and_claims_only_translate_jobs(config, tmp_path):
+    runner = TranslateRunner()
+    queue = FakeQueue([_translate_job()])
+    loop = WorkerLoop(
+        config=config,
+        queue=queue,
+        pipeline_factory=lambda: Pipeline(ffmpeg=FakeFfmpeg(), adapters=AdapterSet(
+            MissingAdapter("transcription", ""),
+            MissingAdapter("translation", ""),
+            MissingAdapter("tts", ""),
+            MissingAdapter("separation", ""),
+        ), work_dir=tmp_path),
+        readiness=lambda: TRANSLATE_ONLY,
+        logger=configure_logging("debug", stream=io.StringIO()),
+        sleep=lambda _seconds: None,
+        translate_factory=lambda: runner,
+        can_dub=lambda: False,
+    )
+
+    assert loop.run_once() is True
+    assert queue.named("claim")[0]["kind"] == "translate"
+    assert runner.ran != []
+
+
+def test_a_worker_with_neither_asr_nor_translation_claims_nothing(config, tmp_path):
+    neither = ReadinessReport(
+        checks=(
+            Check("database", True, True, "reachable"),
+            Check("asr", True, False, "ASR_PROVIDER is not set"),
+            Check("mt", False, False, "MT_PROVIDER is not set"),
+        )
+    )
+    queue = FakeQueue([_translate_job()])
+    loop = WorkerLoop(
+        config=config,
+        queue=queue,
+        pipeline_factory=lambda: Pipeline(ffmpeg=FakeFfmpeg(), adapters=AdapterSet(
+            MissingAdapter("transcription", ""),
+            MissingAdapter("translation", ""),
+            MissingAdapter("tts", ""),
+            MissingAdapter("separation", ""),
+        ), work_dir=tmp_path),
+        readiness=lambda: neither,
+        logger=configure_logging("debug", stream=io.StringIO()),
+        sleep=lambda _seconds: None,
+        translate_factory=lambda: TranslateRunner(),
+        can_dub=lambda: False,
+    )
+
+    assert loop.run_once() is False
+    assert loop.state.skipped_unready == 1
+    assert queue.calls == []

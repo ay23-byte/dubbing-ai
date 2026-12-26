@@ -52,6 +52,12 @@ CLAIM_TRANSCRIBE_SQL = CLAIM_SQL.replace(
     "WHERE status = 'queued'\n       AND kind = 'transcribe'",
 )
 
+#: Translation-only claim, for the same reason: a worker without ASR must not take a transcript job.
+CLAIM_TRANSLATE_SQL = CLAIM_SQL.replace(
+    "WHERE status = 'queued'",
+    "WHERE status = 'queued'\n       AND kind = 'translate'",
+)
+
 COMPLETE_SQL = """
 UPDATE dubbing_jobs
    SET status = 'succeeded', progress = 100, stage = 'completed',
@@ -163,7 +169,10 @@ class PostgresQueue:
     # ---------------------------------------------------------------- lifecycle
     def claim(self, kind: str | None = None) -> QueuedJob | None:
         row = self._execute(
-            CLAIM_TRANSCRIBE_SQL if kind == "transcribe" else CLAIM_SQL,
+            {
+                "transcribe": CLAIM_TRANSCRIBE_SQL,
+                "translate": CLAIM_TRANSLATE_SQL,
+            }.get(kind or "", CLAIM_SQL),
             {"worker_id": self.worker_id, "lease_seconds": self.lease_seconds, "max_attempts": self.max_attempts},
         )
         if row is None:

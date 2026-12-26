@@ -32,7 +32,7 @@ afterAll(async () => {
 });
 
 describe('fresh installation', () => {
-  it('creates all 25 entities the specification names', async () => {
+  it('creates all 28 entities the specification names', async () => {
     const expected = [
       'profiles',
       'workspaces',
@@ -58,6 +58,9 @@ describe('fresh installation', () => {
       'transcription_runs',
       'transcript_edits',
       'upload_sessions',
+      'translation_runs',
+      'translation_edits',
+      'glossaries',
       'schema_migrations',
     ];
     const { rows } = await db.query<{ table_name: string }>(
@@ -107,7 +110,7 @@ describe('fresh installation', () => {
     const { rows } = await db.query<{ core_tables: number; rls_policies: number; private_buckets: number }>(
       'select * from schema_health',
     );
-    expect(Number(rows[0].core_tables)).toBe(25);
+    expect(Number(rows[0].core_tables)).toBe(28);
     expect(Number(rows[0].rls_policies)).toBeGreaterThanOrEqual(40);
     expect(Number(rows[0].private_buckets)).toBe(2);
 
