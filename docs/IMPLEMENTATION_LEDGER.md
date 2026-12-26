@@ -1,0 +1,172 @@
+# IMPLEMENTATION LEDGER
+
+Single source of truth for requirement status. Vocabulary (`AGENTS.md` §3):
+`NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `VERIFIED` · `BLOCKED` · `FAILED`.
+**`IMPLEMENTED` means code exists; `VERIFIED` means a test or executed check proves it.**
+
+Last updated: 2026-12-26 (end of Phase 01).
+
+## Summary
+
+| Domain | Total | VERIFIED | IMPLEMENTED | IN_PROGRESS | NOT_STARTED | BLOCKED |
+|---|---|---|---|---|---|---|
+| FND (foundation) | 7 | 2 | 2 | 2 | 1 | 0 |
+| SEC (security) | 12 | 0 | 0 | 0 | 12 | 0 |
+| DAT (data) | 8 | 0 | 0 | 0 | 7 | 1 |
+| DUB (pipeline) | 16 | 0 | 0 | 0 | 12 | 4 |
+| CON (consent) | 5 | 0 | 0 | 0 | 5 | 0 |
+| VOI (voices) | 3 | 0 | 0 | 0 | 3 | 0 |
+| BIL (billing) | 8 | 0 | 0 | 0 | 7 | 1 |
+| UI (product UX) | 10 | 0 | 0 | 0 | 10 | 0 |
+| OPS (operations) | 7 | 0 | 0 | 0 | 7 | 0 |
+| TST (test strategy) | 7 | 0 | 2 | 1 | 4 | 0 |
+| DOC (documentation) | 8 | 0 | 8 | 0 | 0 | 0 |
+
+---
+
+## FND — Foundation & engineering guardrails (Phase 01)
+
+| ID | Requirement | Phase | Status | Evidence / note |
+|---|---|---|---|---|
+| FND-001 | CI runs typecheck, tests and production build on every push/PR and fails the PR on regression | P01 | `IMPLEMENTED` | `.github/workflows/ci.yml`; local equivalent `npm run verify` executed in Phase 01 (see AUDIT §1). CI execution result recorded in the PR body once pushed. |
+| FND-002 | Automated test harness exists, is deterministic, and runs in CI | P01 | `VERIFIED` | Vitest (`npm test`), `tests/*.test.ts`, executed locally in Phase 01 — see AUDIT §1. |
+| FND-003 | Dependencies pinned via committed lockfile; reproducible installs | P01 | `IN_PROGRESS` | `package-lock.json` now committed; **remaining**: `vercel.json` still forces `npm install --ignore-scripts` (D-21) — fixed in P02. |
+| FND-004 | Runtime config validated at boot (typed env schema, fail fast, no secrets in client bundle) | P02 | `NOT_STARTED` | Design in `SECURITY.md` §4. |
+| FND-005 | Tracking documentation suite exists and is accurate | P01 | `IMPLEMENTED` | `AGENTS.md`, `docs/ARCHITECTURE.md`, `MASTER_ROADMAP.md`, `IMPLEMENTATION_LEDGER.md` (this), `ACCEPTANCE_MATRIX.md`, `SECURITY.md`, `DEPLOYMENT.md`, `AUDIT_PHASE_01.md`. |
+| FND-006 | Lint is enforced and cannot regress | P01 | `IN_PROGRESS` | `scripts/lint-gate.mjs` ratchet: CI fails if error count exceeds the committed baseline (8 as of P01). Baseline must reach 0 in P08 (the flagged `react-hooks/set-state-in-effect` data-loading pattern is rewritten there). Budget documented in `docs/lint-baseline.json`. |
+| FND-007 | Local development datastore so the API runs and is testable without production credentials | P03 | `NOT_STARTED` | Required because the API currently cannot run at all without a live Supabase project (D-13). |
+
+## SEC — Security & authorization
+
+| ID | Requirement | Phase | Status | Evidence / note |
+|---|---|---|---|---|
+| SEC-001 | No wildcard CORS; explicit origin allow-list; credentials handling defined | P02 | `NOT_STARTED` | Defect D-08. |
+| SEC-002 | Every endpoint authenticates a verified session token; anonymous access denied | P02 | `NOT_STARTED` | Defect D-07. Tests: `tests/security/authz.test.ts`. |
+| SEC-003 | Every record access is authorized against the caller's identity (no IDOR) | P02 | `NOT_STARTED` | Defect D-09. Supabase RLS in P03 adds defence in depth. |
+| SEC-004 | Service-role credentials confined to worker/webhook code paths, never on user-initiated queries | P02 | `NOT_STARTED` | Defect D-08. |
+| SEC-005 | The application never handles raw card data; payments only via provider-hosted checkout | P02 | `NOT_STARTED` | Defect D-05. |
+| SEC-006 | All request bodies schema-validated (Zod) with size/shape/count caps | P02 | `NOT_STARTED` | Defects D-10, D-18. |
+| SEC-007 | Rate limiting and per-user quotas on every public endpoint | P09 | `NOT_STARTED` | Defect D-17. |
+| SEC-008 | Private storage buckets, signed URLs, per-user path isolation, no client-chosen keys | P04 | `NOT_STARTED` | Defect D-10. |
+| SEC-009 | Secret hygiene: no `VITE_*`/`NEXT_PUBLIC_*` secrets, secret scanning in CI, least-privilege keys | P02 | `NOT_STARTED` | Defect D-20. |
+| SEC-010 | Security headers (CSP, HSTS, X-Content-Type-Options, Referrer-Policy, frame-ancestors) | P09 | `NOT_STARTED` | |
+| SEC-011 | Remote-URL ingestion guarded against SSRF (scheme/host allow-list, no private ranges, size caps) | P04 | `NOT_STARTED` | Defect D-10 adjacent. |
+| SEC-012 | Audit log of privileged actions (voice creation, credit grants, deletions) | P09 | `NOT_STARTED` | |
+
+## DAT — Data, persistence & tenancy
+
+| ID | Requirement | Phase | Status | Evidence / note |
+|---|---|---|---|---|
+| DAT-001 | Versioned schema migrations reproduce the database from zero | P03 | `NOT_STARTED` | Defect D-13. Target schema: `ARCHITECTURE.md` §3. |
+| DAT-002 | Row-level security policies per table with tests proving cross-tenant denial | P03 | `NOT_STARTED` | |
+| DAT-003 | Credits are an append-only ledger; balance is derived, never set by a client | P03 | `NOT_STARTED` | Defect D-06. |
+| DAT-004 | Job state machine enforced server-side; `job_events` append-only; clients read-only | P03 | `NOT_STARTED` | Defect D-02. |
+| DAT-005 | Subtitle records use integer milliseconds, are ordered, non-overlapping, validated on write | P03 | `NOT_STARTED` | Current schema uses float seconds and no validation. |
+| DAT-006 | Retention, deletion and export (GDPR-style) for media and consent artefacts | P09 | `NOT_STARTED` | |
+| DAT-007 | Development/test datastore reproducible without production credentials | P03 | `NOT_STARTED` | Same as FND-007. |
+| DAT-008 | Media objects carry sha256, bytes, duration, codec and owner metadata | P04 | `NOT_STARTED` | |
+| DAT-009 | Remote media / provider credential coupling | — | `BLOCKED` | Depends on decision D-1. |
+
+## DUB — Dubbing pipeline (the product)
+
+| ID | Requirement | Phase | Status | Evidence / note |
+|---|---|---|---|---|
+| DUB-001 | Ingest validates container/codec/duration/resolution/bitrate via ffprobe; duration never trusted from the client | P04 | `NOT_STARTED` | Defect D-22. |
+| DUB-002 | Audio extracted to 16 kHz mono PCM (ASR) and 48 kHz stereo (mixing) | P05 | `BLOCKED` | Needs worker runtime (D-1). |
+| DUB-003 | Real ASR with word-level timestamps (Whisper large-v3-turbo via faster-whisper) | P05 | `BLOCKED` | Canned transcript D-01. Licence approved (`ARCHITECTURE.md` §2.3). No GPU/model access in this environment. |
+| DUB-004 | Sentence/clause segmentation aligned to word timestamps | P05 | `BLOCKED` | Depends on DUB-003. |
+| DUB-005 | Context-aware MT with glossary (MADLAD-400 3B; NLLB forbidden — CC-BY-NC) | P05 | `BLOCKED` | Canned translations D-01. |
+| DUB-006 | TTS with target-speaker characteristics and length-aware fitting inside segment slots | P05 | `BLOCKED` | Chatterbox Multilingual V3 (MIT) candidate; needs consent for cloning (CON-*). |
+| DUB-007 | Voice cloning from consent-verified reference audio only | P06 | `BLOCKED` | Depends on CON-001 and D-4. |
+| DUB-008 | Background/music preserved under the dub (separation or licensed alternative) | P05 | `BLOCKED` | Demucs **weights are not MIT** → forbidden. Needs D-6. |
+| DUB-009 | Loudness normalised to −16 LUFS (EBU R128) two-pass; true-peak limited | P05 | `NOT_STARTED` | Verifiable with ffmpeg on fixtures. |
+| DUB-010 | Video muxed with dubbed audio (`-c:v copy`) + soft subtitles; output verified by ffprobe | P05 | `NOT_STARTED` | Defect D-03. |
+| DUB-011 | SRT/WebVTT generated from real speech timings, never from an even split | P05 | `NOT_STARTED` | Formatting logic exists and is tested; timing source is fake. |
+| DUB-012 | Provider adapter interface with declared licence/consent/cost metadata; fail closed when unconfigured | P05 | `NOT_STARTED` | Contract: `ARCHITECTURE.md` §2.2. |
+| DUB-013 | Durable queue + worker with leases, retries, backoff and cancellation | P05 | `BLOCKED` | Needs D-5. |
+| DUB-014 | Idempotent stage execution (safe re-run, no duplicate artefacts/charges) | P05 | `NOT_STARTED` | |
+| DUB-015 | Quality metrics are measured (ASR confidence, length deviation, LUFS, mux check), never invented | P05 | `NOT_STARTED` | Defect D-04. |
+| DUB-016 | Model registry with verified licences, pinned revisions and hardware requirements | P05 | `IN_PROGRESS` | Registry drafted with licences verified 2026-12-26 (`ARCHITECTURE.md` §2.3); revisions pinned at integration time. |
+
+## CON — Consent & provenance for voice cloning
+
+| ID | Requirement | Phase | Status | Evidence / note |
+|---|---|---|---|---|
+| CON-001 | Cloning requires an explicit, recorded consent artefact (speaker identity, consent text version, timestamp, checksum) | P06 | `NOT_STARTED` | Defect D-15. |
+| CON-002 | Consent is revocable; revocation disables synthesis and purges derived artefacts | P06 | `NOT_STARTED` | |
+| CON-003 | Generated audio is watermarked (PerTh via Chatterbox) and marked in metadata | P06 | `NOT_STARTED` | |
+| CON-004 | Users attest ownership/authorization of uploaded source video and voices | P06 | `NOT_STARTED` | |
+| CON-005 | Consent UX and record-keeping reviewed against applicable law (EU AI Act Art. 50 transparency, BIPA-style statutes) | P06 | `NOT_STARTED` | Legal review required, not an engineering claim. |
+
+## VOI — Voice library
+
+| ID | Requirement | Phase | Status |
+|---|---|---|---|
+| VOI-001 | Voices declare kind (preset/cloned), licence, language, watermark flag and owner | P06 | `NOT_STARTED` |
+| VOI-002 | Public marketplace voices are consent-verified with revenue-share provenance | P06 | `NOT_STARTED` |
+| VOI-003 | Voice previews are served from real TTS, not `speechSynthesis` (which cannot represent the product voice) | P06 | `NOT_STARTED` |
+
+## BIL — Billing, entitlements, quotas
+
+| ID | Requirement | Phase | Status | Evidence / note |
+|---|---|---|---|---|
+| BIL-001 | Checkout via provider-hosted session (Stripe Checkout); no card data in this app | P07 | `NOT_STARTED` | Defect D-05. |
+| BIL-002 | Webhook signature verified, replay-safe (`webhook_events` unique), idempotent | P07 | `NOT_STARTED` | |
+| BIL-003 | Credits granted only by server-side verified payment events; clients cannot mutate balances | P07 | `NOT_STARTED` | Defect D-06. |
+| BIL-004 | Quota enforced at job creation (reserve) and settled on completion (consume/refund) | P07 | `NOT_STARTED` | Defect D-22. |
+| BIL-005 | Failed/cancelled jobs refund reserved minutes automatically | P07 | `NOT_STARTED` | |
+| BIL-006 | Price catalog is server-side and versioned; UI never computes chargeable amounts | P07 | `NOT_STARTED` | |
+| BIL-007 | Receipts/invoices, tax handling and subscription lifecycle states | P07 | `NOT_STARTED` | |
+| BIL-008 | Payment provider account + price authorization | P07 | `BLOCKED` | Requires explicit owner authorization (rule R7). |
+
+## UI — Truthful product UX (visual identity preserved)
+
+| ID | Requirement | Phase | Status | Evidence / note |
+|---|---|---|---|---|
+| UI-001 | No client-generated progress or completion; all job state comes from the server | P02 | `NOT_STARTED` | Defect D-02. |
+| UI-002 | Stage timeline rendered from real `job_events` with timestamps and failure reasons | P08 | `NOT_STARTED` | |
+| UI-003 | Every displayed metric traces to a measurement or is removed | P02 | `NOT_STARTED` | Defect D-04. |
+| UI-004 | Real, licensed sample media ships with the app | P04 | `NOT_STARTED` | Defect D-11. |
+| UI-005 | Complete error taxonomy surfaced (quota, provider down, invalid media, consent missing) | P08 | `NOT_STARTED` | |
+| UI-006 | Dead controls removed (stability/emotion/clarity sliders) | P02 | `NOT_STARTED` | Defect D-12. |
+| UI-007 | Auth flows (sign-in, session expiry, sign-out) integrated | P08 | `NOT_STARTED` | |
+| UI-008 | Marketing claims are substantiated; no accuracy/royalty claims without evidence | P02 | `NOT_STARTED` | Defect D-16. |
+| UI-009 | Accessibility: keyboard navigation, focus states, contrast, ARIA on custom players | P08 | `NOT_STARTED` | |
+| UI-010 | Exports (video, audio, SRT, VTT) only offered when real artefacts exist | P08 | `NOT_STARTED` | Defect D-03. |
+
+## OPS — Operations
+
+| ID | Requirement | Phase | Status |
+|---|---|---|---|
+| OPS-001 | Deployment topology documented and automated (web, API, worker, storage, DB) | P09 | `NOT_STARTED` |
+| OPS-002 | Structured logs with correlation ids, traces across API→queue→worker | P09 | `NOT_STARTED` |
+| OPS-003 | Health/readiness endpoints for API and worker | P09 | `NOT_STARTED` |
+| OPS-004 | Backups + restore rehearsal (DB and media) | P09 | `NOT_STARTED` |
+| OPS-005 | Hard cost caps per month and per user, with kill-switch | P09 | `NOT_STARTED` |
+| OPS-006 | Incident runbooks (provider outage, queue backlog, bad model rollout) | P09 | `NOT_STARTED` |
+| OPS-007 | Staging environment with synthetic media for release verification | P09 | `NOT_STARTED` |
+
+## TST — Test strategy
+
+| ID | Requirement | Phase | Status | Evidence |
+|---|---|---|---|---|
+| TST-001 | Unit tests for pure logic (serialisation, timing math, validation schemas) | P01 | `VERIFIED` | `tests/subtitles.test.ts`, `tests/language-metadata.test.ts` executed. |
+| TST-002 | API contract tests including authz matrix (401/403/404) | P02 | `NOT_STARTED` | |
+| TST-003 | End-to-end pipeline test using **test-only** fake adapters on a real fixture video | P05 | `NOT_STARTED` | Fake adapters must live in `tests/fakes/` (rule R2). |
+| TST-004 | Golden media fixtures (committed, byte-stable, licensed) with checksum manifest | P04 | `NOT_STARTED` | |
+| TST-005 | Load/performance test at target concurrency | P10 | `NOT_STARTED` | |
+| TST-006 | Security tests (authz, IDOR, SSRF, upload abuse, webhook replay) | P02 | `NOT_STARTED` | |
+| TST-007 | Guard test proving production paths cannot instantiate test fakes / canned data | P02 | `IMPLEMENTED` | `tests/no-simulation-guard.test.ts` — currently **skipped with an explicit reason** because the fake code still exists (it is removed in P02 and the test is switched to mandatory). Skipping is recorded, not hidden. |
+
+## DOC — Documentation
+
+| ID | Requirement | Phase | Status |
+|---|---|---|---|
+| DOC-001 | `AGENTS.md` contributor contract | P01 | `IMPLEMENTED` |
+| DOC-002 | `README.md` describes the real product, setup and env vars (replaces Vite template) | P01 | `IMPLEMENTED` |
+| DOC-003 | `docs/ARCHITECTURE.md` as-built + target + model registry | P01 | `IMPLEMENTED` |
+| DOC-004 | `docs/MASTER_ROADMAP.md` phased plan with exit criteria | P01 | `IMPLEMENTED` |
+| DOC-005 | `docs/IMPLEMENTATION_LEDGER.md` requirement registry | P01 | `IMPLEMENTED` |
+| DOC-006 | `docs/ACCEPTANCE_MATRIX.md` requirement → verification method | P01 | `IMPLEMENTED` |
+| DOC-007 | `docs/SECURITY.md` threat model, findings, policies | P01 | `IMPLEMENTED` |
+| DOC-008 | `docs/DEPLOYMENT.md` environments, topology, budget caps, release checklist | P01 | `IMPLEMENTED` |

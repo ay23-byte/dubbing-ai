@@ -1,0 +1,66 @@
+{
+  "generatedAt": "2026-12-26T13:29:49.369Z",
+  "note": "Simulated-output budget. May only shrink. Regenerate with UPDATE_DEBT_BASELINE=1.",
+  "findings": [
+    {
+      "id": "SIM-001",
+      "file": "api/projects.js",
+      "count": 1
+    },
+    {
+      "id": "SIM-001",
+      "file": "api/wallet.js",
+      "count": 1
+    },
+    {
+      "id": "SIM-001",
+      "file": "src/lib/api.ts",
+      "count": 1
+    },
+    {
+      "id": "SIM-002",
+      "file": "src/pages/Studio.tsx",
+      "count": 4
+    },
+    {
+      "id": "SIM-003",
+      "file": "src/components/CreateDubModal.tsx",
+      "count": 4
+    },
+    {
+      "id": "SIM-003",
+      "file": "src/lib/dubEngine.ts",
+      "count": 8
+    },
+    {
+      "id": "SIM-003",
+      "file": "src/pages/Landing.tsx",
+      "count": 4
+    },
+    {
+      "id": "SIM-004",
+      "file": "src/pages/ProjectDetail.tsx",
+      "count": 3
+    },
+    {
+      "id": "SIM-005",
+      "file": "src/components/CheckoutModal.tsx",
+      "count": 1
+    },
+    {
+      "id": "SIM-005",
+      "file": "src/components/Footer.tsx",
+      "count": 1
+    },
+    {
+      "id": "SIM-006",
+      "file": "src/components/CheckoutModal.tsx",
+      "count": 9
+    },
+    {
+      "id": "SIM-007",
+      "file": "src/pages/Studio.tsx",
+      "count": 1
+    }
+  ]
+}

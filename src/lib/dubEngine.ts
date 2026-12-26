@@ -205,19 +205,34 @@ export function formatClock(sec: number): string {
   return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
 }
 
+// Subtitle timestamps are computed from integer milliseconds. Deriving them from float
+// seconds (`sec % 1 * 1000`) loses the last millisecond for values such as 3599.999, which
+// produced "00:59:59,998" and drifted exports away from the audio.
+function splitMilliseconds(sec: number): { h: number; m: number; s: number; ms: number } {
+  const totalMs = Math.max(0, Math.round(sec * 1000));
+  return {
+    h: Math.floor(totalMs / 3600000),
+    m: Math.floor(totalMs / 60000) % 60,
+    s: Math.floor(totalMs / 1000) % 60,
+    ms: totalMs % 1000,
+  };
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const pad3 = (n: number) => String(n).padStart(3, '0');
+
 export function formatSrtTime(sec: number): string {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = Math.floor(sec % 60);
-  const ms = Math.floor((sec % 1) * 1000);
-  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + ',' + String(ms).padStart(3, '0');
+  const { h, m, s, ms } = splitMilliseconds(sec);
+  return pad2(h) + ':' + pad2(m) + ':' + pad2(s) + ',' + pad3(ms);
 }
 
 export function formatVttTime(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  const ms = Math.floor((sec % 1) * 1000);
-  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + '.' + String(ms).padStart(3, '0');
+  // WebVTT: [HH:]MM:SS.mmm — the hours component becomes mandatory at one hour, and the minutes
+  // component may never exceed 59. Earlier versions emitted "90:00.000" for a 90-minute video,
+  // which strict players reject.
+  const { h, m, s, ms } = splitMilliseconds(sec);
+  const minutes = pad2(m) + ':' + pad2(s) + '.' + pad3(ms);
+  return h > 0 ? pad2(h) + ':' + minutes : minutes;
 }
 
 export function generateSRT(subs: Array<{ start_time: number; end_time: number; translated_text: string }>): string {
