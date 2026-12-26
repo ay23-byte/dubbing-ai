@@ -102,9 +102,14 @@ jobs:
           cat /tmp/ready.json
           test "$code" = "503"
           grep -q '"status":"not_ready"' /tmp/ready.json
-          for check in database ffmpeg providers spend_cap; do
-            grep -q "\"$check\"" /tmp/ready.json
+          # Every check must be named, with the reason attached — a boolean alone is not a diagnosis.
+          for check in database ffmpeg asr spend_cap pipeline; do
+            grep -q "\"$check\":{\"ok\":" /tmp/ready.json
           done
+          # Recognition is required here; the full pipeline is reported but cannot block a worker that
+          # has no MT/TTS providers yet.
+          grep -q '"asr":{"ok":false' /tmp/ready.json
+          grep -q '"pipeline":{"ok":false[^}]*"required":false' /tmp/ready.json
 
   container-config:
     name: 'Docker configuration is valid'
