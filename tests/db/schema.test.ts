@@ -32,7 +32,7 @@ afterAll(async () => {
 });
 
 describe('fresh installation', () => {
-  it('creates all 28 entities the specification names', async () => {
+  it('creates all 31 entities the specification names', async () => {
     const expected = [
       'profiles',
       'workspaces',
@@ -61,6 +61,9 @@ describe('fresh installation', () => {
       'translation_runs',
       'translation_edits',
       'glossaries',
+      'voice_runs',
+      'pronunciation_entries',
+      'synthesis_cache_entries',
       'schema_migrations',
     ];
     const { rows } = await db.query<{ table_name: string }>(
@@ -110,7 +113,7 @@ describe('fresh installation', () => {
     const { rows } = await db.query<{ core_tables: number; rls_policies: number; private_buckets: number }>(
       'select * from schema_health',
     );
-    expect(Number(rows[0].core_tables)).toBe(28);
+    expect(Number(rows[0].core_tables)).toBe(31);
     expect(Number(rows[0].rls_policies)).toBeGreaterThanOrEqual(40);
     expect(Number(rows[0].private_buckets)).toBe(2);
 
@@ -376,12 +379,16 @@ describe('entity coverage: the remaining tables enforce their rules', () => {
   it('ties a voice consent to a voice and records who granted it', async () => {
     const workspace = await seedWorkspace(db, alice.id, 'Consent');
     const voice = await db.query<{ id: string }>(
-      `insert into voices (name, language_code, kind, owner_profile_id) values ('Alice clone', 'hi', 'cloned', $1) returning id`,
+      // A cloned voice must carry the disclosure that will accompany its output: the schema refuses a clone
+      // nobody could label as synthetic (`voices_clone_disclosure`).
+      `insert into voices (name, language_code, kind, owner_profile_id, disclosure)
+       values ('Alice clone', 'hi', 'cloned', $1, 'Synthetic voice created with Alice''s consent') returning id`,
       [alice.id],
     );
     const consent = await db.query<{ id: string }>(
-      `insert into voice_consents (voice_id, granted_by_profile_id, subject_name, scope, artefact_object_key)
-       values ($1, $2, 'Alice', 'cloning', $3) returning id`,
+      `insert into voice_consents
+         (voice_id, granted_by_profile_id, subject_name, scope, artefact_object_key, purposes)
+       values ($1, $2, 'Alice', 'cloning', $3, '["dubbing"]'::jsonb) returning id`,
       [voice.rows[0].id, alice.id, `${workspace.id}/0/consent/consent.pdf`],
     );
     await db.query('update voices set consent_id = $1 where id = $2', [consent.rows[0].id, voice.rows[0].id]);

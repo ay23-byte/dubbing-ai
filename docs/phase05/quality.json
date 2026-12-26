@@ -1,0 +1,1228 @@
+{
+  "generated_by": "worker/dubverse_worker/tts/evaluate.py",
+  "generated_at": "2026-12-26T18:47:43+00:00",
+  "executable": true,
+  "engine": {
+    "provider": "kokoro",
+    "model": "kokoro-82m-v1.0-q8",
+    "note": "Measured on this machine with the local Kokoro-82M v1.0 q8 ONNX model. Naturalness is reported as measurable proxies (rate plausibility, silence share, clipping, level), not as a MOS score: no MOS model is available offline and none is invented here. Slots were sized from a per-language characters-per-second estimate (see CHARS_PER_SECOND in tts/evaluate.py) so that a flagged clip reflects the clip, not a deliberately tight timing window."
+  },
+  "languages": [
+    {
+      "language": "en-US",
+      "status": "flagged",
+      "provider": "kokoro",
+      "model": "kokoro-82m-v1.0-q8",
+      "voices": [
+        "kokoro:af_heart",
+        "kokoro:am_eric"
+      ],
+      "clips": [
+        {
+          "segment_id": 1,
+          "status": "flagged",
+          "flags": [
+            "asr_noise_floor"
+          ],
+          "text": "Good morning, this is Priya calling from Aurora Support.",
+          "speaker": "SPK_1",
+          "voice": "kokoro:af_heart",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 3179,
+          "peak": 0.41581,
+          "rms": 0.07649,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.303862,
+          "sha256": "4b4de432493c01c5afbf8433845dc906e6f1595f97d223972d445bcb8cf96585",
+          "bytes": 152620,
+          "wav": "phase05/audio/en-US/01.wav",
+          "lexical": {
+            "executed": true,
+            "engine": "pocketsphinx",
+            "wer": 0.4444,
+            "cer": 0.2321,
+            "hypothesis": "good morning this is pre yet calling from our our support",
+            "flags": [
+              "asr_noise_floor"
+            ],
+            "detail": {
+              "asr_floor": 0.35,
+              "words_expected": 9,
+              "words_heard": 11,
+              "reason": "WER 0.44 is above this recogniser's measured floor of 0.35 on natural speech; it is a signal worth a listen, not proof of a defect",
+              "omission_ratio": 0.333,
+              "missing_words": [
+                "priya",
+                "aurora"
+              ],
+              "repeated_words": [
+                "our"
+              ]
+            }
+          },
+          "naturalness": {
+            "language": "en-US",
+            "rms_dbfs": -22.33,
+            "peak_dbfs": -7.62,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.3039,
+            "characters_per_second": 17.62,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        },
+        {
+          "segment_id": 2,
+          "status": "flagged",
+          "flags": [
+            "number_unverified"
+          ],
+          "text": "Your order four eight two one three was shipped on twelve March and arrives on Tuesday.",
+          "speaker": "SPK_1",
+          "voice": "kokoro:af_heart",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 4907,
+          "peak": 0.41232,
+          "rms": 0.07188,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.297903,
+          "sha256": "c5ca045d0494686de5a3f830299e85a5610cc6a84e240fb87595c08ffa637448",
+          "bytes": 235564,
+          "wav": "phase05/audio/en-US/02.wav",
+          "lexical": {
+            "executed": true,
+            "engine": "pocketsphinx",
+            "wer": 0.3125,
+            "cer": 0.1264,
+            "hypothesis": "your order for eight to one three we stepped on twelve march and arrived on tuesday",
+            "flags": [
+              "number_unverified"
+            ],
+            "detail": {
+              "asr_floor": 0.35,
+              "words_expected": 16,
+              "words_heard": 16,
+              "omission_ratio": 0.333,
+              "missing_words": [
+                "four",
+                "shipped",
+                "arrives"
+              ],
+              "numbers_not_heard": [
+                "48213"
+              ]
+            }
+          },
+          "naturalness": {
+            "language": "en-US",
+            "rms_dbfs": -22.87,
+            "peak_dbfs": -7.7,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.2979,
+            "characters_per_second": 17.73,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        },
+        {
+          "segment_id": 3,
+          "status": "ok",
+          "flags": [],
+          "text": "Thank you. Please send the receipt to priya at example. com.",
+          "speaker": "SPK_2",
+          "voice": "kokoro:am_eric",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 3200,
+          "peak": 0.54546,
+          "rms": 0.09343,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.189453,
+          "sha256": "c53085757ed88f44a9df27409b50fe82b4a4c7dc889315f1e73b187cf60700b8",
+          "bytes": 153644,
+          "wav": "phase05/audio/en-US/03.wav",
+          "lexical": {
+            "executed": true,
+            "engine": "pocketsphinx",
+            "wer": 0.1818,
+            "cer": 0.2,
+            "hypothesis": "thank you please send the receipt to korea example com",
+            "flags": [],
+            "detail": {
+              "asr_floor": 0.35,
+              "words_expected": 11,
+              "words_heard": 10,
+              "omission_ratio": 0.167,
+              "missing_words": [
+                "priya"
+              ]
+            }
+          },
+          "naturalness": {
+            "language": "en-US",
+            "rms_dbfs": -20.59,
+            "peak_dbfs": -5.26,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.1895,
+            "characters_per_second": 18.75,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        }
+      ],
+      "rendered_clips": 3,
+      "unresolved": [],
+      "checks": [
+        {
+          "check": "speaker_consistency",
+          "executed": true,
+          "detail": "threshold 0.942 is the midpoint between same-speaker pairs (0.997) and different-speaker pairs (0.888) measured in this run",
+          "flagged": 0,
+          "threshold": 0.9421,
+          "within_mean": 0.9966,
+          "across_mean": 0.8875,
+          "similarity": {
+            "1": 0.9966377286262416,
+            "2": 0.9966377286262416
+          }
+        },
+        {
+          "check": "cache",
+          "executed": true,
+          "detail": "0/3 clip(s) reused from the workspace cache",
+          "flagged": 0
+        },
+        {
+          "check": "lexical",
+          "executed": true,
+          "detail": "mean WER 0.313 over 3 segment(s) re-recognised",
+          "flagged": 0
+        },
+        {
+          "check": "acoustics",
+          "executed": true,
+          "detail": "peak, RMS, clipping, silence and duration measured from the samples",
+          "flagged": 0
+        },
+        {
+          "check": "track",
+          "executed": true,
+          "detail": "3 clip(s) placed over 15465 ms; 2 gap(s), 0 omitted",
+          "flagged": 0
+        }
+      ],
+      "notes": [
+        "voice selection: SPK_1 → kokoro:af_heart (en-US); SPK_2 → kokoro:am_eric (en-US)",
+        "prosody: emotion and tone are expressed through rate and pauses; this model has no pitch, energy or emotion control"
+      ],
+      "usage": {
+        "characters": 203,
+        "requests": 3,
+        "retries": 0,
+        "audio_ms": 11286,
+        "latency_ms": 15177
+      },
+      "track": {
+        "wav": "phase05/audio/en-US.wav",
+        "duration_ms": 15465,
+        "sha256": "32487eb837efd5b161d768d88a25ca6ed6b78dd68c6524a3d215cd9dbd536542",
+        "placements": [
+          {
+            "segment_id": 1,
+            "planned_start_ms": 0,
+            "start_ms": 0,
+            "end_ms": 3119,
+            "slot_ms": 5599,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          },
+          {
+            "segment_id": 2,
+            "planned_start_ms": 5799,
+            "start_ms": 5799,
+            "end_ms": 10611,
+            "slot_ms": 6399,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          },
+          {
+            "segment_id": 3,
+            "planned_start_ms": 12398,
+            "start_ms": 12398,
+            "end_ms": 15465,
+            "slot_ms": 5599,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          }
+        ],
+        "omitted": []
+      }
+    },
+    {
+      "language": "hi",
+      "status": "flagged",
+      "provider": "kokoro",
+      "model": "kokoro-82m-v1.0-q8",
+      "voices": [
+        "kokoro:hf_alpha",
+        "kokoro:hm_psi"
+      ],
+      "clips": [
+        {
+          "segment_id": 1,
+          "status": "flagged",
+          "flags": [
+            "level_reduced",
+            "asr_unavailable"
+          ],
+          "text": "सुप्रभात, मैं ऑरोरा सपोर्ट से प्रिया बोल रही हूँ।",
+          "speaker": "SPK_1",
+          "voice": "kokoro:hf_alpha",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 3605,
+          "peak": 0.98,
+          "rms": 0.16084,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.235704,
+          "sha256": "9e7e34aec1a5a7987ead2a4f480a5ccbb6128eae9d56bf10ff23d452b51be2fc",
+          "bytes": 173100,
+          "wav": "phase05/audio/hi/01.wav",
+          "lexical": {
+            "executed": false,
+            "engine": null,
+            "wer": null,
+            "cer": null,
+            "hypothesis": "",
+            "flags": [
+              "asr_unavailable"
+            ],
+            "detail": {
+              "reason": "no recogniser in this deployment supports 'hi'; the words cannot be verified by machine and this is reported as unmeasured, not as a pass",
+              "language": "hi"
+            }
+          },
+          "naturalness": {
+            "language": "hi",
+            "rms_dbfs": -15.87,
+            "peak_dbfs": -0.18,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.2357,
+            "characters_per_second": 13.59,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        },
+        {
+          "segment_id": 2,
+          "status": "flagged",
+          "flags": [
+            "asr_unavailable"
+          ],
+          "text": "आपका ऑर्डर चार आठ दो एक तीन बारह मार्च को भेज दिया गया था।",
+          "speaker": "SPK_1",
+          "voice": "kokoro:hf_alpha",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 4949,
+          "peak": 0.75255,
+          "rms": 0.1632,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.270575,
+          "sha256": "e75a557432cee710c54cde1790cbddbd09d4a9a55884594605422291d6f110ce",
+          "bytes": 237612,
+          "wav": "phase05/audio/hi/02.wav",
+          "lexical": {
+            "executed": false,
+            "engine": null,
+            "wer": null,
+            "cer": null,
+            "hypothesis": "",
+            "flags": [
+              "asr_unavailable"
+            ],
+            "detail": {
+              "reason": "no recogniser in this deployment supports 'hi'; the words cannot be verified by machine and this is reported as unmeasured, not as a pass",
+              "language": "hi"
+            }
+          },
+          "naturalness": {
+            "language": "hi",
+            "rms_dbfs": -15.75,
+            "peak_dbfs": -2.47,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.2706,
+            "characters_per_second": 11.72,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        },
+        {
+          "segment_id": 3,
+          "status": "flagged",
+          "flags": [
+            "asr_unavailable"
+          ],
+          "text": "धन्यवाद। कृपया रसीद ईमेल पर भेज दीजिए।",
+          "speaker": "SPK_2",
+          "voice": "kokoro:hm_psi",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 3499,
+          "peak": 0.93974,
+          "rms": 0.13875,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.302163,
+          "sha256": "b5ad80f109a791919525bcff259ceb8cc7fd7c13a25de52db59187ab9077ac20",
+          "bytes": 167980,
+          "wav": "phase05/audio/hi/03.wav",
+          "lexical": {
+            "executed": false,
+            "engine": null,
+            "wer": null,
+            "cer": null,
+            "hypothesis": "",
+            "flags": [
+              "asr_unavailable"
+            ],
+            "detail": {
+              "reason": "no recogniser in this deployment supports 'hi'; the words cannot be verified by machine and this is reported as unmeasured, not as a pass",
+              "language": "hi"
+            }
+          },
+          "naturalness": {
+            "language": "hi",
+            "rms_dbfs": -17.16,
+            "peak_dbfs": -0.54,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.3022,
+            "characters_per_second": 10.86,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        }
+      ],
+      "rendered_clips": 3,
+      "unresolved": [],
+      "checks": [
+        {
+          "check": "speaker_consistency",
+          "executed": true,
+          "detail": "threshold 0.950 is the midpoint between same-speaker pairs (0.995) and different-speaker pairs (0.905) measured in this run",
+          "flagged": 0,
+          "threshold": 0.9498,
+          "within_mean": 0.9949,
+          "across_mean": 0.9046,
+          "similarity": {
+            "1": 0.9949132263484375,
+            "2": 0.9949132263484375
+          }
+        },
+        {
+          "check": "cache",
+          "executed": true,
+          "detail": "0/3 clip(s) reused from the workspace cache",
+          "flagged": 0
+        },
+        {
+          "check": "lexical",
+          "executed": false,
+          "detail": "no recogniser supports hi: words were not machine-verified and this is reported, not assumed",
+          "flagged": 3
+        },
+        {
+          "check": "acoustics",
+          "executed": true,
+          "detail": "peak, RMS, clipping, silence and duration measured from the samples",
+          "flagged": 0
+        },
+        {
+          "check": "track",
+          "executed": true,
+          "detail": "3 clip(s) placed over 15152 ms; 2 gap(s), 0 omitted",
+          "flagged": 0
+        }
+      ],
+      "notes": [
+        "voice selection: SPK_1 → kokoro:hf_alpha (hi); SPK_2 → kokoro:hm_psi (hi)",
+        "prosody: emotion and tone are expressed through rate and pauses; this model has no pitch, energy or emotion control"
+      ],
+      "usage": {
+        "characters": 145,
+        "requests": 3,
+        "retries": 0,
+        "audio_ms": 12053,
+        "latency_ms": 11607
+      },
+      "track": {
+        "wav": "phase05/audio/hi.wav",
+        "duration_ms": 15152,
+        "sha256": "91e2220065361ee997d4101729dab2b91c00ab4ad33f42ffce45e71685d7c991",
+        "placements": [
+          {
+            "segment_id": 1,
+            "planned_start_ms": 0,
+            "start_ms": 0,
+            "end_ms": 3507,
+            "slot_ms": 5790,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          },
+          {
+            "segment_id": 2,
+            "planned_start_ms": 5990,
+            "start_ms": 5990,
+            "end_ms": 10835,
+            "slot_ms": 5553,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          },
+          {
+            "segment_id": 3,
+            "planned_start_ms": 11743,
+            "start_ms": 11743,
+            "end_ms": 15153,
+            "slot_ms": 4490,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          }
+        ],
+        "omitted": []
+      }
+    },
+    {
+      "language": "hi-Latn",
+      "status": "flagged",
+      "provider": "kokoro",
+      "model": "kokoro-82m-v1.0-q8",
+      "voices": [
+        "kokoro:hf_alpha",
+        "kokoro:hm_psi"
+      ],
+      "clips": [
+        {
+          "segment_id": 1,
+          "status": "flagged",
+          "flags": [
+            "transliteration_approximate",
+            "asr_unavailable"
+          ],
+          "text": "नमस्ते, मैं औरोरा सुप्पोर्त से प्रिया बोल रही हूं.",
+          "speaker": "SPK_1",
+          "voice": "kokoro:hf_alpha",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 3712,
+          "peak": 0.85878,
+          "rms": 0.17412,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.23809,
+          "sha256": "72321b69012a1fdf235c77a20a2ba3ef1736eed9df854805e3f582d6cd141d9a",
+          "bytes": 178220,
+          "wav": "phase05/audio/hi-Latn/01.wav",
+          "lexical": {
+            "executed": false,
+            "engine": null,
+            "wer": null,
+            "cer": null,
+            "hypothesis": "",
+            "flags": [
+              "asr_unavailable"
+            ],
+            "detail": {
+              "reason": "no recogniser in this deployment supports 'hi'; the words cannot be verified by machine and this is reported as unmeasured, not as a pass",
+              "language": "hi"
+            }
+          },
+          "naturalness": {
+            "language": "hi",
+            "rms_dbfs": -15.18,
+            "peak_dbfs": -1.32,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.2381,
+            "characters_per_second": 13.47,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        },
+        {
+          "segment_id": 2,
+          "status": "flagged",
+          "flags": [
+            "transliteration_approximate",
+            "asr_unavailable"
+          ],
+          "text": "आप्का ओर्देर चार आठ दो एक तीन कल सुबह देलिवेर हो जयेगा.",
+          "speaker": "SPK_1",
+          "voice": "kokoro:hf_alpha",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 4736,
+          "peak": 0.77435,
+          "rms": 0.16871,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.25359,
+          "sha256": "860d6478ed0a38d11d08ffe2ea62d2694e59b47d650bb4b4d7fba4f78f183d19",
+          "bytes": 227372,
+          "wav": "phase05/audio/hi-Latn/02.wav",
+          "lexical": {
+            "executed": false,
+            "engine": null,
+            "wer": null,
+            "cer": null,
+            "hypothesis": "",
+            "flags": [
+              "asr_unavailable"
+            ],
+            "detail": {
+              "reason": "no recogniser in this deployment supports 'hi'; the words cannot be verified by machine and this is reported as unmeasured, not as a pass",
+              "language": "hi"
+            }
+          },
+          "naturalness": {
+            "language": "hi",
+            "rms_dbfs": -15.46,
+            "peak_dbfs": -2.22,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.2536,
+            "characters_per_second": 11.61,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        },
+        {
+          "segment_id": 3,
+          "status": "flagged",
+          "flags": [
+            "transliteration_approximate",
+            "asr_unavailable"
+          ],
+          "text": "धन्यवाद, रेcएइप्त एमैल पर भेज दिजिये.",
+          "speaker": "SPK_2",
+          "voice": "kokoro:hm_psi",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 3755,
+          "peak": 0.92,
+          "rms": 0.13559,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.312922,
+          "sha256": "d16037116ad87bc34bf86aba7d1381a82cf83be887fdb970241ef5c8b7819685",
+          "bytes": 180268,
+          "wav": "phase05/audio/hi-Latn/03.wav",
+          "lexical": {
+            "executed": false,
+            "engine": null,
+            "wer": null,
+            "cer": null,
+            "hypothesis": "",
+            "flags": [
+              "asr_unavailable"
+            ],
+            "detail": {
+              "reason": "no recogniser in this deployment supports 'hi'; the words cannot be verified by machine and this is reported as unmeasured, not as a pass",
+              "language": "hi"
+            }
+          },
+          "naturalness": {
+            "language": "hi",
+            "rms_dbfs": -17.36,
+            "peak_dbfs": -0.72,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.3129,
+            "characters_per_second": 9.85,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        }
+      ],
+      "rendered_clips": 3,
+      "unresolved": [],
+      "checks": [
+        {
+          "check": "speaker_consistency",
+          "executed": true,
+          "detail": "threshold 0.948 is the midpoint between same-speaker pairs (0.990) and different-speaker pairs (0.905) measured in this run",
+          "flagged": 0,
+          "threshold": 0.9477,
+          "within_mean": 0.9905,
+          "across_mean": 0.9049,
+          "similarity": {
+            "1": 0.9904565355981412,
+            "2": 0.9904565355981412
+          }
+        },
+        {
+          "check": "cache",
+          "executed": true,
+          "detail": "0/3 clip(s) reused from the workspace cache",
+          "flagged": 0
+        },
+        {
+          "check": "lexical",
+          "executed": false,
+          "detail": "no recogniser supports hi: words were not machine-verified and this is reported, not assumed",
+          "flagged": 3
+        },
+        {
+          "check": "acoustics",
+          "executed": true,
+          "detail": "peak, RMS, clipping, silence and duration measured from the samples",
+          "flagged": 0
+        },
+        {
+          "check": "track",
+          "executed": true,
+          "detail": "3 clip(s) placed over 14710 ms; 2 gap(s), 0 omitted",
+          "flagged": 0
+        }
+      ],
+      "notes": [
+        "voice selection: SPK_1 → kokoro:hf_alpha (hi); SPK_2 → kokoro:hm_psi (hi)",
+        "prosody: emotion and tone are expressed through rate and pauses; this model has no pitch, energy or emotion control"
+      ],
+      "usage": {
+        "characters": 142,
+        "requests": 3,
+        "retries": 0,
+        "audio_ms": 12203,
+        "latency_ms": 12124
+      },
+      "track": {
+        "wav": "phase05/audio/hi-Latn.wav",
+        "duration_ms": 14710,
+        "sha256": "9a7b9c484281c511dfb938795faf31ca8d49ddd320a17f991e7bc80471c2476a",
+        "placements": [
+          {
+            "segment_id": 1,
+            "planned_start_ms": 0,
+            "start_ms": 0,
+            "end_ms": 3611,
+            "slot_ms": 5632,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          },
+          {
+            "segment_id": 2,
+            "planned_start_ms": 5832,
+            "start_ms": 5832,
+            "end_ms": 10475,
+            "slot_ms": 4982,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          },
+          {
+            "segment_id": 3,
+            "planned_start_ms": 11014,
+            "start_ms": 11014,
+            "end_ms": 14710,
+            "slot_ms": 4550,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          }
+        ],
+        "omitted": []
+      }
+    },
+    {
+      "language": "ja",
+      "status": "flagged",
+      "provider": "kokoro",
+      "model": "kokoro-82m-v1.0-q8",
+      "voices": [
+        "kokoro:jf_alpha",
+        "kokoro:jm_kumo"
+      ],
+      "clips": [
+        {
+          "segment_id": 1,
+          "status": "flagged",
+          "flags": [
+            "asr_unavailable"
+          ],
+          "text": "おはようございます。オーロラサポートのプリヤです。",
+          "speaker": "SPK_1",
+          "voice": "kokoro:jf_alpha",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 3477,
+          "peak": 0.49795,
+          "rms": 0.10589,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.266032,
+          "sha256": "ff1b7b24d9f20c41b622ace9af0d59265844220c060036b833ea90061dfe3151",
+          "bytes": 166956,
+          "wav": "phase05/audio/ja/01.wav",
+          "lexical": {
+            "executed": false,
+            "engine": null,
+            "wer": null,
+            "cer": null,
+            "hypothesis": "",
+            "flags": [
+              "asr_unavailable"
+            ],
+            "detail": {
+              "reason": "no recogniser in this deployment supports 'ja'; the words cannot be verified by machine and this is reported as unmeasured, not as a pass",
+              "language": "ja"
+            }
+          },
+          "naturalness": {
+            "language": "ja",
+            "rms_dbfs": -19.5,
+            "peak_dbfs": -6.06,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.266,
+            "characters_per_second": 7.19,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        },
+        {
+          "segment_id": 2,
+          "status": "flagged",
+          "flags": [
+            "asr_unavailable"
+          ],
+          "text": "ご注文番号48213は三月十二日に発送しました。",
+          "speaker": "SPK_1",
+          "voice": "kokoro:jf_alpha",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 5056,
+          "peak": 0.49852,
+          "rms": 0.09852,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.18464,
+          "sha256": "cd6a2872b63da19775efbac0e79b7b36b43006336260b09c895eada904ac028e",
+          "bytes": 242732,
+          "wav": "phase05/audio/ja/02.wav",
+          "lexical": {
+            "executed": false,
+            "engine": null,
+            "wer": null,
+            "cer": null,
+            "hypothesis": "",
+            "flags": [
+              "asr_unavailable"
+            ],
+            "detail": {
+              "reason": "no recogniser in this deployment supports 'ja'; the words cannot be verified by machine and this is reported as unmeasured, not as a pass",
+              "language": "ja"
+            }
+          },
+          "naturalness": {
+            "language": "ja",
+            "rms_dbfs": -20.13,
+            "peak_dbfs": -6.05,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.1846,
+            "characters_per_second": 4.75,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        },
+        {
+          "segment_id": 3,
+          "status": "flagged",
+          "flags": [
+            "level_reduced",
+            "asr_unavailable"
+          ],
+          "text": "ありがとうございます。領収書をメールでお願いします。",
+          "speaker": "SPK_2",
+          "voice": "kokoro:jm_kumo",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 4267,
+          "peak": 0.98,
+          "rms": 0.07343,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.308008,
+          "sha256": "3538c287bc5d39bbff0c4e4b552a574167cc4dee4d4fedae0b700ae3ebfeafd0",
+          "bytes": 204844,
+          "wav": "phase05/audio/ja/03.wav",
+          "lexical": {
+            "executed": false,
+            "engine": null,
+            "wer": null,
+            "cer": null,
+            "hypothesis": "",
+            "flags": [
+              "asr_unavailable"
+            ],
+            "detail": {
+              "reason": "no recogniser in this deployment supports 'ja'; the words cannot be verified by machine and this is reported as unmeasured, not as a pass",
+              "language": "ja"
+            }
+          },
+          "naturalness": {
+            "language": "ja",
+            "rms_dbfs": -22.68,
+            "peak_dbfs": -0.18,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.308,
+            "characters_per_second": 6.09,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        }
+      ],
+      "rendered_clips": 3,
+      "unresolved": [],
+      "checks": [
+        {
+          "check": "speaker_consistency",
+          "executed": true,
+          "detail": "threshold 0.888 is the midpoint between same-speaker pairs (0.991) and different-speaker pairs (0.785) measured in this run",
+          "flagged": 0,
+          "threshold": 0.8879,
+          "within_mean": 0.991,
+          "across_mean": 0.7848,
+          "similarity": {
+            "1": 0.9909591534222243,
+            "2": 0.9909591534222243
+          }
+        },
+        {
+          "check": "cache",
+          "executed": true,
+          "detail": "0/3 clip(s) reused from the workspace cache",
+          "flagged": 0
+        },
+        {
+          "check": "lexical",
+          "executed": false,
+          "detail": "no recogniser supports ja: words were not machine-verified and this is reported, not assumed",
+          "flagged": 3
+        },
+        {
+          "check": "acoustics",
+          "executed": true,
+          "detail": "peak, RMS, clipping, silence and duration measured from the samples",
+          "flagged": 0
+        },
+        {
+          "check": "track",
+          "executed": true,
+          "detail": "3 clip(s) placed over 14397 ms; 1 gap(s), 0 omitted",
+          "flagged": 2
+        }
+      ],
+      "notes": [
+        "voice selection: SPK_1 → kokoro:jf_alpha (ja); SPK_2 → kokoro:jm_kumo (ja)",
+        "prosody: emotion and tone are expressed through rate and pauses; this model has no pitch, energy or emotion control"
+      ],
+      "usage": {
+        "characters": 75,
+        "requests": 3,
+        "retries": 0,
+        "audio_ms": 12800,
+        "latency_ms": 19041
+      },
+      "track": {
+        "wav": "phase05/audio/ja.wav",
+        "duration_ms": 14397,
+        "sha256": "aeb057832e4b94aaa8bae3e54b5874aca46ecaad5ef4e9cae3e3706c5fdbdecb",
+        "placements": [
+          {
+            "segment_id": 1,
+            "planned_start_ms": 0,
+            "start_ms": 0,
+            "end_ms": 3422,
+            "slot_ms": 4999,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          },
+          {
+            "segment_id": 2,
+            "planned_start_ms": 5199,
+            "start_ms": 5199,
+            "end_ms": 10205,
+            "slot_ms": 4799,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": [
+              "overruns_slot"
+            ]
+          },
+          {
+            "segment_id": 3,
+            "planned_start_ms": 10198,
+            "start_ms": 10205,
+            "end_ms": 14397,
+            "slot_ms": 5200,
+            "shift_ms": 7,
+            "overlap_prevented_ms": 7,
+            "flags": [
+              "shifted_for_overlap"
+            ]
+          }
+        ],
+        "omitted": []
+      }
+    },
+    {
+      "language": "es",
+      "status": "flagged",
+      "provider": "kokoro",
+      "model": "kokoro-82m-v1.0-q8",
+      "voices": [
+        "kokoro:ef_dora",
+        "kokoro:em_alex"
+      ],
+      "clips": [
+        {
+          "segment_id": 1,
+          "status": "flagged",
+          "flags": [
+            "asr_unavailable"
+          ],
+          "text": "Buenos días, le llamo de Atención al Cliente de Aurora.",
+          "speaker": "SPK_1",
+          "voice": "kokoro:ef_dora",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 3157,
+          "peak": 0.70755,
+          "rms": 0.06717,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.234269,
+          "sha256": "85ece96206c4ea697c161184fee717577f8d5cdb8cdbffdaef8a0fe040788dba",
+          "bytes": 151596,
+          "wav": "phase05/audio/es/01.wav",
+          "lexical": {
+            "executed": false,
+            "engine": null,
+            "wer": null,
+            "cer": null,
+            "hypothesis": "",
+            "flags": [
+              "asr_unavailable"
+            ],
+            "detail": {
+              "reason": "no recogniser in this deployment supports 'es'; the words cannot be verified by machine and this is reported as unmeasured, not as a pass",
+              "language": "es"
+            }
+          },
+          "naturalness": {
+            "language": "es",
+            "rms_dbfs": -23.46,
+            "peak_dbfs": -3.0,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.2343,
+            "characters_per_second": 17.42,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        },
+        {
+          "segment_id": 2,
+          "status": "flagged",
+          "flags": [
+            "asr_unavailable"
+          ],
+          "text": "Su pedido cuatro ocho dos uno tres se envió el doce de marzo.",
+          "speaker": "SPK_1",
+          "voice": "kokoro:ef_dora",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 3413,
+          "peak": 0.65813,
+          "rms": 0.06737,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.249341,
+          "sha256": "b3999686250facbbdd2f673d19a1bda99cbef4180bae3f2d8cdefaa9fb04f1a1",
+          "bytes": 163884,
+          "wav": "phase05/audio/es/02.wav",
+          "lexical": {
+            "executed": false,
+            "engine": null,
+            "wer": null,
+            "cer": null,
+            "hypothesis": "",
+            "flags": [
+              "asr_unavailable"
+            ],
+            "detail": {
+              "reason": "no recogniser in this deployment supports 'es'; the words cannot be verified by machine and this is reported as unmeasured, not as a pass",
+              "language": "es"
+            }
+          },
+          "naturalness": {
+            "language": "es",
+            "rms_dbfs": -23.43,
+            "peak_dbfs": -3.63,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.2493,
+            "characters_per_second": 17.87,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        },
+        {
+          "segment_id": 3,
+          "status": "flagged",
+          "flags": [
+            "asr_unavailable"
+          ],
+          "text": "Gracias. Por favor, envíe el recibo por correo electrónico.",
+          "speaker": "SPK_2",
+          "voice": "kokoro:em_alex",
+          "provider": "kokoro",
+          "model": "kokoro-82m-v1.0-q8",
+          "sample_rate": 24000,
+          "duration_ms": 3456,
+          "peak": 0.69531,
+          "rms": 0.07436,
+          "clipping_ratio": 0.0,
+          "silence_ratio": 0.262189,
+          "sha256": "41cc5f4bcba1570cd5a2aa3b8a69d5711fbc3c4de9052248cb2f75f14c9c6533",
+          "bytes": 165932,
+          "wav": "phase05/audio/es/03.wav",
+          "lexical": {
+            "executed": false,
+            "engine": null,
+            "wer": null,
+            "cer": null,
+            "hypothesis": "",
+            "flags": [
+              "asr_unavailable"
+            ],
+            "detail": {
+              "reason": "no recogniser in this deployment supports 'es'; the words cannot be verified by machine and this is reported as unmeasured, not as a pass",
+              "language": "es"
+            }
+          },
+          "naturalness": {
+            "language": "es",
+            "rms_dbfs": -22.57,
+            "peak_dbfs": -3.16,
+            "clipping_ratio": 0.0,
+            "silence_ratio": 0.2622,
+            "characters_per_second": 17.07,
+            "note": "proxies only: no MOS/UTMOS model is available here, so naturalness is not scored"
+          }
+        }
+      ],
+      "rendered_clips": 3,
+      "unresolved": [],
+      "checks": [
+        {
+          "check": "speaker_consistency",
+          "executed": true,
+          "detail": "same-voice and different-voice pairs did not separate in this run, so the threshold falls back to 0.845; treat consistency as weak evidence here",
+          "flagged": 0,
+          "threshold": 0.8445,
+          "within_mean": 0.9945,
+          "across_mean": 0.9771,
+          "similarity": {
+            "1": 0.9945247030246145,
+            "2": 0.9945247030246145
+          }
+        },
+        {
+          "check": "cache",
+          "executed": true,
+          "detail": "0/3 clip(s) reused from the workspace cache",
+          "flagged": 0
+        },
+        {
+          "check": "lexical",
+          "executed": false,
+          "detail": "no recogniser supports es: words were not machine-verified and this is reported, not assumed",
+          "flagged": 3
+        },
+        {
+          "check": "acoustics",
+          "executed": true,
+          "detail": "peak, RMS, clipping, silence and duration measured from the samples",
+          "flagged": 0
+        },
+        {
+          "check": "track",
+          "executed": true,
+          "detail": "3 clip(s) placed over 13135 ms; 2 gap(s), 0 omitted",
+          "flagged": 0
+        }
+      ],
+      "notes": [
+        "voice selection: SPK_1 → kokoro:ef_dora (es); SPK_2 → kokoro:em_alex (es)",
+        "prosody: emotion and tone are expressed through rate and pauses; this model has no pitch, energy or emotion control"
+      ],
+      "usage": {
+        "characters": 175,
+        "requests": 3,
+        "retries": 0,
+        "audio_ms": 10026,
+        "latency_ms": 8817
+      },
+      "track": {
+        "wav": "phase05/audio/es.wav",
+        "duration_ms": 13135,
+        "sha256": "b0190bef02b5a9503fe4649bd1313191443738dac4cf1b3ba728f2b3301bf30f",
+        "placements": [
+          {
+            "segment_id": 1,
+            "planned_start_ms": 0,
+            "start_ms": 0,
+            "end_ms": 3104,
+            "slot_ms": 5296,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          },
+          {
+            "segment_id": 2,
+            "planned_start_ms": 5496,
+            "start_ms": 5496,
+            "end_ms": 8865,
+            "slot_ms": 4044,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          },
+          {
+            "segment_id": 3,
+            "planned_start_ms": 9740,
+            "start_ms": 9740,
+            "end_ms": 13135,
+            "slot_ms": 5681,
+            "shift_ms": 0,
+            "overlap_prevented_ms": 0,
+            "flags": []
+          }
+        ],
+        "omitted": []
+      }
+    }
+  ],
+  "not_executable": {
+    "piper": "no Piper voice is installed: voices are published on Hugging Face, which this build environment cannot reach. A Piper model card (*.json) is also required so the licence can be read before use. Rerun with TTS_PIPER_BIN and TTS_PIPER_VOICE set to a verified pair: `TTS_PIPER_BIN=... TTS_PIPER_VOICE=... python -m dubverse_worker.tts.evaluate`",
+    "chatterbox": "Chatterbox weights are not reachable from this environment, so no clone or stock Chatterbox voice could be rendered. Rerun where the weights are available: `TTS_CHATTERBOX_MODEL=<path> python -m dubverse_worker.tts.evaluate`",
+    "google_cloud": "PROVIDER_API_KEY_TTS is not set; rerun with a key and MONTHLY_SPEND_CAP_USD set.",
+    "azure": "PROVIDER_API_KEY_TTS is not set; rerun with a key and MONTHLY_SPEND_CAP_USD set.",
+    "elevenlabs": "PROVIDER_API_KEY_TTS is not set; rerun with a key and MONTHLY_SPEND_CAP_USD set.",
+    "openai": "PROVIDER_API_KEY_TTS is not set; rerun with a key and MONTHLY_SPEND_CAP_USD set."
+  },
+  "asr": {
+    "engine": "pocketsphinx",
+    "covers": [
+      "en-US",
+      "en-GB"
+    ],
+    "note": "Lexical QC compares the re-transcribed clip with the normalised spoken text. PocketSphinx is an older small-vocabulary recogniser: on natural conversational English it produced WER 0.44 on the first line of this script even though the audio is intelligible to a person, so its WER is treated as a noise floor and a flag to review, not proof of a defect. No recogniser in this build covers Hindi, Hinglish, Japanese or Spanish, and lexical QC for those languages is reported as not executed rather than as a pass."
+  }
+}

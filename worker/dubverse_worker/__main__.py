@@ -83,6 +83,17 @@ def build_runtime(env=None):
             raise WorkerError(detail)
         return f"{report['provider']} ({report['model']})"
 
+    def tts_probe() -> str:
+        """Voice availability from the provider registry, so a missing model is visible before a job runs."""
+        from .tts.capabilities import synthesis_availability
+
+        report = synthesis_availability()
+        ready = sorted(name for name, entry in report.items() if entry.available)
+        if not ready:
+            reasons = "; ".join(f"{name}: {entry.detail}" for name, entry in report.items())
+            raise WorkerError("no TTS provider can run: " + reasons)
+        return "tts=" + ",".join(ready)
+
     def readiness() -> ReadinessReport:
         return evaluate_readiness(
             config,
@@ -90,6 +101,7 @@ def build_runtime(env=None):
             ffmpeg_probe=ffmpeg_probe,
             asr_probe=asr_probe,
             mt_probe=mt_probe,
+            tts_probe=tts_probe,
         )
 
     def pipeline_factory() -> Pipeline:
@@ -146,6 +158,30 @@ def build_runtime(env=None):
             log=logger,
         )
 
+    def synthesize_factory():
+        """Build a synthesis runner: provider chain, voice store, workspace-scoped cache and QA recogniser."""
+        from pathlib import Path
+
+        from .tts.cache import SynthesisCache
+        from .tts.registry import build_provider
+        from .tts_job import SynthesizeJobRunner
+        from .tts_store import SqlCacheStore, VoiceRunStore, connect_from_dsn
+
+        dsn = config.database_url
+        if not dsn:
+            raise WorkerError(
+                "DATABASE_URL is not set — a synthesis job needs the translated segments it is speaking"
+            )
+        chain = build_provider(os.environ)
+        store = VoiceRunStore(lambda: connect_from_dsn(dsn))
+        return SynthesizeJobRunner(
+            chain=chain,
+            store=store,
+            work_dir=Path(config.work_dir),
+            cache=SynthesisCache(SqlCacheStore(store), root=str(Path(config.work_dir) / "tts-cache")),
+            log=logger,
+        )
+
     def can_dub() -> bool:
         return adapters.is_complete()
 
@@ -158,6 +194,7 @@ def build_runtime(env=None):
         transcribe_factory,
         can_dub,
         translate_factory,
+        synthesize_factory,
     )
 
 
@@ -174,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
             transcribe_factory,
             can_dub,
             translate_factory,
+            synthesize_factory,
         ) = build_runtime()
     except ConfigError as error:
         # Structured and human-readable: the operator needs the list, not a stack trace.
@@ -207,6 +245,7 @@ def main(argv: list[str] | None = None) -> int:
             transcribe_factory=transcribe_factory,
             can_dub=can_dub,
             translate_factory=translate_factory,
+            synthesize_factory=synthesize_factory,
         )
         loop.install_signal_handlers()
         thread = threading.Thread(target=loop.run_forever, name="dubverse-job-loop", daemon=True)

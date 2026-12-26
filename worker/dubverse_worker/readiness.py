@@ -71,6 +71,7 @@ def evaluate_readiness(
     ffmpeg_probe: Callable[[], str],
     asr_probe: Callable[[], str] | None = None,
     mt_probe: Callable[[], str] | None = None,
+    tts_probe: Callable[[], str] | None = None,
 ) -> ReadinessReport:
     """Run the dependency probes. Probes are injected so this stays testable without a database, the
     binaries or a model; production passes the real ones.
@@ -102,6 +103,23 @@ def evaluate_readiness(
             raise RuntimeError("MT_PROVIDER is not set — no transcript can be translated")
         return f"mt={name}"
 
+    def tts() -> str:
+        """Synthesis is *informational*, for the same reason translation is.
+
+        A worker with a voice model and no ASR can still speak an existing translated transcript, and saying
+        so here is what lets the dispatcher claim `synthesize` jobs instead of idling.
+        """
+        if tts_probe is not None:
+            return tts_probe()
+        from .tts.capabilities import synthesis_availability
+
+        report = synthesis_availability()
+        ready = sorted(name for name, entry in report.items() if entry.available)
+        if not ready:
+            reasons = "; ".join(f"{name}: {entry.detail}" for name, entry in report.items())
+            raise RuntimeError("no TTS provider can run: " + reasons)
+        return "tts=" + ",".join(ready)
+
     def pipeline() -> str:
         missing = [stage for stage in ("asr", "mt", "tts") if not config.providers.get(stage)]
         if missing:
@@ -129,6 +147,7 @@ def evaluate_readiness(
             _evaluate("ffmpeg", True, ffmpeg_probe),
             _evaluate("asr", True, asr),
             _evaluate("mt", False, mt),
+            _evaluate("tts", False, tts),
             _evaluate("spend_cap", True, spend_cap),
             _evaluate("pipeline", False, pipeline),
         )

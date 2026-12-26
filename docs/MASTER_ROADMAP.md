@@ -2,9 +2,11 @@
 
 Ten phases. Each phase has **entry criteria**, a **scope**, and **exit criteria** that must be met
 and evidenced before the next phase starts. Requirement IDs refer to `docs/IMPLEMENTATION_LEDGER.md`.
-Status of the roadmap itself: **P01–P03 done**, P04 and P05 partially delivered (media ingest, validation, speech recognition and the translation stage have shipped; remote-URL ingestion, quotas, TTS, separation and mux have not), P06–P10 `NOT_STARTED`. Per-requirement status is in
-`docs/IMPLEMENTATION_LEDGER.md`; the Phase 03 evidence is `docs/PHASE_03_REPORT.md` and the Phase 04
-evidence is `docs/PHASE_04_MT_EVALUATION.md`.
+Status of the roadmap itself: **P01–P03 done**, P04 and P05 partially delivered (media ingest, validation, speech
+recognition, the translation stage and the voice engine have shipped; remote-URL ingestion, quotas, separation,
+mux and length-aware lip-sync have not), P06–P10 `NOT_STARTED`. Per-requirement status is in
+`docs/IMPLEMENTATION_LEDGER.md`; the Phase 03 evidence is `docs/PHASE_03_REPORT.md`, the Phase 04 evidence is
+`docs/PHASE_04_MT_EVALUATION.md` and the Phase 05 (voice) evidence is `docs/PHASE_05_VOICE_EVALUATION.md`.
 
 Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a decision or external access
 
@@ -81,8 +83,19 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
   budgets, a quality report with error/warning flags, attributed review edits, selective
   regeneration, and a corpus harness with controls (`docs/PHASE_04_MT_EVALUATION.md`; 1 of 5 pairs
   executed because no provider key or network exists here).
-* **Not delivered:** TTS, separation, mux, subtitle generation from real timings, and an
-  end-to-end dubbed artefact — exit criteria above are therefore unmet.
+* **Delivered (voice half):** one provider interface over seven engines with a verified licence/capability
+  registry, 45 licensed Kokoro stock voices, deterministic per-speaker voice assignment, text normalisation
+  (numbers, money, units, dates, abbreviations) with a workspace pronunciation dictionary, prosody markup
+  (pause/rate/emphasis) mapped to what the model can actually express, segment-by-segment synthesis with a
+  content-addressed cache, bounded provider fallback, slot fitting that re-renders faster instead of
+  time-stretching, independent QA (acoustics, ASR lexical, calibrated speaker consistency), bounded
+  regeneration of defective segments, consent-scoped cloning that is refused while no consented provider
+  exists, and a timeline renderer. **Real audio in five languages** with measured QA — see
+  `docs/PHASE_05_VOICE_EVALUATION.md` and `docs/phase05/quality.json`. Hosted vendors, Piper and Chatterbox
+  are recorded `not_executable` with the command that would run them, never scored.
+* **Not delivered:** separation, mux, subtitle generation from real timings, length-aware lip-sync, loudness
+  normalisation, background preservation, and an end-to-end dubbed artefact — exit criteria above are
+  therefore still unmet.
 
 ## P06 · Voices, consent & provenance — ⬜
 

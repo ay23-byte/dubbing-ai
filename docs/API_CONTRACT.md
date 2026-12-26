@@ -298,3 +298,99 @@ documentary`; `glossary_id` and `source_language` are optional. No request field
 or `{ "project_id": 12, "language": "hi", "only_flagged": true }`. `202` with the queued job. A
 regeneration must name what it regenerates (`422` otherwise), and segments edited by hand are preserved
 unless they are named explicitly.
+
+## Phase 05 — voice: synthesis, measured clips, selective re-rendering
+
+Same authorization model as Phase 03/04: viewer to read, editor to write. Languages, voices, tones and emotions
+are not documented from memory — they are the contents of `server/tts-capabilities.json`, which the worker's
+registry exports, so an unsupported language or an unknown voice is a `422` here rather than a queued job that
+cannot run.
+
+Two words are kept strictly apart throughout:
+
+* **configured** — this deployment has the model/key and could try;
+* **verified** — a machine measured the audio and it passed. `verified` is `true` only for `status: "ok"`.
+
+Nothing in this surface claims a language is "verified"; that is a measurement in `docs/PHASE_05_VOICE_EVALUATION.md`.
+
+### `GET /api/workspace/voice?project_id=<id>&language=<code>&include_runs=true|false`
+
+```json
+{
+  "project_id": 12,
+  "language": "hi",
+  "clips": [
+    {
+      "id": 301, "sequence": 0, "start_ms": 0, "end_ms": 4300,
+      "text": "सुप्रभात, मैं ऑरोरा सपोर्ट से प्रिया बोल रही हूँ।",
+      "spoken_text": "सुप्रभात, मैं औरोरा सपोर्ट से प्रिया बोल रही हूँ।",
+      "speaker_label": "SPK_1", "voice_label": "kokoro:hf_alpha",
+      "provider": "kokoro", "model": "kokoro-82m-v1.0-q8", "language": "hi", "sample_rate": 24000,
+      "status": "flagged", "flags": ["level_reduced", "asr_unavailable"],
+      "qa": { "acoustic": { "flags": ["level_reduced"] }, "lexical": { "executed": false } },
+      "peak": 0.98, "rms": 0.161, "clipping_ratio": 0, "silence_ratio": 0.236,
+      "wer": null, "consistency": 0.994,
+      "clip_sha256": "…64 hex…", "bytes": 173008, "cached": false,
+      "attempts": 1, "regenerated": 0, "verified": false
+    }
+  ],
+  "latest_run": {
+    "id": 9, "status": "flagged", "language": "hi", "spoken_language": "hi",
+    "tone": "formal", "emotion": "warm", "rate": 1,
+    "provider": "kokoro", "model": "kokoro-82m-v1.0-q8", "voice_ids": ["kokoro:hf_alpha", "kokoro:hm_psi"],
+    "segment_count": 3, "ok_count": 0, "flagged_count": 3, "failed_count": 0,
+    "chars": 240, "audio_ms": 12053, "cache_hits": 0, "requests": 3, "retries": 0,
+    "latency_ms": 11600, "cost_usd": null, "cost_status": "free",
+    "quality": { "checks": [] }, "notes": ["voice selection: SPK_1 → kokoro:hf_alpha (hi)"],
+    "unresolved": [],
+    "error_code": null, "error_message": null, "created_at": "2026-12-26T18:45:00.000Z"
+  },
+  "counts": { "clips": 3, "ok": 0, "flagged": 3, "failed": 0, "cached": 0, "unverified": 3 }
+}
+```
+
+`status` is `pending | ok | flagged | failed | skipped`. `flags` are the machine's reasons (`silent`,
+`repeated_words`, `omitted_words`, `clipped`, `clipped_hard`, `truncated`, `overflow`, `underflow`,
+`low_level`, `level_reduced`, `asr_noise_floor`, `number_unverified`, `asr_unavailable`,
+`transliteration_approximate`, `speaker_drift`, `provider_failed`). `wer` and `consistency` are `null` when the
+check could not run: an unmeasured clip is never reported as a passing one. `unresolved` lists the segment ids
+that still fail after regeneration — a run with any of them is `failed`, never "shipped".
+
+### `POST /api/workspace/voice/request`
+
+```json
+{ "project_id": 12, "language": "hi", "tone": "formal", "emotion": "warm",
+  "voices": { "SPK_1": "kokoro:hf_alpha" }, "pronounce": true, "regeneration_rounds": 1 }
+```
+
+`202` with the queued `synthesize` job; `503 FEATURE_NOT_CONFIGURED` when `TTS_PROVIDER` is unset (nothing is
+queued); `422 NO_TRANSCRIPT` when the project has no transcript; `422 NO_TRANSLATION` when there is no
+translation in that language and the transcript is in another one. `rate` is 0.8–1.2. `voices` may only name
+stock voices from the capability file, and a voice whose language does not match is refused by the worker rather
+than substituted. `clone: true` is rejected with a reason: no consented cloning provider is enabled.
+
+### `POST /api/workspace/voice/regenerate`
+
+```json
+{ "project_id": 12, "language": "hi", "segment_ids": [41] }
+```
+
+or `{ "project_id": 12, "language": "hi", "only_flagged": true }`. A regeneration must name what it re-renders
+(`422` otherwise). Clips that are not named keep their audio and their stored checksum; the worker re-runs QA on
+the new take and reports anything still failing.
+
+### `GET /api/workspace/voice/capabilities`
+
+The list the UI renders and the API validates against: languages, tones, emotions, providers with
+`configured`/`detail`, the 45 licensed stock voices with `commercial_use`, and the cloning status. `configured`
+is not a claim about measured output and the response says so in `note`.
+
+### `POST /api/workspace/voice/pronunciation`
+
+```json
+{ "project_id": 12, "language": "hi", "term": "Aurora", "spoken": "ऑरोरा", "kind": "term" }
+```
+
+Workspace-scoped (`201`), audited as `voice.pronunciation_saved`. A term mapped to itself is refused by the
+database (`422`), because a no-op entry hides a mistake. `kind` is `term | phoneme | literal`.
+

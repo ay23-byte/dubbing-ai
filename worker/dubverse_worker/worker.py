@@ -45,6 +45,7 @@ class WorkerLoop:
         transcribe_factory: Callable[[], object] | None = None,
         can_dub: Callable[[], bool] | None = None,
         translate_factory: Callable[[], object] | None = None,
+        synthesize_factory: Callable[[], object] | None = None,
     ) -> None:
         self.config = config
         self.queue = queue
@@ -58,6 +59,12 @@ class WorkerLoop:
         # Phase 04: translation jobs run on their own runner so a worker with MT but no ASR/TTS can
         # still translate an existing transcript.
         self.translate_factory = translate_factory
+        # Phase 05: the same for synthesis — a worker with a voice model and no MT can speak a transcript
+        # that is already translated.
+        self.synthesize_factory = synthesize_factory
+        # Which single-stage kind this worker claims when the full pipeline is unavailable alternates, so a
+        # deployment that can translate *and* speak does not starve one queue behind the other.
+        self._single_stage_cursor = 0
         self.state = LoopState()
         self._sleep = sleep
         self._stop = threading.Event()
@@ -77,16 +84,14 @@ class WorkerLoop:
         report = self.readiness()
         claim_kind: str | None = None
         if not report.ready:
-            mt_check = report.check("mt")
-            translatable = (
-                self.translate_factory is not None
-                and mt_check is not None
-                and mt_check.ok
-                and all(
-                    failure.name == "asr" for failure in report.blocking_failures
-                )
+            # Only ASR is missing. Translation and synthesis do not need ASR for the work itself (QA
+            # lexical checking degrades honestly), so this worker claims one of those kinds — and the
+            # typed claim is what keeps it from stealing a job it cannot finish.
+            only_asr_missing = bool(report.blocking_failures) and all(
+                failure.name == "asr" for failure in report.blocking_failures
             )
-            if not translatable:
+            claim_kind = self._single_stage_kind(report) if only_asr_missing else None
+            if claim_kind is None:
                 self.state.skipped_unready += 1
                 log_event(
                     self.log,
@@ -96,9 +101,6 @@ class WorkerLoop:
                     details=[check.detail for check in report.blocking_failures],
                 )
                 return False
-            # Translation does not need ASR: this worker only claims `translate` jobs, and the typed
-            # claim is what keeps it from stealing transcription work it cannot finish.
-            claim_kind = "translate"
 
         job = self.queue.claim(claim_kind)
         if job is None:
@@ -117,6 +119,31 @@ class WorkerLoop:
 
         from .transcribe_job import is_transcribe_job
         from .translate_job import is_translate_job
+        from .tts_job import is_synthesize_job
+
+        if is_synthesize_job(job):
+            if self.synthesize_factory is None:
+                self.queue.fail(
+                    job,
+                    stage="synthesize",
+                    code="SYNTHESIZE_RUNNER_MISSING",
+                    message="this worker has no synthesis runner configured",
+                )
+                self.state.failed += 1
+                return True
+            from .errors import ProviderNotConfigured
+
+            try:
+                runner = self.synthesize_factory()
+                runner.run(job, queue=self.queue)
+            except ProviderNotConfigured:
+                # The job was released by the runner; nothing was attempted and no retry was burned.
+                self.state.skipped_unready += 1
+            except Exception:
+                self.state.failed += 1
+            else:
+                self.state.completed += 1
+            return True
 
         if is_translate_job(job):
             if self.translate_factory is None:
@@ -182,6 +209,25 @@ class WorkerLoop:
         else:
             self.state.completed += 1
         return True
+
+    def _single_stage_kind(self, report: ReadinessReport) -> str | None:
+        """Pick the single-stage job kind this deployment can finish without ASR.
+
+        Both translation and synthesis qualify, so the choice alternates per claim: a worker configured for
+        both serves both queues instead of living on whichever branch was written first.
+        """
+        options: list[str] = []
+        mt_check = report.check("mt")
+        tts_check = report.check("tts")
+        if self.translate_factory is not None and mt_check is not None and mt_check.ok:
+            options.append("translate")
+        if self.synthesize_factory is not None and tts_check is not None and tts_check.ok:
+            options.append("synthesize")
+        if not options:
+            return None
+        kind = options[self._single_stage_cursor % len(options)]
+        self._single_stage_cursor += 1
+        return kind
 
     def run_forever(self) -> LoopState:
         log_event(

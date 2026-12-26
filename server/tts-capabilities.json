@@ -1,0 +1,1303 @@
+{
+  "generated_by": "worker/dubverse_worker/tts/export_capabilities.py",
+  "note": "Do not edit by hand: generated from the worker's voice capability registry. `tests/test_tts_engine.py` fails if it drifts. 'configured' means this deployment can try; it is not a claim that the output was measured. Language verification lives in docs/phase05/.",
+  "languages": [
+    {
+      "code": "en-US",
+      "note": "English (US); espeak phonemisation, 20 Kokoro US voices",
+      "script_adapted": false,
+      "spoken_language": "en-US"
+    },
+    {
+      "code": "en-GB",
+      "note": "British English; a separate accent with its own voices, not a style flag",
+      "script_adapted": false,
+      "spoken_language": "en-GB"
+    },
+    {
+      "code": "es",
+      "note": "Spanish; espeak phonemisation",
+      "script_adapted": false,
+      "spoken_language": "es"
+    },
+    {
+      "code": "hi",
+      "note": "Hindi in Devanagari; espeak phonemisation",
+      "script_adapted": false,
+      "spoken_language": "hi"
+    },
+    {
+      "code": "hi-Latn",
+      "note": "Hinglish: Latin script, transliterated to Devanagari, spoken by a Hindi voice",
+      "script_adapted": true,
+      "spoken_language": "hi"
+    },
+    {
+      "code": "ja",
+      "note": "Japanese; misaki-ja phonemisation with a Japanese dictionary (never espeak)",
+      "script_adapted": false,
+      "spoken_language": "ja"
+    },
+    {
+      "code": "fr",
+      "note": "French; espeak phonemisation",
+      "script_adapted": false,
+      "spoken_language": "fr"
+    },
+    {
+      "code": "it",
+      "note": "Italian; espeak phonemisation",
+      "script_adapted": false,
+      "spoken_language": "it"
+    },
+    {
+      "code": "pt",
+      "note": "Portuguese; espeak phonemisation",
+      "script_adapted": false,
+      "spoken_language": "pt"
+    }
+  ],
+  "tones": [
+    "casual",
+    "documentary",
+    "educational",
+    "formal",
+    "neutral"
+  ],
+  "emotions": [
+    "calm",
+    "excited",
+    "friendly",
+    "neutral",
+    "sad",
+    "serious",
+    "urgent",
+    "warm"
+  ],
+  "providers": {
+    "azure": {
+      "name": "azure",
+      "kind": "hosted",
+      "code_licence": "proprietary API",
+      "voice_data_licence": "Azure Speech terms; neural voices licensed for output use",
+      "product_voice": true,
+      "supports_cloning": false,
+      "max_chars_per_request": 4000,
+      "credentials_env": [
+        "PROVIDER_API_KEY_TTS"
+      ],
+      "metered": true,
+      "default_model": "azure-neural",
+      "languages": [
+        "de",
+        "en-GB",
+        "en-US",
+        "es",
+        "fr",
+        "hi",
+        "it",
+        "ja",
+        "ko",
+        "pt"
+      ],
+      "verified_on": "2026-12-26",
+      "notes": "SSML with prosody and emphasis is natively supported; price not verified here.",
+      "models": [
+        {
+          "name": "azure-neural",
+          "provider": "azure",
+          "languages": [
+            "de",
+            "en-GB",
+            "en-US",
+            "es",
+            "fr",
+            "hi",
+            "it",
+            "ja",
+            "ko",
+            "pt"
+          ],
+          "sample_rate": 24000,
+          "licence": "Azure Speech Service terms",
+          "commercial_use": "allowed",
+          "pricing": "per_character",
+          "list_price_usd_per_mchar": null,
+          "priced": false,
+          "supports_phoneme_input": false,
+          "supports_cloning": false,
+          "max_chars_per_request": 4000,
+          "verified_on": "2026-12-26",
+          "notes": "custom neural voice is a separate gated product and is not used here"
+        }
+      ],
+      "configured": false,
+      "configured_detail": "PROVIDER_API_KEY_TTS is not set; no audio can be requested",
+      "voices": []
+    },
+    "chatterbox": {
+      "name": "chatterbox",
+      "kind": "local",
+      "code_licence": "MIT (resemble-ai/chatterbox)",
+      "voice_data_licence": "MIT (model card), reference audio is supplied by the consenting speaker",
+      "product_voice": true,
+      "supports_cloning": true,
+      "max_chars_per_request": 1000,
+      "credentials_env": [],
+      "metered": false,
+      "default_model": "chatterbox-multilingual",
+      "languages": [
+        "ar",
+        "de",
+        "en-US",
+        "es",
+        "fr",
+        "hi",
+        "it",
+        "ja",
+        "ko",
+        "pt",
+        "zh"
+      ],
+      "verified_on": "2026-12-26",
+      "notes": "The only cloning-capable open model considered. Weights are not reachable from this environment, so the adapter is implemented and refuses with TTS_MODEL_UNAVAILABLE rather than degrading. Cloning is additionally gated on a verified consent record — see tts/consent.py.",
+      "models": [
+        {
+          "name": "chatterbox-multilingual",
+          "provider": "chatterbox",
+          "languages": [
+            "ar",
+            "de",
+            "en-US",
+            "es",
+            "fr",
+            "hi",
+            "it",
+            "ja",
+            "ko",
+            "pt",
+            "zh"
+          ],
+          "sample_rate": 24000,
+          "licence": "MIT",
+          "commercial_use": "allowed",
+          "pricing": "free",
+          "list_price_usd_per_mchar": null,
+          "priced": true,
+          "supports_phoneme_input": false,
+          "supports_cloning": true,
+          "max_chars_per_request": 1000,
+          "verified_on": "2026-12-26",
+          "notes": "23 languages claimed upstream; only the ones with a published voice-conditioned checkpoint are listed here. Cloning needs >=7 s of authorised reference audio"
+        }
+      ],
+      "configured": false,
+      "configured_detail": "weights are not reachable from this environment: the model repository is on a host this deployment cannot fetch from, so cloning is refused rather than approximated",
+      "voices": []
+    },
+    "elevenlabs": {
+      "name": "elevenlabs",
+      "kind": "hosted",
+      "code_licence": "proprietary API",
+      "voice_data_licence": "ElevenLabs terms; stock voices licensed, cloned voices are the customer's responsibility",
+      "product_voice": true,
+      "supports_cloning": true,
+      "max_chars_per_request": 5000,
+      "credentials_env": [
+        "PROVIDER_API_KEY_TTS"
+      ],
+      "metered": true,
+      "default_model": "eleven_multilingual_v2",
+      "languages": [
+        "ar",
+        "de",
+        "en-GB",
+        "en-US",
+        "es",
+        "fr",
+        "hi",
+        "it",
+        "ja",
+        "ko",
+        "pt"
+      ],
+      "verified_on": "2026-12-26",
+      "notes": "instant voice cloning is the one hosted cloning path; it is gated behind a verified consent record on our side regardless of what the vendor allows. Price not verified here.",
+      "models": [
+        {
+          "name": "eleven_multilingual_v2",
+          "provider": "elevenlabs",
+          "languages": [
+            "ar",
+            "de",
+            "en-GB",
+            "en-US",
+            "es",
+            "fr",
+            "hi",
+            "it",
+            "ja",
+            "ko",
+            "pt"
+          ],
+          "sample_rate": 44100,
+          "licence": "ElevenLabs terms of service",
+          "commercial_use": "allowed",
+          "pricing": "per_character",
+          "list_price_usd_per_mchar": null,
+          "priced": false,
+          "supports_phoneme_input": false,
+          "supports_cloning": true,
+          "max_chars_per_request": 5000,
+          "verified_on": "2026-12-26",
+          "notes": "stability/similarity parameters map to our rate and emotion controls"
+        }
+      ],
+      "configured": false,
+      "configured_detail": "PROVIDER_API_KEY_TTS is not set; no audio can be requested",
+      "voices": []
+    },
+    "google_cloud": {
+      "name": "google_cloud",
+      "kind": "hosted",
+      "code_licence": "proprietary API (client code Apache-2.0)",
+      "voice_data_licence": "Google Cloud terms; Chirp3-HD/Neural2/WaveNet voices licensed for output use",
+      "product_voice": true,
+      "supports_cloning": false,
+      "max_chars_per_request": 5000,
+      "credentials_env": [
+        "PROVIDER_API_KEY_TTS"
+      ],
+      "metered": true,
+      "default_model": "chirp3-hd",
+      "languages": [
+        "de",
+        "en-GB",
+        "en-US",
+        "es",
+        "fr",
+        "hi",
+        "it",
+        "ja",
+        "ko",
+        "pt"
+      ],
+      "verified_on": "2026-12-26",
+      "notes": "pricing and quota are contract facts; not verifiable from this environment, so no price is recorded. Requires PROVIDER_API_KEY_TTS and a positive spend cap (rule R8).",
+      "models": [
+        {
+          "name": "chirp3-hd",
+          "provider": "google_cloud",
+          "languages": [
+            "de",
+            "en-GB",
+            "en-US",
+            "es",
+            "fr",
+            "hi",
+            "it",
+            "ja",
+            "ko",
+            "pt"
+          ],
+          "sample_rate": 24000,
+          "licence": "Google Cloud Platform terms",
+          "commercial_use": "allowed",
+          "pricing": "per_character",
+          "list_price_usd_per_mchar": null,
+          "priced": false,
+          "supports_phoneme_input": false,
+          "supports_cloning": false,
+          "max_chars_per_request": 5000,
+          "verified_on": "2026-12-26",
+          "notes": "SSML supported; speaking-rate and pause control are native"
+        }
+      ],
+      "configured": false,
+      "configured_detail": "PROVIDER_API_KEY_TTS is not set; no audio can be requested",
+      "voices": []
+    },
+    "kokoro": {
+      "name": "kokoro",
+      "kind": "local",
+      "code_licence": "MIT (kokoro-onnx), Apache-2.0 (reference PyTorch implementation)",
+      "voice_data_licence": "Apache-2.0 (Kokoro-82M v1.0 weights and voice bank)",
+      "product_voice": true,
+      "supports_cloning": false,
+      "max_chars_per_request": 2000,
+      "credentials_env": [],
+      "metered": false,
+      "default_model": "kokoro-82m-v1.0-q8",
+      "languages": [
+        "en-GB",
+        "en-US",
+        "es",
+        "fr",
+        "hi",
+        "it",
+        "ja",
+        "pt"
+      ],
+      "verified_on": "2026-12-26",
+      "notes": "82M-parameter ONNX model run on CPU through onnxruntime. Phones come from misaki (English, Japanese) or espeak-ng (Hindi, Spanish, and the other espeak-trained voices); espeak-ng is GPL-3.0 and is invoked as an installed phonemiser, not linked into shipped code. No pitch or emotion control: emotion is expressed through pacing and pauses only, which the QA report says out loud rather than pretending otherwise.",
+      "models": [
+        {
+          "name": "kokoro-82m-v1.0-q8",
+          "provider": "kokoro",
+          "languages": [
+            "en-GB",
+            "en-US",
+            "es",
+            "fr",
+            "hi",
+            "it",
+            "ja",
+            "pt"
+          ],
+          "sample_rate": 24000,
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed",
+          "pricing": "free",
+          "list_price_usd_per_mchar": null,
+          "priced": true,
+          "supports_phoneme_input": true,
+          "supports_cloning": false,
+          "max_chars_per_request": 2000,
+          "verified_on": "2026-12-26",
+          "notes": "voices are per-language: af_*/am_* English (US), bf_*/bm_* English (GB), ef_*/em_* Spanish, hf_*/hm_* Hindi, jf_*/jm_* Japanese, ff_/if_/pf_ French/Italian/Portuguese. 8-bit quantised ONNX; the q8 export is ~92 MB and is fetched, not committed"
+        }
+      ],
+      "configured": false,
+      "configured_detail": "set TTS_KOKORO_MODEL and TTS_KOKORO_VOICES to the fetched ONNX model and voice bank",
+      "voices": [
+        {
+          "id": "kokoro:af_heart",
+          "provider": "kokoro",
+          "name": "Heart",
+          "language": "en-US",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:af_alloy",
+          "provider": "kokoro",
+          "name": "Alloy",
+          "language": "en-US",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:af_aoede",
+          "provider": "kokoro",
+          "name": "Aoede",
+          "language": "en-US",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:af_bella",
+          "provider": "kokoro",
+          "name": "Bella",
+          "language": "en-US",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:af_jessica",
+          "provider": "kokoro",
+          "name": "Jessica",
+          "language": "en-US",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:af_kore",
+          "provider": "kokoro",
+          "name": "Kore",
+          "language": "en-US",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:af_nicole",
+          "provider": "kokoro",
+          "name": "Nicole",
+          "language": "en-US",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:af_nova",
+          "provider": "kokoro",
+          "name": "Nova",
+          "language": "en-US",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:af_river",
+          "provider": "kokoro",
+          "name": "River",
+          "language": "en-US",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:af_sarah",
+          "provider": "kokoro",
+          "name": "Sarah",
+          "language": "en-US",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:af_sky",
+          "provider": "kokoro",
+          "name": "Sky",
+          "language": "en-US",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:am_adam",
+          "provider": "kokoro",
+          "name": "Adam",
+          "language": "en-US",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:am_echo",
+          "provider": "kokoro",
+          "name": "Echo",
+          "language": "en-US",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:am_eric",
+          "provider": "kokoro",
+          "name": "Eric",
+          "language": "en-US",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:am_fenrir",
+          "provider": "kokoro",
+          "name": "Fenrir",
+          "language": "en-US",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:am_liam",
+          "provider": "kokoro",
+          "name": "Liam",
+          "language": "en-US",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:am_michael",
+          "provider": "kokoro",
+          "name": "Michael",
+          "language": "en-US",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:am_onyx",
+          "provider": "kokoro",
+          "name": "Onyx",
+          "language": "en-US",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:am_puck",
+          "provider": "kokoro",
+          "name": "Puck",
+          "language": "en-US",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:am_santa",
+          "provider": "kokoro",
+          "name": "Santa",
+          "language": "en-US",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:bf_alice",
+          "provider": "kokoro",
+          "name": "Alice",
+          "language": "en-GB",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:bf_emma",
+          "provider": "kokoro",
+          "name": "Emma",
+          "language": "en-GB",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:bf_isabella",
+          "provider": "kokoro",
+          "name": "Isabella",
+          "language": "en-GB",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:bf_lily",
+          "provider": "kokoro",
+          "name": "Lily",
+          "language": "en-GB",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:bm_daniel",
+          "provider": "kokoro",
+          "name": "Daniel",
+          "language": "en-GB",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:bm_fable",
+          "provider": "kokoro",
+          "name": "Fable",
+          "language": "en-GB",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:bm_george",
+          "provider": "kokoro",
+          "name": "George",
+          "language": "en-GB",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:bm_lewis",
+          "provider": "kokoro",
+          "name": "Lewis",
+          "language": "en-GB",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:ef_dora",
+          "provider": "kokoro",
+          "name": "Dora",
+          "language": "es",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:em_alex",
+          "provider": "kokoro",
+          "name": "Alex",
+          "language": "es",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:em_santa",
+          "provider": "kokoro",
+          "name": "Santa",
+          "language": "es",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:ff_siwis",
+          "provider": "kokoro",
+          "name": "Siwis",
+          "language": "fr",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:hf_alpha",
+          "provider": "kokoro",
+          "name": "Alpha",
+          "language": "hi",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:hf_beta",
+          "provider": "kokoro",
+          "name": "Beta",
+          "language": "hi",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:hm_omega",
+          "provider": "kokoro",
+          "name": "Omega",
+          "language": "hi",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:hm_psi",
+          "provider": "kokoro",
+          "name": "Psi",
+          "language": "hi",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:if_sara",
+          "provider": "kokoro",
+          "name": "Sara",
+          "language": "it",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:jf_alpha",
+          "provider": "kokoro",
+          "name": "Alpha",
+          "language": "ja",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:jf_gongitsune",
+          "provider": "kokoro",
+          "name": "Gongitsune",
+          "language": "ja",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:jf_nezumi",
+          "provider": "kokoro",
+          "name": "Nezumi",
+          "language": "ja",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:jf_tebukuro",
+          "provider": "kokoro",
+          "name": "Tebukuro",
+          "language": "ja",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:jm_kumo",
+          "provider": "kokoro",
+          "name": "Kumo",
+          "language": "ja",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:pf_dora",
+          "provider": "kokoro",
+          "name": "Dora",
+          "language": "pt",
+          "gender": "female",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:pm_alex",
+          "provider": "kokoro",
+          "name": "Alex",
+          "language": "pt",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        },
+        {
+          "id": "kokoro:pm_santa",
+          "provider": "kokoro",
+          "name": "Santa",
+          "language": "pt",
+          "gender": "male",
+          "licence": "Apache-2.0",
+          "commercial_use": "allowed"
+        }
+      ]
+    },
+    "openai": {
+      "name": "openai",
+      "kind": "hosted",
+      "code_licence": "proprietary API",
+      "voice_data_licence": "OpenAI terms; fixed built-in voice set, no cloning",
+      "product_voice": true,
+      "supports_cloning": false,
+      "max_chars_per_request": 4000,
+      "credentials_env": [
+        "PROVIDER_API_KEY_TTS"
+      ],
+      "metered": true,
+      "default_model": "gpt-4o-mini-tts",
+      "languages": [
+        "en-US",
+        "es",
+        "hi",
+        "ja"
+      ],
+      "verified_on": "2026-12-26",
+      "notes": "the vendor documents multilingual input without publishing a per-language voice list, so the languages here are the ones our QA corpus can test; anything else is refused rather than assumed. Price not verified here.",
+      "models": [
+        {
+          "name": "gpt-4o-mini-tts",
+          "provider": "openai",
+          "languages": [
+            "en-US",
+            "es",
+            "hi",
+            "ja"
+          ],
+          "sample_rate": 24000,
+          "licence": "OpenAI terms of use",
+          "commercial_use": "allowed",
+          "pricing": "per_character",
+          "list_price_usd_per_mchar": null,
+          "priced": false,
+          "supports_phoneme_input": false,
+          "supports_cloning": false,
+          "max_chars_per_request": 4000,
+          "verified_on": "2026-12-26",
+          "notes": "instructions parameter carries our style prompt; no cloning endpoint is used"
+        }
+      ],
+      "configured": false,
+      "configured_detail": "PROVIDER_API_KEY_TTS is not set; no audio can be requested",
+      "voices": []
+    },
+    "piper": {
+      "name": "piper",
+      "kind": "local",
+      "code_licence": "MIT (piper, piper-phonemize)",
+      "voice_data_licence": "per voice, mixed (see each voice's MODEL_CARD); several are research-only",
+      "product_voice": true,
+      "supports_cloning": false,
+      "max_chars_per_request": 1000,
+      "credentials_env": [],
+      "metered": false,
+      "default_model": "piper-vits",
+      "languages": [
+        "de",
+        "en-GB",
+        "en-US",
+        "es",
+        "fr",
+        "hi",
+        "it",
+        "pt"
+      ],
+      "verified_on": "2026-12-26",
+      "notes": "VITS voices run through the piper binary. No Japanese voice exists upstream, and Hindi is a single community voice, so the language list here is per-model and refuses everything else. Voice licences differ per checkpoint — this phase ships no Piper voice, so nothing is claimed about the ones we could not read the model card for.",
+      "models": [
+        {
+          "name": "piper-vits",
+          "provider": "piper",
+          "languages": [
+            "de",
+            "en-GB",
+            "en-US",
+            "es",
+            "fr",
+            "hi",
+            "it",
+            "pt"
+          ],
+          "sample_rate": 22050,
+          "licence": "per voice (mixed: MIT, CC-BY, CC-BY-NC for some community voices)",
+          "commercial_use": "requires_review",
+          "pricing": "free",
+          "list_price_usd_per_mchar": null,
+          "priced": true,
+          "supports_phoneme_input": true,
+          "supports_cloning": false,
+          "max_chars_per_request": 1000,
+          "verified_on": "2026-12-26",
+          "notes": "default 22.05 kHz for medium voices; low-quality voices are 16 kHz"
+        }
+      ],
+      "configured": false,
+      "configured_detail": "no piper binary/voice is installed; no Piper voice is redistributed with this repository",
+      "voices": []
+    }
+  },
+  "voices": [
+    {
+      "id": "kokoro:af_heart",
+      "provider": "kokoro",
+      "name": "Heart",
+      "language": "en-US",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:af_alloy",
+      "provider": "kokoro",
+      "name": "Alloy",
+      "language": "en-US",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:af_aoede",
+      "provider": "kokoro",
+      "name": "Aoede",
+      "language": "en-US",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:af_bella",
+      "provider": "kokoro",
+      "name": "Bella",
+      "language": "en-US",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:af_jessica",
+      "provider": "kokoro",
+      "name": "Jessica",
+      "language": "en-US",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:af_kore",
+      "provider": "kokoro",
+      "name": "Kore",
+      "language": "en-US",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:af_nicole",
+      "provider": "kokoro",
+      "name": "Nicole",
+      "language": "en-US",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:af_nova",
+      "provider": "kokoro",
+      "name": "Nova",
+      "language": "en-US",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:af_river",
+      "provider": "kokoro",
+      "name": "River",
+      "language": "en-US",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:af_sarah",
+      "provider": "kokoro",
+      "name": "Sarah",
+      "language": "en-US",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:af_sky",
+      "provider": "kokoro",
+      "name": "Sky",
+      "language": "en-US",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:am_adam",
+      "provider": "kokoro",
+      "name": "Adam",
+      "language": "en-US",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:am_echo",
+      "provider": "kokoro",
+      "name": "Echo",
+      "language": "en-US",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:am_eric",
+      "provider": "kokoro",
+      "name": "Eric",
+      "language": "en-US",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:am_fenrir",
+      "provider": "kokoro",
+      "name": "Fenrir",
+      "language": "en-US",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:am_liam",
+      "provider": "kokoro",
+      "name": "Liam",
+      "language": "en-US",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:am_michael",
+      "provider": "kokoro",
+      "name": "Michael",
+      "language": "en-US",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:am_onyx",
+      "provider": "kokoro",
+      "name": "Onyx",
+      "language": "en-US",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:am_puck",
+      "provider": "kokoro",
+      "name": "Puck",
+      "language": "en-US",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:am_santa",
+      "provider": "kokoro",
+      "name": "Santa",
+      "language": "en-US",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:bf_alice",
+      "provider": "kokoro",
+      "name": "Alice",
+      "language": "en-GB",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:bf_emma",
+      "provider": "kokoro",
+      "name": "Emma",
+      "language": "en-GB",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:bf_isabella",
+      "provider": "kokoro",
+      "name": "Isabella",
+      "language": "en-GB",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:bf_lily",
+      "provider": "kokoro",
+      "name": "Lily",
+      "language": "en-GB",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:bm_daniel",
+      "provider": "kokoro",
+      "name": "Daniel",
+      "language": "en-GB",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:bm_fable",
+      "provider": "kokoro",
+      "name": "Fable",
+      "language": "en-GB",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:bm_george",
+      "provider": "kokoro",
+      "name": "George",
+      "language": "en-GB",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:bm_lewis",
+      "provider": "kokoro",
+      "name": "Lewis",
+      "language": "en-GB",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:ef_dora",
+      "provider": "kokoro",
+      "name": "Dora",
+      "language": "es",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:em_alex",
+      "provider": "kokoro",
+      "name": "Alex",
+      "language": "es",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:em_santa",
+      "provider": "kokoro",
+      "name": "Santa",
+      "language": "es",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:ff_siwis",
+      "provider": "kokoro",
+      "name": "Siwis",
+      "language": "fr",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:hf_alpha",
+      "provider": "kokoro",
+      "name": "Alpha",
+      "language": "hi",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:hf_beta",
+      "provider": "kokoro",
+      "name": "Beta",
+      "language": "hi",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:hm_omega",
+      "provider": "kokoro",
+      "name": "Omega",
+      "language": "hi",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:hm_psi",
+      "provider": "kokoro",
+      "name": "Psi",
+      "language": "hi",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:if_sara",
+      "provider": "kokoro",
+      "name": "Sara",
+      "language": "it",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:jf_alpha",
+      "provider": "kokoro",
+      "name": "Alpha",
+      "language": "ja",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:jf_gongitsune",
+      "provider": "kokoro",
+      "name": "Gongitsune",
+      "language": "ja",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:jf_nezumi",
+      "provider": "kokoro",
+      "name": "Nezumi",
+      "language": "ja",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:jf_tebukuro",
+      "provider": "kokoro",
+      "name": "Tebukuro",
+      "language": "ja",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:jm_kumo",
+      "provider": "kokoro",
+      "name": "Kumo",
+      "language": "ja",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:pf_dora",
+      "provider": "kokoro",
+      "name": "Dora",
+      "language": "pt",
+      "gender": "female",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:pm_alex",
+      "provider": "kokoro",
+      "name": "Alex",
+      "language": "pt",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    },
+    {
+      "id": "kokoro:pm_santa",
+      "provider": "kokoro",
+      "name": "Santa",
+      "language": "pt",
+      "gender": "male",
+      "licence": "Apache-2.0",
+      "commercial_use": "allowed"
+    }
+  ],
+  "forbidden": {
+    "xtts": "Coqui XTTS weights are CPML (non-commercial); voice cloning on a non-commercial licence cannot be sold and the model is discontinued upstream",
+    "tortoise": "Apache-2.0 code but the shipped voices are research checkpoints of unclear provenance",
+    "bark": "MIT code but the voice prompts are derived from datasets whose terms do not permit commercial synthesis",
+    "vits-mms": "Meta MMS-TTS weights are CC-BY-NC-4.0 — non-commercial, so unusable for a paid dub"
+  },
+  "not_product_voices": {
+    "espeak_ng": "GPL-3.0-or-later formant synthesiser used as a phonemiser; reference only, never a voice a customer hears"
+  },
+  "cloning": {
+    "status": "no_provider",
+    "detail": "No cloned-voice provider is enabled in this deployment. Consent handling, scope checks and revocation exist and are tested, but voice cloning itself is refused rather than simulated."
+  }
+}
