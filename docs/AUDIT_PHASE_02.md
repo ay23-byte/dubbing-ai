@@ -84,8 +84,15 @@ of Phase 01) is **gone**: the fixture was deleted and the guard now fails on the
    performance item; no behaviour depends on it.
 5. **Legal sign-off** on consent UX (CON-005) is untouched and remains a human decision.
 
-## 6. Not verified by this document
+## 6. CI evidence
 
-CI has not yet executed the Phase 02 commits at the time of writing. Statuses in
-`docs/IMPLEMENTATION_LEDGER.md` are therefore `IMPLEMENTED`; they become `VERIFIED` only after a
-green GitHub Actions run is linked there.
+Phase 02 landed as commits `7d57b31`, `9700067`, `4d472b7` and ran green in GitHub Actions with all
+nine substantive steps executed (install, typecheck, lint ratchet, tests, simulation guard, build,
+then post-steps):
+
+* push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) — `success`
+* PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — `success`
+
+Row-by-row statuses are recorded in `docs/IMPLEMENTATION_LEDGER.md` (21 `VERIFIED`, including every
+P02 requirement). The rows that remain `NOT_STARTED`/`BLOCKED` need Phase 03+ work (schema
+migrations, uploads, worker, billing) and are not claimed as done.
