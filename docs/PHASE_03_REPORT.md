@@ -174,6 +174,10 @@ is added and licensed.
 
 ## 5. Reproducing this report
 
+CI evidence: run [51965109581](https://github.com/ay23-byte/dubbing-ai/actions/runs/51965109581) on
+`e41df44` — all three jobs green (typecheck/lint/tests/licences/build; worker lint, tests and a
+started worker that refuses readiness with named reasons; container config).
+
 ```bash
 # web/API + worker suites
 npm run verify                      # typecheck, lint gate, 228 tests, licences, build
