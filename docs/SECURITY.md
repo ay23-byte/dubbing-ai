@@ -1,6 +1,6 @@
 # SECURITY
 
-Owner: engineering · Status at Phase 01: **not launch-ready — 6 S1 and 8 S2 defects open**
+Owner: engineering · Status at Phase 02: **application-layer authorization, RLS and private storage are in place and tested; the platform is still not launch-ready** (pipeline, billing and retention worker outstanding)
 (register: `docs/AUDIT_PHASE_01.md` §3). This document states the threat model, the policies that
 must hold before launch, and how each is verified.
 
@@ -48,6 +48,26 @@ right to dub third-party content (mitigated by attestation `CON-004`, not enforc
 5. Public endpoints are limited to: static site assets, `POST /api/billing/webhook` (signature
    verified), and read-only marketing content.
 
+### 3.1 What is implemented (Phase 02) and how it is proven
+
+| Control | Implementation | Proof (executed) |
+|---|---|---|
+| Token verification | `server/jwt.js` — HS256 or JWKS/RS256, `exp`/`nbf`/`iat`, `aud`, `iss`, algorithm allow-list, constant-time compare, `service_role` tokens refused | `tests/security/tokens.test.ts` (15) |
+| Session lifecycle in the client | `src/lib/auth.ts` — register + e-mail verification, password sign-in, magic link, password reset, password update, sign-out (`scope: global`), session restore/refresh | typecheck + lint gates; flow exercised against Supabase Auth (provider not reachable here) |
+| Role matrix | `server/tenancy.js` — `owner ⊃ admin ⊃ editor ⊃ viewer`, `requireMembership` / `requireProjectAccess` / `requireObjectAccess` | `tests/api-tenancy.test.ts` (27) |
+| Per-resource ownership | ownership is derived from `projects.workspace_id` / `media_assets.workspace_id` / `exports.workspace_id`, never from the request | same, plus `tests/db/tenant-isolation.test.ts` (17) |
+| RLS | `db/migrations/0001/0002/0004/0006` — 48 policies, SECURITY DEFINER helpers, `anon` excluded | executed as the real `authenticated`/`anon` roles |
+| Private storage | two `public=false` buckets, key `<workspace_id>/…`, policies parse the prefix, signed URLs 30–900 s | `tests/db/tenant-isolation.test.ts`, `tests/storage.test.ts`, `tests/api-tenancy.test.ts` |
+| Invitations | 256-bit token, SHA-256 at rest, single use, expiry, address match, admin-only issuance | `tests/db/schema.test.ts`, `tests/api-tenancy.test.ts` |
+| Audit trail | append-only `audit_logs`, written by every operation function, read by admin+ | `tests/db/schema.test.ts`, `tests/api-tenancy.test.ts` |
+| Rate limiting | `app.consume_rate_limit` fixed window per identity, `429` + `X-RateLimit-*` | `tests/db/schema.test.ts`, `tests/api-tenancy.test.ts` |
+| Safe errors | one envelope, no SQL/stack text, `ValidationError` → field list, `StoreError` → generic 500 | `tests/security/http-contract.test.ts`, `tests/api-tenancy.test.ts` |
+| Deletion | `app.request_account_deletion` + `DELETE /api/account` (profile marked, memberships removed, workspaces soft-deleted, media flagged) | `tests/api-tenancy.test.ts` |
+
+Residual risks carried forward: retention/purge worker (DAT-006), Stripe webhook idempotency handler
+(BIL-002), SSRF guard for remote media (SEC-011), and the legacy e-mail-keyed endpoints that are
+superseded by the workspace-scoped routes.
+
 ## 4. Secrets policy
 
 | Rule | Detail |
@@ -59,8 +79,9 @@ right to dub third-party content (mitigated by attestation `CON-004`, not enforc
 | Rotation | Service-role and provider keys rotate quarterly and on any suspected exposure; Stripe webhook secret rotates with endpoint re-creation. |
 | Logging | Never log request bodies for media uploads, tokens, or provider keys; redact `Authorization` headers. |
 
-Current state: **no secrets are committed** (verified by grep, AUDIT §1). One config hazard exists
-(`vite.config.ts` inlines `NEXT_PUBLIC_*`) — D-20, fixed in P02.
+Current state: **no secrets are committed** (verified by grep, AUDIT §1). `SUPABASE_JWT_SECRET` was
+added to the secret-name list so a client-prefixed variant fails at boot (D-20 closed); `DATABASE_URL`
+is now consumed by the API's SQL store, not only by the worker.
 
 ## 5. Payment security (PCI)
 
@@ -96,11 +117,11 @@ treated as compromised-by-design and never persisted (it currently is not persis
 
 | Req | Test |
 |---|---|
-| SEC-002 | For every route: request without/with expired token → 401; wrong user's resource → 403/404 |
-| SEC-003 | Two-user matrix: each route × owner/non-owner, asserting no leakage |
+| SEC-002 | For every route: request without/with expired token → 401; wrong user's resource → 403/404 — **done**: `tests/security/tokens.test.ts`, `tests/api-tenancy.test.ts` |
+| SEC-003 | Two-user matrix: each route × owner/non-owner, asserting no leakage — **done**: `tests/api-tenancy.test.ts`, `tests/db/tenant-isolation.test.ts` |
 | SEC-006 | Schema fuzz: oversized arrays, wrong types, extra fields rejected |
 | SEC-011 | SSRF payloads (`file://`, `169.254.169.254`, `127.0.0.1`, redirect-to-private) rejected |
-| SEC-008 | Attempt to read another user's object without signature → denied; signed URL expires |
+| SEC-008 | Attempt to read another user's object without signature → denied; signed URL expires — **done**: `tests/storage.test.ts`, `tests/db/tenant-isolation.test.ts` |
 | BIL-002 | Webhook replay → single credit grant; tampered signature → 400 |
 | CON-001/2 | Clone without consent → 403; revoke → synthesis blocked |
 

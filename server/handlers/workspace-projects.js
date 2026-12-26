@@ -1,0 +1,211 @@
+/**
+ * Workspace-scoped projects, subtitles, exports and media (SEC-003, SEC-008).
+ *
+ * These endpoints replace the e-mail-keyed legacy routes for new clients. The difference that
+ * matters is where ownership comes from: the project's own `workspace_id`, joined to the caller's
+ * membership. Nothing in the request can name an owner, and a row belonging to another tenant is
+ * indistinguishable from a row that does not exist.
+ */
+import { z } from 'zod';
+import {
+  arrayOf,
+  exportSchema,
+  mediaSchema,
+  okSchema,
+  projectSchema,
+  subtitleSchema,
+} from '../contracts-tenancy.js';
+import { notConfigured, unprocessable } from '../http.js';
+import { exportRow, mediaRow, projectRow, subtitleRow } from '../serialize.js';
+import { isNamespacedKey } from '../storage.js';
+import { requireMembership, requireObjectAccess, requireProjectAccess } from '../tenancy.js';
+import { mediaCreateSchema, parseOrThrow, projectCreateSchema, uuidSchema } from '../validation-tenancy.js';
+
+function store(ctx) {
+  if (!ctx.deps?.store) throw notConfigured('Workspace data');
+  return ctx.deps.store;
+}
+
+const projectIdSchema = z.object({ id: z.coerce.number().int().positive() }).strict();
+
+// ------------------------------------------------------------------ /api/workspace/projects
+export const workspaceProjectsRoute = {
+  methods: ['GET', 'POST'],
+  response: z.union([arrayOf(projectSchema), projectSchema, okSchema]),
+  rateLimit: { limit: 300, windowSeconds: 3600, scope: 'user' },
+
+  async run(ctx) {
+    const db = store(ctx);
+    const actor = ctx.user.id;
+
+    if (ctx.req.method === 'GET') {
+      const workspaceId = parseOrThrow(z.object({ workspace_id: uuidSchema }).strict(), ctx.query).workspace_id;
+      await requireMembership(db, actor, workspaceId, 'viewer');
+      return { body: (await db.listProjects(actor, workspaceId)).map(projectRow) };
+    }
+
+    const input = parseOrThrow(projectCreateSchema, ctx.body);
+    await requireMembership(db, actor, input.workspace_id, 'editor');
+    const project = await db.createProject(
+      actor,
+      input.workspace_id,
+      {
+        title: input.title,
+        sourceLanguage: input.source_language,
+        targetLanguage: input.target_language,
+        consentAttested: input.consent_attested,
+      },
+      ctx.requestId,
+    );
+    return { status: 201, body: projectRow({ ...project, workspace_id: input.workspace_id, updated_at: project.created_at }) };
+  },
+};
+
+// ------------------------------------------------------------------ /api/workspace/project
+export const workspaceProjectRoute = {
+  methods: ['GET', 'DELETE'],
+  response: z.union([projectSchema, okSchema]),
+  rateLimit: { limit: 300, windowSeconds: 3600, scope: 'user' },
+
+  async run(ctx) {
+    const db = store(ctx);
+    const actor = ctx.user.id;
+
+    if (ctx.req.method === 'GET') {
+      const { id } = parseOrThrow(projectIdSchema, ctx.query);
+      const { project } = await requireProjectAccess(db, actor, id, 'viewer');
+      return { body: projectRow(project) };
+    }
+
+    const { id } = parseOrThrow(projectIdSchema, ctx.body ?? ctx.query);
+    await requireProjectAccess(db, actor, id, 'editor');
+    await db.deleteProject(actor, id, ctx.requestId);
+    return { body: { ok: true } };
+  },
+};
+
+// ------------------------------------------------------------------ /api/workspace/subtitles
+export const workspaceSubtitlesRoute = {
+  methods: ['GET'],
+  response: arrayOf(subtitleSchema),
+  rateLimit: { limit: 300, windowSeconds: 3600, scope: 'user' },
+
+  async run(ctx) {
+    const db = store(ctx);
+    const { id } = parseOrThrow(projectIdSchema, ctx.query);
+    await requireProjectAccess(db, ctx.user.id, id, 'viewer');
+    return { body: (await db.listSubtitles(ctx.user.id, id)).map(subtitleRow) };
+  },
+};
+
+// ------------------------------------------------------------------ /api/workspace/exports
+export const workspaceExportsRoute = {
+  methods: ['GET'],
+  response: arrayOf(exportSchema),
+  rateLimit: { limit: 300, windowSeconds: 3600, scope: 'user' },
+
+  async run(ctx) {
+    const db = store(ctx);
+    const workspaceId = parseOrThrow(z.object({ workspace_id: uuidSchema }).strict(), ctx.query).workspace_id;
+    await requireMembership(db, ctx.user.id, workspaceId, 'viewer');
+    return { body: (await db.listExports(ctx.user.id, workspaceId)).map(exportRow) };
+  },
+};
+
+// ------------------------------------------------------------------ /api/media
+export const mediaRoute = {
+  methods: ['GET', 'POST'],
+  response: z.union([arrayOf(mediaSchema), mediaSchema, okSchema]),
+  rateLimit: { limit: 120, windowSeconds: 3600, scope: 'user' },
+
+  async run(ctx) {
+    const db = store(ctx);
+    const actor = ctx.user.id;
+
+    if (ctx.req.method === 'GET') {
+      const workspaceId = parseOrThrow(z.object({ workspace_id: uuidSchema }).strict(), ctx.query).workspace_id;
+      await requireMembership(db, actor, workspaceId, 'viewer');
+      return { body: (await db.listMedia(actor, workspaceId)).map(mediaRow) };
+    }
+
+    const input = parseOrThrow(mediaCreateSchema, ctx.body);
+    await requireMembership(db, actor, input.workspace_id, 'editor');
+    if (!isNamespacedKey(input.workspace_id, input.object_key)) {
+      throw unprocessable('object_key must be <workspace_id>/<project>/<kind>/<file>', {
+        expected_prefix: `${input.workspace_id}/`,
+      });
+    }
+    const asset = await db.createMediaAsset(
+      actor,
+      input.workspace_id,
+      {
+        projectId: input.project_id ?? null,
+        kind: input.kind,
+        bucket: input.bucket,
+        objectKey: input.object_key,
+        mimeType: input.mime_type ?? null,
+        bytes: input.bytes ?? null,
+      },
+      ctx.requestId,
+    );
+    return { status: 201, body: mediaRow(asset) };
+  },
+};
+
+// ------------------------------------------------------------------ /api/media/signed-url
+export const signedUrlRoute = {
+  methods: ['POST'],
+  response: z.object({
+    url: z.string().url(),
+    expires_at: z.string().datetime(),
+    ttl_seconds: z.number(),
+    bucket: z.enum(['media', 'artefacts']),
+  }),
+  rateLimit: { limit: 120, windowSeconds: 3600, scope: 'user' },
+
+  async run(ctx) {
+    const db = store(ctx);
+    if (!ctx.deps?.storage) throw notConfigured('Signed media URLs');
+
+    const input = parseOrThrow(
+      z
+        .object({
+          asset_id: uuidSchema.optional(),
+          export_id: uuidSchema.optional(),
+          ttl_seconds: z.number().int().min(30).max(900).optional(),
+        })
+        .strict()
+        .refine((value) => Boolean(value.asset_id) !== Boolean(value.export_id), {
+          message: 'provide exactly one of asset_id or export_id',
+        }),
+      ctx.body,
+    );
+
+    const table = input.asset_id ? 'media_assets' : 'exports';
+    const id = input.asset_id ?? input.export_id;
+    const { row } = await requireObjectAccess(db, ctx.user.id, { table, id }, 'viewer');
+
+    // Belt and braces: the key must still be namespaced by the row's own workspace, so an inconsistent
+    // row (bad migration, manual edit) cannot be turned into a cross-tenant link.
+    if (!isNamespacedKey(row.workspace_id, row.object_key)) {
+      throw unprocessable('Stored object key is not namespaced by its workspace');
+    }
+
+    const signed = await ctx.deps.storage.signDownload({
+      bucket: row.bucket,
+      objectKey: row.object_key,
+      ttlSeconds: input.ttl_seconds ?? 300,
+    });
+
+    ctx.log.info('media.signed_url', { assetId: row.id, bucket: row.bucket, ttl: signed.ttlSeconds });
+    return {
+      body: {
+        url: signed.url,
+        expires_at: signed.expiresAt,
+        ttl_seconds: signed.ttlSeconds,
+        bucket: row.bucket,
+      },
+      headers: { 'Cache-Control': 'no-store' },
+    };
+  },
+};

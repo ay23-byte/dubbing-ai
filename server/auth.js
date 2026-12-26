@@ -29,7 +29,11 @@ export function createAuthenticator({ verifyToken }) {
     try {
       identity = await verifyToken(token);
     } catch (error) {
-      throw new TokenRejected(error?.message ?? 'Token verification failed');
+      // Preserve the machine-readable reason (`TOKEN_EXPIRED` vs a generic rejection) so the kernel
+      // can tell the client to refresh a session instead of sending the user back to sign in.
+      const rejected = new TokenRejected(error?.message ?? 'Token verification failed');
+      rejected.code = error?.code;
+      throw rejected;
     }
 
     if (!identity || typeof identity.id !== 'string' || identity.id.length === 0) {

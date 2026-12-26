@@ -14,13 +14,13 @@ Model weights, datasets and media binaries are inventoried separately in
 * CI runs `node scripts/license-inventory.mjs --check` and fails on any violation or any
   Python dependency missing from the inventory map.
 
-## Summary — 221 npm packages, 23 Python packages
+## Summary — 239 npm packages, 23 Python packages
 
 | Licence | npm |
 |---|---|
-| MIT | 178 |
-| Apache-2.0 | 15 |
-| ISC | 12 |
+| MIT | 193 |
+| Apache-2.0 | 16 |
+| ISC | 14 |
 | BSD-2-Clause | 6 |
 | MPL-2.0 | 3 |
 | BlueOak-1.0.0 | 2 |
@@ -37,7 +37,7 @@ Model weights, datasets and media binaries are inventoried separately in
 * **PSF-2.0** — permissive (typing_extensions)
 * **BlueOak-1.0.0** — permissive; no attribution requirement (graceful-fs, glob matchers) (2 package(s))
 * **Python-2.0** — permissive; attribution required if redistributed (argparse) (1 package(s))
-* **Apache-2.0** — permissive; includes patent grant (15 package(s))
+* **Apache-2.0** — permissive; includes patent grant (16 package(s))
 * **Apache-2.0 OR BSD-2-Clause** — permissive (packaging)
 * **MIT OR Apache-2.0** — permissive (sniffio)
 * **0BSD** — public-domain equivalent (tslib) (1 package(s))
@@ -93,6 +93,7 @@ Model weights, datasets and media binaries are inventoried separately in
 | @babel/template | 7.29.17 | MIT |
 | @babel/traverse | 7.29.20 | MIT |
 | @babel/types | 7.29.20 | MIT |
+| @electric-sql/pglite | 0.2.17 | Apache-2.0 |
 | @esbuild/linux-x64 | 0.28.2 | MIT |
 | @eslint-community/eslint-utils | 4.10.1 | MIT |
 | @eslint-community/regexpp | 4.12.4 | MIT |
@@ -139,6 +140,7 @@ Model weights, datasets and media binaries are inventoried separately in
 | @types/estree | 1.0.11 | MIT |
 | @types/json-schema | 7.0.15 | MIT |
 | @types/node | 24.19.5 | MIT |
+| @types/pg | 8.11.10 | MIT |
 | @types/react | 19.3.4 | MIT |
 | @types/react-dom | 19.3.0 | MIT |
 | @typescript-eslint/eslint-plugin | 8.77.0 | MIT |
@@ -244,6 +246,7 @@ Model weights, datasets and media binaries are inventoried separately in
 | nanoid | 3.3.20 | MIT |
 | natural-compare | 1.4.0 | MIT |
 | node-releases | 2.0.71 | MIT |
+| obuf | 1.1.2 | MIT |
 | obug | 3.0.0 | MIT |
 | optionator | 0.9.4 | MIT |
 | p-limit | 3.1.0 | MIT |
@@ -251,9 +254,23 @@ Model weights, datasets and media binaries are inventoried separately in
 | parent-module | 1.0.1 | MIT |
 | path-exists | 4.0.0 | MIT |
 | path-key | 3.1.1 | MIT |
+| pg | 8.13.1 | MIT |
+| pg-cloudflare | 1.4.1 | MIT |
+| pg-connection-string | 2.14.1 | MIT |
+| pg-int8 | 1.0.1 | ISC |
+| pg-numeric | 1.0.2 | ISC |
+| pg-pool | 3.14.0 | MIT |
+| pg-protocol | 1.16.1 | MIT |
+| pg-types | 2.2.0 | MIT |
+| pgpass | 1.0.6 | MIT |
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
 | postcss | 8.5.35 | MIT |
+| postgres-array | 2.0.0 | MIT |
+| postgres-bytea | 1.0.1 | MIT |
+| postgres-date | 1.0.7 | MIT |
+| postgres-interval | 1.2.0 | MIT |
+| postgres-range | 1.1.4 | MIT |
 | prelude-ls | 1.2.1 | MIT |
 | punycode | 2.3.1 | MIT |
 | react | 19.3.1 | MIT |
@@ -290,6 +307,7 @@ Model weights, datasets and media binaries are inventoried separately in
 | which | 2.0.2 | ISC |
 | why-is-node-running | 3.2.1 | MIT |
 | word-wrap | 1.2.5 | MIT |
+| xtend | 4.0.2 | MIT |
 | yallist | 3.1.1 | ISC |
 | yaml | 2.9.1 | ISC |
 | yocto-queue | 0.1.0 | MIT |

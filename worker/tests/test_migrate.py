@@ -15,14 +15,17 @@ def test_the_committed_migrations_are_discovered_in_order():
 
 
 def test_the_queue_migration_creates_the_documented_objects():
-    sql = discover()[0].sql
+    """Phase 02 split the schema: tenancy (0001), artefacts (0002), queue (0003), money (0004)."""
+    migrations = {migration.path.name: migration for migration in discover()}
+    sql = migrations["0003_dubbing_jobs.sql"].sql
 
-    assert "create table if not exists jobs" in sql
+    assert "create table if not exists dubbing_jobs" in sql
+    assert "create table if not exists job_attempts" in sql
     assert "create table if not exists job_events" in sql
     assert "correlation_id" in sql
     assert "leased_until" in sql
     # Client roles must not be able to read or write the queue at all.
-    assert sql.count("enable row level security") == 2
+    assert sql.count("enable row level security") == 3
     assert "create policy" not in sql
 
 
@@ -46,7 +49,9 @@ def test_applied_migrations_are_not_reapplied():
 
 def test_editing_an_applied_migration_is_drift():
     migrations = discover()
-    applied = {migrations[0].version: "0" * 64}
+    # Every migration recorded, but the first one's checksum no longer matches the file on disk.
+    applied = {migration.version: migration.checksum for migration in migrations}
+    applied[migrations[0].version] = "0" * 64
 
     to_apply, drift = plan(migrations, applied)
 
@@ -70,4 +75,5 @@ def test_an_empty_migration_file_is_rejected(tmp_path):
 
 def test_the_default_directory_is_the_repository_one():
     assert MIGRATIONS_DIR.name == "migrations"
-    assert (MIGRATIONS_DIR / "0001_jobs_queue.sql").is_file()
+    assert (MIGRATIONS_DIR / "0001_identity_and_tenancy.sql").is_file()
+    assert (MIGRATIONS_DIR / "0003_dubbing_jobs.sql").is_file()
