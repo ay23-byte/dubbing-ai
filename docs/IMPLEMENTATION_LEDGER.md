@@ -4,13 +4,13 @@ Single source of truth for requirement status. Vocabulary (`AGENTS.md` §3):
 `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `VERIFIED` · `BLOCKED` · `FAILED`.
 **`IMPLEMENTED` means code exists; `VERIFIED` means a test or executed check proves it.**
 
-Last updated: 2026-12-26 (end of Phase 01).
+Last updated: 2026-12-26 (end of Phase 01, CI verified).
 
 ## Summary
 
 | Domain | Total | VERIFIED | IMPLEMENTED | IN_PROGRESS | NOT_STARTED | BLOCKED |
 |---|---|---|---|---|---|---|
-| FND (foundation) | 7 | 2 | 2 | 2 | 1 | 0 |
+| FND (foundation) | 7 | 2 | 1 | 2 | 2 | 0 |
 | SEC (security) | 12 | 0 | 0 | 0 | 12 | 0 |
 | DAT (data) | 8 | 0 | 0 | 0 | 7 | 1 |
 | DUB (pipeline) | 16 | 0 | 0 | 0 | 12 | 4 |
@@ -19,7 +19,7 @@ Last updated: 2026-12-26 (end of Phase 01).
 | BIL (billing) | 8 | 0 | 0 | 0 | 7 | 1 |
 | UI (product UX) | 10 | 0 | 0 | 0 | 10 | 0 |
 | OPS (operations) | 7 | 0 | 0 | 0 | 7 | 0 |
-| TST (test strategy) | 7 | 0 | 2 | 1 | 4 | 0 |
+| TST (test strategy) | 8 | 2 | 1 | 0 | 5 | 0 |
 | DOC (documentation) | 8 | 0 | 8 | 0 | 0 | 0 |
 
 ---
@@ -28,8 +28,8 @@ Last updated: 2026-12-26 (end of Phase 01).
 
 | ID | Requirement | Phase | Status | Evidence / note |
 |---|---|---|---|---|
-| FND-001 | CI runs typecheck, tests and production build on every push/PR and fails the PR on regression | P01 | `IMPLEMENTED` | `.github/workflows/ci.yml`; local equivalent `npm run verify` executed in Phase 01 (see AUDIT §1). CI execution result recorded in the PR body once pushed. |
-| FND-002 | Automated test harness exists, is deterministic, and runs in CI | P01 | `VERIFIED` | Vitest (`npm test`), `tests/*.test.ts`, executed locally in Phase 01 — see AUDIT §1. |
+| FND-001 | CI runs typecheck, tests and production build on every push/PR and fails the PR on regression | P01 | `VERIFIED` | `.github/workflows/ci.yml`. Executed: push run [51955001883](https://github.com/ay23-byte/dubbing-ai/actions/runs/51955001883) and PR run [51955002415](https://github.com/ay23-byte/dubbing-ai/actions/runs/51955002415) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build). |
+| FND-002 | Automated test harness exists, is deterministic, and runs in CI | P01 | `VERIFIED` | Vitest (`npm test`): 4 files, 24 tests, executed locally and in CI (runs above). |
 | FND-003 | Dependencies pinned via committed lockfile; reproducible installs | P01 | `IN_PROGRESS` | `package-lock.json` now committed; **remaining**: `vercel.json` still forces `npm install --ignore-scripts` (D-21) — fixed in P02. |
 | FND-004 | Runtime config validated at boot (typed env schema, fail fast, no secrets in client bundle) | P02 | `NOT_STARTED` | Design in `SECURITY.md` §4. |
 | FND-005 | Tracking documentation suite exists and is accurate | P01 | `IMPLEMENTED` | `AGENTS.md`, `docs/ARCHITECTURE.md`, `MASTER_ROADMAP.md`, `IMPLEMENTATION_LEDGER.md` (this), `ACCEPTANCE_MATRIX.md`, `SECURITY.md`, `DEPLOYMENT.md`, `AUDIT_PHASE_01.md`. |
@@ -150,13 +150,14 @@ Last updated: 2026-12-26 (end of Phase 01).
 
 | ID | Requirement | Phase | Status | Evidence |
 |---|---|---|---|---|
-| TST-001 | Unit tests for pure logic (serialisation, timing math, validation schemas) | P01 | `VERIFIED` | `tests/subtitles.test.ts`, `tests/language-metadata.test.ts` executed. |
+| TST-001 | Unit tests for pure logic (serialisation, timing math, validation schemas) | P01 | `VERIFIED` | `tests/subtitles.test.ts` (12 tests), `tests/language-metadata.test.ts` (4 tests) — pass locally and in CI. Found and pinned two real defects (D-23, D-24). |
 | TST-002 | API contract tests including authz matrix (401/403/404) | P02 | `NOT_STARTED` | |
 | TST-003 | End-to-end pipeline test using **test-only** fake adapters on a real fixture video | P05 | `NOT_STARTED` | Fake adapters must live in `tests/fakes/` (rule R2). |
 | TST-004 | Golden media fixtures (committed, byte-stable, licensed) with checksum manifest | P04 | `NOT_STARTED` | |
 | TST-005 | Load/performance test at target concurrency | P10 | `NOT_STARTED` | |
 | TST-006 | Security tests (authz, IDOR, SSRF, upload abuse, webhook replay) | P02 | `NOT_STARTED` | |
-| TST-007 | Guard test proving production paths cannot instantiate test fakes / canned data | P02 | `IMPLEMENTED` | `tests/no-simulation-guard.test.ts` — currently **skipped with an explicit reason** because the fake code still exists (it is removed in P02 and the test is switched to mandatory). Skipping is recorded, not hidden. |
+| TST-007 | Guard test proving production paths cannot contain simulated output | P02 | `IMPLEMENTED` | `tests/simulation-debt.test.ts` — enforced in CI against a committed, strictly non-increasing budget (`tests/fixtures/simulation-debt.json`, currently 41 occurrences across 12 rules/files). Becomes zero-tolerance in P02. |
+| TST-008 | CI workflow definitions are valid and actually execute the gates | P01 | `VERIFIED` | `tests/ci-workflow.test.ts` — regression for D-23 (a workflow that parsed as invalid YAML produced a zero-job run, i.e. no CI at all). |
 
 ## DOC — Documentation
 

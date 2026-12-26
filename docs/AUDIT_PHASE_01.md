@@ -12,7 +12,7 @@ Auditor: engineering agent · Method: full source read (43 tracked files), toolc
 | Dependency install | `npm install` | ✅ pass — 210 packages, no install errors | 26 s |
 | TypeScript project build + bundle | `npm run build` (`tsc -b && vite build`) | ✅ pass — 2169 modules, 4.13 s | warning: one 509.95 kB chunk (>500 kB) |
 | Lint | `npx eslint .` | ❌ **fail — 10 errors, 1 warning** | see §1.1 |
-| Tests | `npm test` | ❌ **no such script; zero test files in repo** | `find . -name "*.test.*"` → 0 |
+| Tests | `npm test` | ❌ **no such script; zero test files in repo** (baseline) → ✅ after this phase: 24 tests, 4 files, green locally and in CI | `find . -name "*.test.*"` → 0 at baseline |
 | CI | `.github/workflows` | ❌ **absent** | n/a |
 | Secrets in VCS | grep for `sk_live`, `sk_test`, `service_role`, JWT prefixes | ✅ none committed; no `.env` file in repo | n/a |
 | DB schema in VCS | search for `.sql` / migrations | ❌ **none** — production schema is undefined and unreproducible | n/a |
@@ -61,6 +61,8 @@ Severity: **S1** = blocks launch / legal exposure · **S2** = serious security o
 | D-20 | S2 | `vite.config.ts` inlines every `VITE_*` **and** `NEXT_PUBLIC_*` variable into the client bundle via `define`, while the server secret is read from `NEXT_PUBLIC_SUPABASE_URL` naming | `vite.config.ts:14-21`, `api/db-client.js:5-6` | One mis-prefixed secret (e.g. `NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY`) would be baked into public JS | `SEC-009` |
 | D-21 | S3 | `vercel.json` sets `npm install --ignore-scripts`, which ignores the lockfile guarantee for reproducible installs | `vercel.json:2` | Non-reproducible production builds (rule R9) | `FND-003` |
 | D-22 | S3 | URL-source projects never probe the real duration; credits are estimated from whatever duration happens to be in state (default 30 s) | `src/components/CreateDubModal.tsx` (`sourceType === 'url'` path, `duration` unchanged), `src/lib/dubEngine.ts:190-192` (`estimateCredits`) | Misbilling and wrong subtitle/translation timing basis | `DUB-001`, `BIL-004` |
+| D-23 | S2 | CI workflow shipped with invalid YAML (unquoted `:` inside a step name) → GitHub created a run with **zero jobs** and reported "workflow file issue": CI appeared to exist but never ran. Found by the first real CI run and fixed within this phase. | `.github/workflows/ci.yml` (commit `c1d854e`) → fix `583085d`; regression test `tests/ci-workflow.test.ts` | False sense of gating; exactly the failure a gate must not have | `FND-001`, `TST-008` |
+| D-24 | S2 | Subtitle timestamp formatting had two real bugs, found by the new unit tests: (a) `formatVttTime` emitted `90:00.000` for media ≥ 1 h — invalid WebVTT, so strict players drop cues; (b) float arithmetic lost a millisecond (`3599.999` → `00:59:59,998`), drifting exports away from the audio. Both fixed with integer-millisecond arithmetic + an hours component. | `src/lib/dubEngine.ts` (`splitMilliseconds`, `formatSrtTime`, `formatVttTime`); tests `tests/subtitles.test.ts` | Corrupt subtitle exports on long media; drift between audio and captions | `DUB-011` |
 
 ## 4. What is genuinely good and must be preserved (rule R2 of AGENTS.md)
 
@@ -77,9 +79,10 @@ Severity: **S1** = blocks launch / legal exposure · **S2** = serious security o
 | Audit documented with evidence | ✅ this file |
 | Defect register with severities and mapped requirements | ✅ §3 |
 | Tracking documents exist (`ARCHITECTURE`, `MASTER_ROADMAP`, `IMPLEMENTATION_LEDGER`, `ACCEPTANCE_MATRIX`, `SECURITY`, `DEPLOYMENT`, `AGENTS.md`) | ✅ |
-| Regression-test harness runnable | ✅ `npm test` (Vitest) — see ledger `FND-002` |
-| CI gate executing on every push | ✅ `.github/workflows/ci.yml` |
-| Lint gate green | ⏳ `FND-006` in progress (see ledger) |
+| Regression-test harness runnable | ✅ `npm test` — 4 files / 24 tests pass locally **and** in CI (`FND-002`, `TST-001`) |
+| CI gate executing on every push | ✅ `.github/workflows/ci.yml` — runs [51955001883](https://github.com/ay23-byte/dubbing-ai/actions/runs/51955001883) (push) and [51955002415](https://github.com/ay23-byte/dubbing-ai/actions/runs/51955002415) (PR), all 9 steps executed (`FND-001`). First attempt failed with a zero-job run (D-23) — fixed and re-verified. |
+| Lint gate enforced (no new debt) | ✅ `FND-006` — ratchet in CI; debt stands at 8 errors / 1 warning and may only shrink, must reach 0 in Phase 08 |
+| Simulated output cannot grow | ✅ `TST-007` budget enforced in CI: 41 occurrences recorded, additions fail the build |
 | **No** fake behaviour removed yet (deliberately deferred to Phase 02 so this PR stays reviewable) | ⏳ Phase 02 |
 
 ## 6. Recommended immediate sequence
