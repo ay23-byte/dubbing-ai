@@ -12,6 +12,7 @@ recomputes the SHA-256 of each file and fails loudly when it does not match the 
 | Kokoro voice bank | v1.0, 54 tensors → 45 product voices | Apache-2.0 | **allowed** | `zf_*`/`zm_*` (Chinese) excluded: no verified phonemiser for them here |
 | espeak-ng (via `espeakng-loader`) | 1.5.x wheel data | GPL-3.0 | **phonemiser only** | Turns text into phonemes for en/hi/es/fr/it/pt. Never shipped inside audio, never linked into the product binary; output is audio, not derived source |
 | misaki-ja + pyopenjtalk-plus + unidic-lite | 0.9.4 / 0.4.1 / 1.0 | MIT / MIT / MIT-like | **allowed** | Japanese phonemisation. espeak-ng is *never* used for Japanese |
+| num2words | 0.5.14 | LGPL-2.1 | **allowed, recorded** | Digits → words in en/es/fr/it/pt/ja. Imported unmodified, no static linkage, and it is in the audited lock (`licenses:check` shows the rationale) rather than hidden in an optional file |
 
 ## What does not run, and why (reported as `not_executable`, never scored)
 
@@ -49,7 +50,9 @@ Weights are **not committed**: they live outside the repository (`/home/user/mod
 
 ## Python extras
 
-`worker/requirements.lock.txt` is unchanged: it is the base worker image, and synthesis is optional there. The
+`worker/requirements.lock.txt` grew by exactly two entries for this phase — `num2words==0.5.14` and the
+`docopt==0.6.2` it declares (MIT, only used by its CLI) — because number normalisation runs inside the worker
+whether or not synthesis is configured. Everything else stays optional (see below). The
 audio extras are pinned separately in `worker/requirements-tts.txt` (`kokoro-onnx==0.7.0`, `onnxruntime`,
 `misaki[en]`, `pyopenjtalk-plus`, `fugashi`, `jaconv`, `mojimoji`, `unidic-lite`, `espeakng-loader`). They are
 deliberately outside the audited lock, and the licence verdicts above are the audit for them. Note that

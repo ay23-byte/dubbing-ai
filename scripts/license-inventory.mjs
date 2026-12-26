@@ -37,6 +37,8 @@ const NOTES = {
   'MPL-2.0': 'file-level copyleft; used unmodified as a dependency (lightningcss, certifi)',
   'CC-BY-4.0': 'data licence with attribution (caniuse-lite); attribution lives in this inventory',
   'LGPL-3.0': 'dynamic linking only (psycopg); no modified library is distributed',
+  'LGPL-2.1': 'imported unmodified as a library (num2words); no static linkage, no modified source, and the '
+    + 'dependency is confined to the optional voice path',
   'PSF-2.0': 'permissive (typing_extensions)',
   'BlueOak-1.0.0': 'permissive; no attribution requirement (graceful-fs, glob matchers)',
   'Python-2.0': 'permissive; attribution required if redistributed (argparse)',
@@ -56,6 +58,8 @@ const PYTHON_LICENSES = {
   'annotated-types': 'MIT',
   av: 'BSD-3-Clause',
   cffi: 'MIT-0',
+  docopt: 'MIT',
+  num2words: 'LGPL-2.1',
   numpy: 'BSD-3-Clause',
   'pocketsphinx': 'BSD-2-Clause',
   pycparser: 'BSD-3-Clause',
