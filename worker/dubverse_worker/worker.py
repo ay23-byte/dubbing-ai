@@ -1,0 +1,121 @@
+"""The worker's event loop.
+
+Behaviour that matters:
+
+  * a job is claimed **only** when readiness says the process can actually process it, so an
+    unconfigured deployment never takes work it cannot finish (rule R3);
+  * an idle loop logs at debug and sleeps for `WORKER_POLL_SECONDS` — no busy-wait;
+  * `SIGTERM`/`SIGINT` stop the loop after the current job rather than mid-mux.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import signal
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from .config import WorkerConfig
+from .log import log_event
+from .pipeline import Pipeline, run_job
+from .queue import JobQueue
+from .readiness import ReadinessReport
+
+
+@dataclass
+class LoopState:
+    claimed: int = 0
+    completed: int = 0
+    failed: int = 0
+    skipped_unready: int = 0
+    stopping: bool = False
+
+
+class WorkerLoop:
+    def __init__(
+        self,
+        *,
+        config: WorkerConfig,
+        queue: JobQueue,
+        pipeline_factory: Callable[[], Pipeline],
+        readiness: Callable[[], ReadinessReport],
+        logger,
+        sleep: Callable[[float], None] | None = None,
+    ) -> None:
+        self.config = config
+        self.queue = queue
+        self.pipeline_factory = pipeline_factory
+        self.readiness = readiness
+        self.log = logger
+        self.state = LoopState()
+        self._sleep = sleep
+        self._stop = threading.Event()
+
+    def request_stop(self, *_args) -> None:
+        self.state.stopping = True
+        self._stop.set()
+
+    def _sleep_for(self, seconds: float) -> None:
+        if self._sleep is not None:
+            self._sleep(seconds)
+            return
+        self._stop.wait(seconds)
+
+    def run_once(self) -> bool:
+        """One iteration. Returns True when a job was claimed."""
+        report = self.readiness()
+        if not report.ready:
+            self.state.skipped_unready += 1
+            log_event(
+                self.log,
+                "warn",
+                "worker.not_ready",
+                failures=[check.name for check in report.blocking_failures],
+                details=[check.detail for check in report.blocking_failures],
+            )
+            return False
+
+        job = self.queue.claim()
+        if job is None:
+            return False
+
+        self.state.claimed += 1
+        log_event(
+            self.log,
+            "info",
+            "job.claimed",
+            jobId=job.id,
+            correlationId=job.correlation_id,
+            projectId=job.project_id,
+            attempts=job.attempts,
+        )
+
+        pipeline = self.pipeline_factory()
+        result = run_job(job, queue=self.queue, pipeline=pipeline, log=self.log)
+        if result is None:
+            self.state.failed += 1
+        else:
+            self.state.completed += 1
+        return True
+
+    def run_forever(self) -> LoopState:
+        log_event(
+            self.log,
+            "info",
+            "worker.started",
+            workerId=self.config.worker_id,
+            pollSeconds=self.config.poll_interval_seconds,
+        )
+        while not self.state.stopping:
+            claimed = self.run_once()
+            if not claimed:
+                self._sleep_for(self.config.poll_interval_seconds)
+        log_event(self.log, "info", "worker.stopped", **vars(self.state))
+        return self.state
+
+    def install_signal_handlers(self) -> None:
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            # Not in the main thread (tests / embedded use): the caller stops the loop itself.
+            with contextlib.suppress(ValueError):
+                signal.signal(sig, self.request_stop)

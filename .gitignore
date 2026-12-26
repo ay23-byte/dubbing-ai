@@ -32,3 +32,10 @@ dist-ssr
 # Test/tooling output
 coverage
 .vitest
+
+# Python worker
+worker/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
