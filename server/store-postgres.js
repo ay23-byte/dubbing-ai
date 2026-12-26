@@ -373,6 +373,270 @@ export function createPostgresStore(db) {
       );
     },
 
+    // ---------------------------------------------------------------- transcripts (Phase 03)
+    /**
+     * Segments of a project's transcript, with provenance. Ownership is checked by the handler via
+     * `requireProjectAccess`; this method additionally refuses to return rows for a missing project.
+     */
+    async listTranscriptSegments(actor, projectId) {
+      await requireActor(actor);
+      if (!/^\d+$/.test(String(projectId))) return [];
+      return run(
+        `select id, sequence, start_ms, end_ms, text, language, confidence, speaker_label,
+                words, source, asr_provider, asr_model, language_probability, edit_count,
+                edited_at, updated_at
+           from transcript_segments
+          where project_id = $1
+          order by sequence`,
+        [String(projectId)],
+      );
+    },
+
+    async latestTranscriptionRun(actor, projectId) {
+      await requireActor(actor);
+      if (!/^\d+$/.test(String(projectId))) return null;
+      return one(
+        `select id, status, provider, model, language, language_probability, chunks, segment_count,
+                word_count, duration_ms, wall_ms, realtime_factor, vad_detector, speech_ms,
+                silent_ratio, error_code, error_message, created_at
+           from transcription_runs
+          where project_id = $1
+          order by created_at desc, id desc
+          limit 1`,
+        [String(projectId)],
+      );
+    },
+
+    /**
+     * Edit one recognised segment.
+     *
+     * The update, the audit row and the "this is no longer what the model said" marker happen in one
+     * transaction: a partially applied edit would leave a transcript that is neither machine nor human.
+     */
+    async editTranscriptSegment(actor, { projectId, segmentId, text }, requestId) {
+      await requireActor(actor);
+      const profile = await one('select email from profiles where id = $1', [actor]);
+      const existing = await one(
+        `select id, text, project_id from transcript_segments where id = $1 and project_id = $2`,
+        [String(segmentId), String(projectId)],
+      );
+      if (!existing) return null;
+      if (existing.text === text) {
+        return { changed: false, segment: await one('select * from transcript_segments where id = $1', [String(segmentId)]) };
+      }
+
+      const segment = await one(
+        `update transcript_segments
+            set text = $2,
+                source = 'edited',
+                edited_at = now(),
+                updated_at = now(),
+                edit_count = edit_count + 1
+          where id = $1 and project_id = $3
+          returning id, sequence, start_ms, end_ms, text, language, confidence, speaker_label,
+                    words, source, asr_provider, asr_model, edit_count, edited_at, updated_at`,
+        [String(segmentId), text, String(projectId)],
+      );
+      await run(
+        `insert into transcript_edits (project_id, segment_id, editor_email, previous_text, new_text)
+         values ($1, $2, $3, $4, $5)`,
+        [String(projectId), String(segmentId), profile?.email ?? 'unknown', existing.text, text],
+      );
+      const project = await one('select workspace_id from projects where id = $1', [String(projectId)]);
+      await run('select app.write_audit($1, $2, $3, $4, $5, $6, $7, $8)', [
+        actor,
+        project?.workspace_id ?? null,
+        'transcript.edited',
+        'transcript_segment',
+        String(segmentId),
+        'success',
+        JSON.stringify({ characters_before: existing.text.length, characters_after: text.length }),
+        requestId ?? null,
+      ]);
+      return { changed: true, segment };
+    },
+
+    /**
+     * Queue a re-transcription of a project's source media.
+     *
+     * Only a job row is written; the worker decides whether it can run. If no ASR provider is
+     * configured the job is released back to `queued` by the worker rather than faked (rule R3).
+     */
+    async queueTranscription(actor, { projectId, language, diarize }, requestId) {
+      await requireActor(actor);
+      const project = await one(
+        `select p.id, p.workspace_id, p.source_language, m.object_key, m.bucket
+           from projects p
+           left join lateral (
+               select object_key, bucket from media_assets
+                where project_id = p.id and kind = 'source' and deleted_at is null
+                order by created_at desc limit 1
+           ) m on true
+          where p.id = $1 and p.deleted_at is null`,
+        [String(projectId)],
+      );
+      if (!project) return null;
+      if (!project.object_key) {
+        throw new StoreError('This project has no source media to transcribe', { code: 'NO_SOURCE_MEDIA' });
+      }
+      const job = await one(
+        `insert into dubbing_jobs (workspace_id, project_id, created_by, kind, status, payload, correlation_id)
+         values ($1, $2, $3, 'transcribe', 'queued', $4::jsonb, $5)
+         returning id, kind, status, stage, progress, created_at`,
+        [
+          project.workspace_id,
+          String(projectId),
+          actor,
+          JSON.stringify({
+            kind: 'transcribe',
+            project_id: Number(projectId),
+            bucket: project.bucket,
+            object_key: project.object_key,
+            source_language: language ?? project.source_language,
+            diarize: diarize ?? true,
+          }),
+          requestId ?? `transcribe-${projectId}-${Date.now()}`,
+        ],
+      );
+      await run('select app.write_audit($1, $2, $3, $4, $5, $6, $7, $8)', [
+        actor,
+        project.workspace_id,
+        'transcript.regenerate_requested',
+        'project',
+        String(projectId),
+        'success',
+        JSON.stringify({ job_id: job.id }),
+        requestId ?? null,
+      ]);
+      return job;
+    },
+
+    // ---------------------------------------------------------------- resumable uploads (Phase 03)
+    async createUploadSession(actor, input) {
+      await requireActor(actor);
+      const profile = await one('select email from profiles where id = $1', [actor]);
+      return one(
+        `insert into upload_sessions
+             (project_id, owner_email, object_key, filename, declared_mime, declared_bytes)
+         values ($1, $2, $3, $4, $5, $6)
+         returning id, project_id, object_key, filename, declared_mime, declared_bytes,
+                   received_bytes, status, expires_at, created_at`,
+        [
+          String(input.projectId),
+          profile?.email ?? 'unknown',
+          input.objectKey,
+          input.filename,
+          input.mimeType,
+          input.bytes,
+        ],
+      );
+    },
+
+    async getUploadSession(actor, sessionId) {
+      await requireActor(actor);
+      if (typeof sessionId !== 'string' || !/^[0-9a-f-]{36}$/i.test(sessionId)) return null;
+      return one(
+        `select id, project_id, object_key, filename, declared_mime, declared_bytes, received_bytes,
+                detected_mime, checksum_sha256, status, error_code, expires_at, created_at, updated_at
+           from upload_sessions
+          where id = $1`,
+        [sessionId],
+      );
+    },
+
+    /**
+     * Record upload progress. Monotonic by construction: `greatest` makes a stale or replayed report a
+     * no-op instead of rewinding the session, and the CHECK constraint forbids exceeding the declaration.
+     */
+    async advanceUploadSession(actor, { sessionId, receivedBytes, checksumSha256 }, requestId) {
+      await requireActor(actor);
+      const session = await one(
+        `update upload_sessions
+            set received_bytes = greatest(received_bytes, $2),
+                checksum_sha256 = coalesce($3, checksum_sha256)
+          where id = $1 and status = 'open' and $2 <= declared_bytes
+          returning id, project_id, object_key, filename, declared_mime, declared_bytes, received_bytes,
+                    status, expires_at, created_at`,
+        [sessionId, receivedBytes, checksumSha256 ?? null],
+      );
+      if (session) {
+        await run('select app.write_audit($1, $2, $3, $4, $5, $6, $7, $8)', [
+          actor,
+          null,
+          'upload.progress',
+          'upload_session',
+          sessionId,
+          'success',
+          JSON.stringify({ received_bytes: session.received_bytes }),
+          requestId ?? null,
+        ]);
+      }
+      return session;
+    },
+
+    /** Finish a session: the object must be complete before the asset is registered. */
+    async completeUploadSession(actor, { sessionId, detectedMime, bytes, checksumSha256 }, requestId) {
+      await requireActor(actor);
+      const session = await one(
+        `update upload_sessions
+            set status = 'completed', received_bytes = declared_bytes, detected_mime = $2,
+                checksum_sha256 = coalesce($3, checksum_sha256)
+          where id = $1 and status = 'open' and ($4::bigint is null or $4 = declared_bytes)
+          returning id, project_id, object_key, filename, declared_mime, declared_bytes, received_bytes,
+                    status, expires_at, created_at`,
+        [sessionId, detectedMime ?? null, checksumSha256 ?? null, bytes ?? null],
+      );
+      if (!session) return null;
+      const project = await one('select workspace_id from projects where id = $1', [String(session.project_id)]);
+      const asset = await one(
+        `insert into media_assets (workspace_id, project_id, kind, bucket, object_key, mime_type, bytes, created_by)
+         values ($1, $2, 'source', 'media', $3, $4, $5, $6)
+         returning id, project_id, kind, bucket, object_key, mime_type, bytes, created_at`,
+        [
+          project?.workspace_id ?? null,
+          String(session.project_id),
+          session.object_key,
+          detectedMime ?? session.declared_mime,
+          session.received_bytes,
+          actor,
+        ],
+      );
+      await run('select app.write_audit($1, $2, $3, $4, $5, $6, $7, $8)', [
+        actor,
+        project?.workspace_id ?? null,
+        'upload.completed',
+        'media_asset',
+        asset.id,
+        'success',
+        JSON.stringify({ bytes: Number(session.received_bytes), object_key: session.object_key }),
+        requestId ?? null,
+      ]);
+      return { session, asset };
+    },
+
+    async failUploadSession(actor, { sessionId, code }, requestId) {
+      await requireActor(actor);
+      const session = await one(
+        `update upload_sessions set status = 'failed', error_code = $2
+          where id = $1 and status = 'open'
+          returning id, status, error_code`,
+        [sessionId, code],
+      );
+      if (session) {
+        await run('select app.write_audit($1, $2, $3, $4, $5, $6, $7, $8)', [
+          actor,
+          null,
+          'upload.failed',
+          'upload_session',
+          sessionId,
+          'failure',
+          JSON.stringify({ code }),
+          requestId ?? null,
+        ]);
+      }
+      return session;
+    },
+
     // ---------------------------------------------------------------- infrastructure
     async consumeRateLimit(bucket, windowSeconds, limit) {
       return one('select * from app.consume_rate_limit($1, $2, $3)', [bucket, windowSeconds, limit]);

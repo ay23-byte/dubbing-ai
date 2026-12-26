@@ -5,7 +5,12 @@ from __future__ import annotations
 
 
 class WorkerError(Exception):
-    """Base class: a failure with a stable, greppable code."""
+    """Base class: a failure with a stable, greppable code.
+
+    The *specific* code travels in `details["code"]` (e.g. `MEDIA_TOO_LONG` inside a `MediaError`), and
+    the instance exposes it as `.code` so a job row records "this file was 61 minutes long" rather than
+    a generic "media invalid".
+    """
 
     code = "WORKER_ERROR"
 
@@ -13,6 +18,9 @@ class WorkerError(Exception):
         super().__init__(message)
         self.message = message
         self.details = details or {}
+        specific = self.details.get("code")
+        if specific:
+            self.code = str(specific)
 
 
 class ConfigError(WorkerError):

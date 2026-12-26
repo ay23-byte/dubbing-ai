@@ -127,3 +127,96 @@ The worker does not expose a public API. Its HTTP surface is operational only:
 
 Work enters through the `jobs` table (`db/migrations/0001_jobs_queue.sql`), claimed with
 `FOR UPDATE SKIP LOCKED`. Progress, stage, completion and failure are written **only** by the worker.
+
+---
+
+## Phase 03 — transcripts, transcript edits and resumable uploads
+
+All routes require a bearer token; authorization is the caller's role on the workspace that owns the
+project (viewer to read, editor to write). Every response is contract-checked by the kernel.
+
+### `GET /api/workspace/transcript?project_id=<id>&include_runs=true|false`
+
+Returns the stored recognition output. There is no way to create transcript text through this API.
+
+```json
+{
+  "project_id": 12,
+  "segments": [
+    {
+      "id": 41, "sequence": 0, "start_ms": 210, "end_ms": 1400,
+      "text": "he was not an ill disposed young man",
+      "language": "en", "confidence": 0.62, "speaker_label": "SPK_1",
+      "words": [{ "text": "he", "start": 0.21, "end": 0.34 }],
+      "source": "asr", "asr_provider": "pocketsphinx", "asr_model": "pocketsphinx/en-us",
+      "edit_count": 0, "edited_at": null
+    }
+  ],
+  "latest_run": {
+    "id": 7, "status": "succeeded", "provider": "pocketsphinx", "model": "pocketsphinx/en-us",
+    "language": "en", "language_probability": null, "chunks": 1, "segment_count": 2,
+    "word_count": 9, "realtime_factor": 0.45, "vad_detector": "energy",
+    "silent_ratio": 0.097, "error_code": null, "error_message": null,
+    "created_at": "2026-12-26T14:41:00.000Z"
+  },
+  "has_edits": false
+}
+```
+
+`latest_run.status` is `queued | running | succeeded | empty | failed`. `empty` means no speech was
+detected; `failed` carries `error_code`/`error_message`. Both are results, not errors of the endpoint.
+
+### `PATCH /api/workspace/transcript`
+
+```json
+{ "project_id": 12, "segment_id": 41, "text": "he was not an ill-disposed young man" }
+```
+
+Sets `source = 'edited'`, `edited_at = now()`, increments `edit_count`, writes a `transcript_edits` row
+with the previous text and an `audit_logs` entry. The recognition provider/model are preserved: an edit
+never disguises itself as model output. `start_ms`/`end_ms` are not editable (422). Idempotent per
+segment: re-sending the same text returns `changed: false`.
+
+### `POST /api/workspace/transcript/regenerate`
+
+```json
+{ "project_id": 12, "language": "en", "diarize": true }
+```
+
+`202` with the queued job, or `503 FEATURE_NOT_CONFIGURED` when no ASR provider is configured on the
+deployment (nothing is queued and no transcript is produced), or `422 NO_SOURCE_MEDIA` when the project
+has no uploaded source.
+
+### `POST /api/media/uploads`
+
+```json
+{ "project_id": 12, "filename": "interview.wav", "mime_type": "audio/wav", "bytes": 4096 }
+```
+
+`201` with the session, its namespaced `object_key` and — when storage is configured — a signed `upload`
+target (`method: "PUT"`, `url`, `headers`). Rejections: `422 UPLOAD_UNSUPPORTED_TYPE`,
+`422 UPLOAD_MIME_MISMATCH`, `422 UPLOAD_TOO_LARGE`, `422 UPLOAD_INVALID_SIZE`.
+
+### `GET /api/media/uploads?session_id=<uuid>`
+
+The resume token: `received_bytes` of `declared_bytes`, plus `status` and `expires_at`.
+
+### `PUT /api/media/uploads`
+
+```json
+{ "session_id": "…", "received_bytes": 3145728, "checksum_sha256": "…" }
+```
+
+Monotonic: a lower value than already recorded is a no-op (`greatest`), so a retried or replayed report
+cannot rewind the session. `422` if `received_bytes` exceeds the declared size or the session is closed.
+
+### `POST /api/media/uploads/complete`
+
+```json
+{ "session_id": "…", "bytes": 4096, "detected_mime": "audio/wav" }
+```
+
+`201` with the completed session, the registered `media_assets` row, and a `next` hint. The size must
+match the declaration (`422` otherwise) and a session completes once. Byte-level validation (magic
+numbers, codecs, duration) happens in the worker before any transcription, so a file that is not media
+fails there with `MEDIA_UNSUPPORTED_CONTAINER` / `MEDIA_MIME_MISMATCH` rather than producing a transcript.

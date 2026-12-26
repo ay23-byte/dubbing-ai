@@ -101,7 +101,9 @@ def test_completion_and_progress_clear_the_lease_and_stay_worker_scoped():
 
 
 def test_claim_maps_a_row_to_a_job():
-    queue, _ = make_queue(rows=[("job-1", 7, "a@example.com", "req-1", 2, {"target_language": "hi"})])
+    queue, _ = make_queue(
+        rows=[("job-1", 7, "a@example.com", "req-1", 2, {"target_language": "hi"}, "dub")]
+    )
 
     job = queue.claim()
 
@@ -115,8 +117,33 @@ def test_claim_maps_a_row_to_a_job():
 
 
 def test_claim_decodes_a_json_string_payload():
-    queue, _ = make_queue(rows=[("job-1", 7, "a@example.com", "req-1", 1, '{"target_language": "hi"}')])
+    queue, _ = make_queue(
+        rows=[("job-1", 7, "a@example.com", "req-1", 1, '{"target_language": "hi"}', "transcribe")]
+    )
     assert queue.claim().payload == {"target_language": "hi"}
+
+
+def test_claim_carries_the_job_kind_so_dispatch_never_guesses():
+    queue, _ = make_queue(rows=[("job-1", 7, "a@example.com", "req-1", 1, {}, "transcribe")])
+    assert queue.claim().kind == "transcribe"
+
+
+def test_the_queue_targets_the_dubbing_jobs_table():
+    """The worker and the migrations must agree on the table name, or nothing is ever claimed."""
+    from dubverse_worker.queue import CLAIM_SQL, QUEUE_READY_SQL, RELEASE_SQL
+
+    assert "FROM dubbing_jobs" in CLAIM_SQL
+    assert "UPDATE dubbing_jobs" in CLAIM_SQL
+    assert "public.dubbing_jobs" in QUEUE_READY_SQL
+    assert "UPDATE dubbing_jobs" in RELEASE_SQL
+    # owner_email is derived, not duplicated onto the job row.
+    assert "from profiles p where p.id = job.created_by" in CLAIM_SQL
+
+
+def test_the_transcribe_claim_restricts_by_kind():
+    from dubverse_worker.queue import CLAIM_TRANSCRIBE_SQL
+
+    assert "kind = 'transcribe'" in CLAIM_TRANSCRIBE_SQL
 
 
 def test_claim_returns_none_when_the_queue_is_empty():

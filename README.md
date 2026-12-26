@@ -4,14 +4,19 @@ AI video dubbing platform: upload a video, get it spoken in another language whi
 speaker's voice, the timing of the original delivery, and the background audio, with synchronised
 subtitles.
 
-> **Status: containment complete (Phase 02), pipeline not yet implemented.** The invented
-> behaviour is gone: no canned transcript, no browser progress timer, no client-side credit
-> mutation, no demo checkout, no fabricated quality metrics. Every `/api/*` route now authenticates
-> a Supabase session token and scopes every read and write to that identity; unconfigured
-> integrations answer `503`/`501` instead of pretending to succeed. The dubbing worker itself
-> (ASR → MT → TTS → separation → mux) is Phase 05 work, so a job can be created but never advances
-> here. Nothing in this repository is production-ready until
-> [`docs/ACCEPTANCE_MATRIX.md`](docs/ACCEPTANCE_MATRIX.md) is fully `VERIFIED`.
+> **Status: real speech recognition (Phase 03), translation onward not implemented.** Uploads are
+> resumable, a source file is validated by its bytes (not its name) and decoded in a sandboxed
+> subprocess, and the transcript the UI shows is recognition output persisted with word timings,
+> per-segment confidence, provider/model provenance and speaker labels — or nothing at all. Silence
+> produces an empty transcript rather than fabricated text, an unconfigured engine releases the job
+> instead of guessing, and an English-only engine refuses Hindi rather than transliterating it.
+> **MT → TTS → separation → mux remain Phase 05 work**, so a transcript cannot yet become a dubbed
+> track. Accuracy is measured, not claimed: see
+> [`docs/PHASE_03_ASR_EVALUATION.md`](docs/PHASE_03_ASR_EVALUATION.md) — the only engine whose model
+> this build can obtain scores WER 0.21–0.50 on English, and Hindi/Hinglish/Japanese/Spanish are
+> recorded as *not executable* rather than estimated. Nothing in this repository is
+> production-ready until [`docs/ACCEPTANCE_MATRIX.md`](docs/ACCEPTANCE_MATRIX.md) is fully
+> `VERIFIED`.
 
 ## Quick start
 
@@ -28,6 +33,11 @@ worker/.venv/bin/pip install -r worker/requirements-dev.txt
 worker/.venv/bin/python -m dubverse_worker --migrate   # create the queue schema
 worker/.venv/bin/python -m dubverse_worker             # /health, /ready + job loop
 worker/.venv/bin/python -m pytest worker/tests -q
+
+# Transcribe a file end to end (offline; the PocketSphinx model ships in the wheel)
+export ASR_PROVIDER=pocketsphinx
+worker/.venv/bin/python -m dubverse_worker.asr.evaluate --provider pocketsphinx \
+  --json docs/phase03/asr-evaluation.json --markdown docs/PHASE_03_ASR_EVALUATION.md
 
 # Everything in containers
 docker compose up -d postgres   # database only
@@ -48,7 +58,7 @@ for sign-in. Startup fails closed with `CONFIG_INVALID` rather than serving with
 | Frontend | React 19 · TypeScript · Vite 7 · Tailwind CSS 4 · framer-motion · lucide-react · react-router 7 |
 | API (current) | Vercel-style Node serverless entrypoints in `api/` over a testable core in `server/` |
 | Persistence (current) | Supabase Postgres + Storage |
-| Pipelines (target) | Separate long-running worker with ffmpeg and ASR/MT/TTS provider adapters |
+| Pipelines (current) | Separate long-running Python worker: sandboxed media ingest, VAD + chunked ASR (PocketSphinx / faster-whisper / hosted Whisper), clustering diarization. MT/TTS adapters are Phase 05 |
 | Tests | Vitest |
 | CI | GitHub Actions (`typecheck`, lint ratchet, tests, build) |
 
@@ -58,7 +68,7 @@ for sign-in. Startup fails closed with `CONFIG_INVALID` rather than serving with
 api/            thin serverless entrypoints (three lines each)
 server/         config, HTTP kernel, auth, repository, validation, contracts, logging, handlers
 worker/         Python media worker: queue consumer, FFmpeg pipeline, provider adapters, pytest
-db/migrations/  versioned SQL (queue + audit trail; app schema lands in P03)
+db/migrations/  versioned SQL: queue, tenancy/RLS (0001–0007), transcripts + uploads (0008)
 deploy/         nginx config for the containerised frontend
 src/            React app (pages/, components/, contexts/, lib/)
 tests/          Vitest suites; test-only fakes live in tests/fakes/ (never imported by src/ or api/)
@@ -79,8 +89,12 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
 7. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — environments, topology, cost caps, release checklist.
 8. [`docs/AUDIT_PHASE_01.md`](docs/AUDIT_PHASE_01.md) — Phase 01 findings and defect register.
 9. [`docs/AUDIT_PHASE_02.md`](docs/AUDIT_PHASE_02.md) — containment: what was removed and why.
-10. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — versioned API contract, error taxonomy, worker surface.
-11. [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md) — generated dependency licence inventory.
+10. [`docs/PHASE_03_REPORT.md`](docs/PHASE_03_REPORT.md) — media ingest + ASR as built, with the
+    measured numbers and the limits of what this environment could execute.
+11. [`docs/PHASE_03_ASR_EVALUATION.md`](docs/PHASE_03_ASR_EVALUATION.md) — generated WER/CER/RTF and
+    timestamp checks per recording.
+12. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — versioned API contract, error taxonomy, worker surface.
+13. [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md) — generated dependency licence inventory.
 
 ## Quality gates
 
@@ -102,6 +116,8 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
 
 Verified 2026-12-26; full table with sources in `docs/ARCHITECTURE.md` §2.3.
 
+* **In use now:** PocketSphinx (BSD-2, en-US model bundled) as the offline engine, with
+  faster-whisper (MIT) and hosted Whisper available through configuration.
 * **Approved:** Whisper (MIT/Apache-2.0) for ASR, MADLAD-400 (Apache-2.0) for MT, Chatterbox
   (MIT, watermarked) for TTS/cloning, Kokoro (Apache-2.0) for preset voices, ffmpeg **LGPL** build.
 * **Forbidden in the production path:** NLLB-200 (CC-BY-NC-4.0), XTTS-v2 (CPoL non-commercial),
@@ -110,6 +126,8 @@ Verified 2026-12-26; full table with sources in `docs/ARCHITECTURE.md` §2.3.
 
 ## Security
 
-Do not report secrets in issues. The current `api/` layer has no authentication (defect D-07) and
-must not be deployed with real user data. See `docs/SECURITY.md` for the threat model and the
-policies that gate launch.
+Do not report secrets in issues. Every `/api/*` route authenticates a Supabase session token and
+scopes every read and write to that identity (defect D-07 closed in Phase 02); uploaded media is
+private and served only through ownership-checked paths, and media decoding runs in a sandboxed
+subprocess with no shell and no provider keys in its environment. See `docs/SECURITY.md` for the
+threat model and the policies that gate launch.

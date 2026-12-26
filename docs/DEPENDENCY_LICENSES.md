@@ -10,11 +10,11 @@ Model weights, datasets and media binaries are inventoried separately in
 
 * **Default-accepted (permissive):** MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD.
 * **Denied outright:** AGPL/GPL/SSPL/BUSL, `CC-BY-NC*`, and anything with no declared licence.
-* **Accepted with an explicit note (reviewed case by case):** MPL-2.0, CC-BY-4.0, LGPL-3.0, PSF-2.0, BlueOak-1.0.0, Python-2.0, Apache-2.0, Apache-2.0 OR BSD-2-Clause, MIT OR Apache-2.0, 0BSD.
+* **Accepted with an explicit note (reviewed case by case):** MPL-2.0, CC-BY-4.0, LGPL-3.0, PSF-2.0, BlueOak-1.0.0, Python-2.0, Apache-2.0, Apache-2.0 OR BSD-2-Clause, MIT OR Apache-2.0, 0BSD, BSD-2-Clause.
 * CI runs `node scripts/license-inventory.mjs --check` and fails on any violation or any
   Python dependency missing from the inventory map.
 
-## Summary — 239 npm packages, 23 Python packages
+## Summary — 239 npm packages, 29 Python packages
 
 | Licence | npm |
 |---|---|
@@ -41,6 +41,7 @@ Model weights, datasets and media binaries are inventoried separately in
 * **Apache-2.0 OR BSD-2-Clause** — permissive (packaging)
 * **MIT OR Apache-2.0** — permissive (sniffio)
 * **0BSD** — public-domain equivalent (tslib) (1 package(s))
+* **BSD-2-Clause** — permissive; pocketsphinx ships an en-US acoustic model under the same licence (6 package(s))
 
 ## Python dependencies (from `worker/requirements.lock.txt`)
 
@@ -48,7 +49,9 @@ Model weights, datasets and media binaries are inventoried separately in
 |---|---|---|
 | annotated-types | 0.8.0 | MIT |
 | anyio | 4.7.0 | MIT |
+| av | 18.1.1 | BSD-3-Clause |
 | certifi | 2026.11.20 | MPL-2.0 |
+| cffi | 2.1.1 | MIT-0 |
 | click | 8.5.1 | BSD-3-Clause |
 | fastapi | 0.115.6 | MIT |
 | h11 | 0.16.0 | MIT |
@@ -56,15 +59,19 @@ Model weights, datasets and media binaries are inventoried separately in
 | httpx | 0.28.1 | BSD-3-Clause |
 | idna | 3.22 | BSD-3-Clause |
 | iniconfig | 2.3.1 | MIT |
+| numpy | 2.4.6 | BSD-3-Clause |
 | packaging | 26.4 | Apache-2.0 OR BSD-2-Clause |
 | pluggy | 1.7.0 | MIT |
+| pocketsphinx | 5.1.1 | BSD-2-Clause |
 | psycopg | 3.2.3 | LGPL-3.0 |
 | psycopg-binary | 3.2.3 | LGPL-3.0 |
+| pycparser | 3.12 | BSD-3-Clause |
 | pydantic | 2.14.4 | MIT |
 | pydantic-core | 2.50.5 | MIT |
 | pytest | 8.3.4 | MIT |
 | ruff | 0.8.4 | MIT |
 | sniffio | 1.3.1 | MIT OR Apache-2.0 |
+| sounddevice | 0.5.6 | MIT |
 | starlette | 0.41.3 | BSD-3-Clause |
 | typing-extensions | 4.16.0 | PSF-2.0 |
 | typing-inspection | 0.4.5 | MIT |

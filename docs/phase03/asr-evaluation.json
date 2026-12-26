@@ -1,0 +1,1690 @@
+{
+  "generated_by": "worker/dubverse_worker/asr/evaluate.py",
+  "manifest": "Authorised recordings used to measure Phase 03 speech recognition. Every file is either vendored in this directory or generated deterministically at run time from those files; each entry records its origin and licence.",
+  "provider_requested": "pocketsphinx",
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+    "machine": "x86_64"
+  },
+  "items": [
+    {
+      "item": {
+        "id": "en-librivox-austen-0880",
+        "language": "en",
+        "measures": [
+          "wer",
+          "cer",
+          "timings"
+        ],
+        "file": "librivox-austen-0880.wav",
+        "speakers": 1,
+        "conditions": [
+          "clean",
+          "single-speaker",
+          "16 kHz mono"
+        ],
+        "license": "LibriVox recording of a public-domain text (Sense and Sensibility, Jane Austen, 1811)",
+        "source": "https://github.com/cmusphinx/pocketsphinx — test/data/librivox/librivox_austen_0880.wav",
+        "status": "executable",
+        "reason": null,
+        "notes": "Three-second excerpt with its own reference transcript shipped beside it."
+      },
+      "outcome": "executed",
+      "source_file": "librivox-austen-0880.wav",
+      "source_bytes": 95724,
+      "signature": {
+        "container": "wav",
+        "mime_types": [
+          "audio/wav",
+          "audio/x-wav",
+          "audio/wave"
+        ],
+        "extensions": [
+          ".wav"
+        ],
+        "brand": null
+      },
+      "probe": {
+        "container": "wav",
+        "format_name": "wav",
+        "duration_seconds": 2.99,
+        "audio_codec": "pcm_s16le",
+        "video_codec": null,
+        "sample_rate": 16000,
+        "channels": 1,
+        "bit_rate": 256117,
+        "width": null,
+        "height": null,
+        "audio_streams": 1,
+        "video_streams": 0,
+        "backend": "pyav"
+      },
+      "extraction": {
+        "duration_seconds": 2.99,
+        "sample_rate": 16000,
+        "channels": 1,
+        "backend": "pyav",
+        "normalized": true,
+        "normalization": "rms-peak",
+        "rms_dbfs": -20.0,
+        "peak_dbfs": -3.37,
+        "silent_ratio": 0.0,
+        "is_silent": false,
+        "container_duration_seconds": 2.99,
+        "duration_delta_seconds": 0.0
+      },
+      "transcription": {
+        "provider": "pocketsphinx",
+        "model": "pocketsphinx/en-us",
+        "language": "en",
+        "language_probability": null,
+        "chunks": 1,
+        "chunked": false,
+        "segments": 1,
+        "words": 9,
+        "speech_seconds": 2.72,
+        "silent_ratio": 0.0903,
+        "wall_seconds": 1.589,
+        "realtime_factor": 0.5314,
+        "hypothesis": "he was not an illness those young men and",
+        "raw_hypothesis": "he was not an illness those young men and",
+        "vad_detector": "energy",
+        "timings": {
+          "vad": 0.009,
+          "decode": 1.58,
+          "diarize": 0.0,
+          "per_chunk": 1.579,
+          "total": 1.589
+        }
+      },
+      "timestamps": {
+        "segments": 1,
+        "words": 9,
+        "monotonic": true,
+        "within_duration": true,
+        "problems": [],
+        "duration_seconds": 2.99
+      },
+      "segments": [
+        {
+          "index": 0,
+          "start": 0.21,
+          "end": 2.97,
+          "text": "he was not an illness those young men and",
+          "words": [
+            {
+              "text": "he",
+              "start": 0.21,
+              "end": 0.32,
+              "confidence": 0.9993
+            },
+            {
+              "text": "was",
+              "start": 0.33,
+              "end": 0.54,
+              "confidence": 1.0
+            },
+            {
+              "text": "not",
+              "start": 0.55,
+              "end": 1.07,
+              "confidence": 0.9992
+            },
+            {
+              "text": "an",
+              "start": 1.13,
+              "end": 1.28,
+              "confidence": 0.531
+            },
+            {
+              "text": "illness",
+              "start": 1.29,
+              "end": 1.68,
+              "confidence": 0.5223
+            },
+            {
+              "text": "those",
+              "start": 1.69,
+              "end": 2.04,
+              "confidence": 0.6672
+            },
+            {
+              "text": "young",
+              "start": 2.05,
+              "end": 2.32,
+              "confidence": 0.7324
+            },
+            {
+              "text": "men",
+              "start": 2.33,
+              "end": 2.59,
+              "confidence": 0.5813
+            },
+            {
+              "text": "and",
+              "start": 2.6,
+              "end": 2.97,
+              "confidence": 1.0
+            }
+          ],
+          "confidence": 0.7814
+        }
+      ],
+      "reference": "he was not an ill disposed young man",
+      "score": {
+        "language": "en",
+        "wer": 0.5,
+        "cer": 0.3103,
+        "words": {
+          "substitutions": 3,
+          "deletions": 0,
+          "insertions": 1,
+          "reference_units": 8,
+          "hypothesis_units": 9,
+          "edits": 4,
+          "rate": 0.5
+        },
+        "characters": {
+          "substitutions": 3,
+          "deletions": 1,
+          "insertions": 5,
+          "reference_units": 29,
+          "hypothesis_units": 33,
+          "edits": 9,
+          "rate": 0.3103
+        },
+        "reference_chars": 36,
+        "hypothesis_chars": 41,
+        "primary_metric": "wer",
+        "alignment_sample": [
+          {
+            "op": "sub",
+            "reference": "ill",
+            "hypothesis": "illness"
+          },
+          {
+            "op": "sub",
+            "reference": "disposed",
+            "hypothesis": "those"
+          },
+          {
+            "op": "ins",
+            "reference": null,
+            "hypothesis": "men"
+          },
+          {
+            "op": "sub",
+            "reference": "man",
+            "hypothesis": "and"
+          }
+        ]
+      },
+      "elapsed_seconds": 1.642
+    },
+    {
+      "item": {
+        "id": "en-librivox-austen-0920",
+        "language": "en",
+        "measures": [
+          "wer",
+          "cer",
+          "timings"
+        ],
+        "file": "librivox-austen-0920.wav",
+        "speakers": 1,
+        "conditions": [
+          "clean",
+          "single-speaker",
+          "16 kHz mono"
+        ],
+        "license": "LibriVox recording of a public-domain text",
+        "source": "https://github.com/cmusphinx/pocketsphinx — test/data/librivox/librivox_austen_0920.wav",
+        "status": "executable",
+        "reason": null,
+        "notes": "Second excerpt: different sentence, same reader, so errors are not an artefact of one phrase."
+      },
+      "outcome": "executed",
+      "source_file": "librivox-austen-0920.wav",
+      "source_bytes": 193644,
+      "signature": {
+        "container": "wav",
+        "mime_types": [
+          "audio/wav",
+          "audio/x-wav",
+          "audio/wave"
+        ],
+        "extensions": [
+          ".wav"
+        ],
+        "brand": null
+      },
+      "probe": {
+        "container": "wav",
+        "format_name": "wav",
+        "duration_seconds": 6.05,
+        "audio_codec": "pcm_s16le",
+        "video_codec": null,
+        "sample_rate": 16000,
+        "channels": 1,
+        "bit_rate": 256058,
+        "width": null,
+        "height": null,
+        "audio_streams": 1,
+        "video_streams": 0,
+        "backend": "pyav"
+      },
+      "extraction": {
+        "duration_seconds": 6.05,
+        "sample_rate": 16000,
+        "channels": 1,
+        "backend": "pyav",
+        "normalized": true,
+        "normalization": "rms-peak",
+        "rms_dbfs": -20.0,
+        "peak_dbfs": -2.06,
+        "silent_ratio": 0.0,
+        "is_silent": false,
+        "container_duration_seconds": 6.05,
+        "duration_delta_seconds": 0.0
+      },
+      "transcription": {
+        "provider": "pocketsphinx",
+        "model": "pocketsphinx/en-us",
+        "language": "en",
+        "language_probability": null,
+        "chunks": 1,
+        "chunked": false,
+        "segments": 1,
+        "words": 17,
+        "speech_seconds": 5.32,
+        "silent_ratio": 0.1207,
+        "wall_seconds": 1.333,
+        "realtime_factor": 0.2203,
+        "hypothesis": "had he married a more amiable woman he might have been made still more respectable many watts",
+        "raw_hypothesis": "had he married a more amiable woman he might have been made still more respectable many watts",
+        "vad_detector": "energy",
+        "timings": {
+          "vad": 0.0,
+          "decode": 1.331,
+          "diarize": 0.002,
+          "per_chunk": 1.33,
+          "total": 1.333
+        }
+      },
+      "timestamps": {
+        "segments": 1,
+        "words": 17,
+        "monotonic": true,
+        "within_duration": true,
+        "problems": [],
+        "duration_seconds": 6.05
+      },
+      "segments": [
+        {
+          "index": 0,
+          "start": 0.22,
+          "end": 5.82,
+          "text": "had he married a more amiable woman he might have been made still more respectable many watts",
+          "words": [
+            {
+              "text": "had",
+              "start": 0.22,
+              "end": 0.43,
+              "confidence": 0.1496
+            },
+            {
+              "text": "he",
+              "start": 0.44,
+              "end": 0.54,
+              "confidence": 0.1653
+            },
+            {
+              "text": "married",
+              "start": 0.55,
+              "end": 0.98,
+              "confidence": 0.7574
+            },
+            {
+              "text": "a",
+              "start": 0.99,
+              "end": 1.02,
+              "confidence": 0.2541
+            },
+            {
+              "text": "more",
+              "start": 1.03,
+              "end": 1.4,
+              "confidence": 0.9458
+            },
+            {
+              "text": "amiable",
+              "start": 1.41,
+              "end": 2.04,
+              "confidence": 0.8924
+            },
+            {
+              "text": "woman",
+              "start": 2.05,
+              "end": 2.49,
+              "confidence": 0.6468
+            },
+            {
+              "text": "he",
+              "start": 2.5,
+              "end": 2.72,
+              "confidence": 0.5796
+            },
+            {
+              "text": "might",
+              "start": 2.73,
+              "end": 2.97,
+              "confidence": 0.9675
+            },
+            {
+              "text": "have",
+              "start": 2.98,
+              "end": 3.18,
+              "confidence": 0.9849
+            },
+            {
+              "text": "been",
+              "start": 3.19,
+              "end": 3.35,
+              "confidence": 0.5341
+            },
+            {
+              "text": "made",
+              "start": 3.36,
+              "end": 3.69,
+              "confidence": 0.9658
+            },
+            {
+              "text": "still",
+              "start": 3.7,
+              "end": 4.05,
+              "confidence": 1.0
+            },
+            {
+              "text": "more",
+              "start": 4.06,
+              "end": 4.26,
+              "confidence": 0.9987
+            },
+            {
+              "text": "respectable",
+              "start": 4.27,
+              "end": 4.98,
+              "confidence": 0.799
+            },
+            {
+              "text": "many",
+              "start": 4.99,
+              "end": 5.19,
+              "confidence": 0.0257
+            },
+            {
+              "text": "watts",
+              "start": 5.2,
+              "end": 5.82,
+              "confidence": 0.0442
+            }
+          ],
+          "confidence": 0.6301
+        }
+      ],
+      "reference": "had he married a more a amiable woman he might have been made still more respectable than he was",
+      "score": {
+        "language": "en",
+        "wer": 0.2105,
+        "cer": 0.0897,
+        "words": {
+          "substitutions": 2,
+          "deletions": 2,
+          "insertions": 0,
+          "reference_units": 19,
+          "hypothesis_units": 17,
+          "edits": 4,
+          "rate": 0.2105
+        },
+        "characters": {
+          "substitutions": 2,
+          "deletions": 3,
+          "insertions": 2,
+          "reference_units": 78,
+          "hypothesis_units": 77,
+          "edits": 7,
+          "rate": 0.0897
+        },
+        "reference_chars": 96,
+        "hypothesis_chars": 93,
+        "primary_metric": "wer",
+        "alignment_sample": [
+          {
+            "op": "del",
+            "reference": "a",
+            "hypothesis": null
+          },
+          {
+            "op": "del",
+            "reference": "than",
+            "hypothesis": null
+          },
+          {
+            "op": "sub",
+            "reference": "he",
+            "hypothesis": "many"
+          },
+          {
+            "op": "sub",
+            "reference": "was",
+            "hypothesis": "watts"
+          }
+        ]
+      },
+      "elapsed_seconds": 1.349
+    },
+    {
+      "item": {
+        "id": "en-jfk-inaugural",
+        "language": "en",
+        "measures": [
+          "timings"
+        ],
+        "file": "jfk-inaugural.flac",
+        "speakers": 1,
+        "conditions": [
+          "reverb",
+          "44.1 kHz stereo source",
+          "resampled to 16 kHz mono"
+        ],
+        "license": "Public domain: US Government recording of the 1961 inaugural address",
+        "source": "https://github.com/openai/whisper — tests/jfk.flac",
+        "status": "executable",
+        "reason": null,
+        "notes": "No reference transcript ships with the fixture, so only the timing invariants and the resampling path are measured. Inventing a reference would violate rule R1."
+      },
+      "outcome": "executed",
+      "source_file": "jfk-inaugural.flac",
+      "source_bytes": 1152693,
+      "signature": {
+        "container": "flac",
+        "mime_types": [
+          "audio/flac",
+          "audio/x-flac"
+        ],
+        "extensions": [
+          ".flac"
+        ],
+        "brand": null
+      },
+      "probe": {
+        "container": "flac",
+        "format_name": "flac",
+        "duration_seconds": 11.0,
+        "audio_codec": "flac",
+        "video_codec": null,
+        "sample_rate": 44100,
+        "channels": 2,
+        "bit_rate": 838322,
+        "width": null,
+        "height": null,
+        "audio_streams": 1,
+        "video_streams": 0,
+        "backend": "pyav"
+      },
+      "extraction": {
+        "duration_seconds": 11.0,
+        "sample_rate": 16000,
+        "channels": 1,
+        "backend": "pyav",
+        "normalized": true,
+        "normalization": "rms-peak",
+        "rms_dbfs": -20.0,
+        "peak_dbfs": -5.18,
+        "silent_ratio": 0.0055,
+        "is_silent": false,
+        "container_duration_seconds": 11.0,
+        "duration_delta_seconds": 0.0
+      },
+      "transcription": {
+        "provider": "pocketsphinx",
+        "model": "pocketsphinx/en-us",
+        "language": "en",
+        "language_probability": null,
+        "chunks": 1,
+        "chunked": false,
+        "segments": 4,
+        "words": 26,
+        "speech_seconds": 11.0,
+        "silent_ratio": 0.0,
+        "wall_seconds": 5.999,
+        "realtime_factor": 0.5453,
+        "hypothesis": "and i got mine are a matter that i want you are not trained in dover euro and white you and you were young and three",
+        "raw_hypothesis": "and i got mine are a matter that i want you are not trained in dover euro and white you and you were young and three",
+        "vad_detector": "energy",
+        "timings": {
+          "vad": 0.001,
+          "decode": 5.998,
+          "diarize": 0.0,
+          "per_chunk": 5.997,
+          "total": 5.999
+        }
+      },
+      "timestamps": {
+        "segments": 4,
+        "words": 26,
+        "monotonic": true,
+        "within_duration": true,
+        "problems": [],
+        "duration_seconds": 11.0
+      },
+      "segments": [
+        {
+          "index": 0,
+          "start": 0.29,
+          "end": 2.19,
+          "text": "and i got mine are a matter",
+          "words": [
+            {
+              "text": "and",
+              "start": 0.29,
+              "end": 0.53,
+              "confidence": 0.6497
+            },
+            {
+              "text": "i",
+              "start": 0.54,
+              "end": 0.63,
+              "confidence": 0.1424
+            },
+            {
+              "text": "got",
+              "start": 0.64,
+              "end": 0.97,
+              "confidence": 0.8951
+            },
+            {
+              "text": "mine",
+              "start": 0.98,
+              "end": 1.28,
+              "confidence": 0.8247
+            },
+            {
+              "text": "are",
+              "start": 1.29,
+              "end": 1.59,
+              "confidence": 0.4567
+            },
+            {
+              "text": "a",
+              "start": 1.6,
+              "end": 1.68,
+              "confidence": 0.1719
+            },
+            {
+              "text": "matter",
+              "start": 1.69,
+              "end": 2.19,
+              "confidence": 0.1939
+            }
+          ],
+          "confidence": 0.4763
+        },
+        {
+          "index": 1,
+          "start": 3.25,
+          "end": 4.33,
+          "text": "that i",
+          "words": [
+            {
+              "text": "that",
+              "start": 3.25,
+              "end": 4.03,
+              "confidence": 0.4157
+            },
+            {
+              "text": "i",
+              "start": 4.04,
+              "end": 4.33,
+              "confidence": 0.3694
+            }
+          ],
+          "confidence": 0.3925
+        },
+        {
+          "index": 2,
+          "start": 4.94,
+          "end": 7.51,
+          "text": "want you are not trained in dover euro",
+          "words": [
+            {
+              "text": "want",
+              "start": 4.94,
+              "end": 5.61,
+              "confidence": 0.8735
+            },
+            {
+              "text": "you",
+              "start": 5.62,
+              "end": 5.69,
+              "confidence": 0.1964
+            },
+            {
+              "text": "are",
+              "start": 5.7,
+              "end": 5.93,
+              "confidence": 0.1862
+            },
+            {
+              "text": "not",
+              "start": 5.94,
+              "end": 6.15,
+              "confidence": 0.036
+            },
+            {
+              "text": "trained",
+              "start": 6.16,
+              "end": 6.46,
+              "confidence": 0.1278
+            },
+            {
+              "text": "in",
+              "start": 6.47,
+              "end": 6.65,
+              "confidence": 0.2478
+            },
+            {
+              "text": "dover",
+              "start": 6.66,
+              "end": 7.04,
+              "confidence": 0.0003
+            },
+            {
+              "text": "euro",
+              "start": 7.05,
+              "end": 7.51,
+              "confidence": 0.0212
+            }
+          ],
+          "confidence": 0.2112
+        },
+        {
+          "index": 3,
+          "start": 8.14,
+          "end": 10.45,
+          "text": "and white you and you were young and three",
+          "words": [
+            {
+              "text": "and",
+              "start": 8.14,
+              "end": 8.5,
+              "confidence": 0.7991
+            },
+            {
+              "text": "white",
+              "start": 8.51,
+              "end": 8.81,
+              "confidence": 0.0182
+            },
+            {
+              "text": "you",
+              "start": 8.82,
+              "end": 9.18,
+              "confidence": 0.8087
+            },
+            {
+              "text": "and",
+              "start": 9.19,
+              "end": 9.41,
+              "confidence": 0.0183
+            },
+            {
+              "text": "you",
+              "start": 9.42,
+              "end": 9.66,
+              "confidence": 0.2848
+            },
+            {
+              "text": "were",
+              "start": 9.7,
+              "end": 9.77,
+              "confidence": 0.0253
+            },
+            {
+              "text": "young",
+              "start": 9.78,
+              "end": 10.08,
+              "confidence": 0.0076
+            },
+            {
+              "text": "and",
+              "start": 10.09,
+              "end": 10.22,
+              "confidence": 0.2299
+            },
+            {
+              "text": "three",
+              "start": 10.23,
+              "end": 10.45,
+              "confidence": 0.0124
+            }
+          ],
+          "confidence": 0.2449
+        }
+      ],
+      "reference": null,
+      "score": null,
+      "elapsed_seconds": 6.029
+    },
+    {
+      "item": {
+        "id": "en-chunked-austen",
+        "language": "en",
+        "measures": [
+          "wer",
+          "cer",
+          "timings"
+        ],
+        "file": null,
+        "speakers": 1,
+        "conditions": [
+          "clean",
+          "forced multi-chunk",
+          "seam handling"
+        ],
+        "license": "LibriVox recording of a public-domain text",
+        "source": "generated: the two LibriVox excerpts joined by 0.6 s of real silence",
+        "status": "executable",
+        "reason": null,
+        "notes": "chunk_seconds is forced below the clip length so the file is cut into several chunks; the WER then shows whether seam words were duplicated or lost."
+      },
+      "outcome": "executed",
+      "source_file": "en-chunked-austen.wav",
+      "source_bytes": 268524,
+      "signature": {
+        "container": "wav",
+        "mime_types": [
+          "audio/wav",
+          "audio/x-wav",
+          "audio/wave"
+        ],
+        "extensions": [
+          ".wav"
+        ],
+        "brand": null
+      },
+      "probe": {
+        "container": "wav",
+        "format_name": "wav",
+        "duration_seconds": 8.39,
+        "audio_codec": "pcm_s16le",
+        "video_codec": null,
+        "sample_rate": 16000,
+        "channels": 1,
+        "bit_rate": 256041,
+        "width": null,
+        "height": null,
+        "audio_streams": 1,
+        "video_streams": 0,
+        "backend": "pyav"
+      },
+      "extraction": {
+        "duration_seconds": 8.39,
+        "sample_rate": 16000,
+        "channels": 1,
+        "backend": "pyav",
+        "normalized": true,
+        "normalization": "rms-peak",
+        "rms_dbfs": -20.0,
+        "peak_dbfs": -1.89,
+        "silent_ratio": 0.1384,
+        "is_silent": false,
+        "container_duration_seconds": 8.39,
+        "duration_delta_seconds": 0.0
+      },
+      "transcription": {
+        "provider": "pocketsphinx",
+        "model": "pocketsphinx/en-us",
+        "language": "en",
+        "language_probability": null,
+        "chunks": 2,
+        "chunked": true,
+        "segments": 2,
+        "words": 23,
+        "speech_seconds": 6.88,
+        "silent_ratio": 0.18,
+        "wall_seconds": 2.756,
+        "realtime_factor": 0.3285,
+        "hypothesis": "he was not an illness those young men and had he married a more amiable woman he might have been made still more",
+        "raw_hypothesis": "he was not an illness those young men and had he married a more amiable woman he might have been made still more",
+        "vad_detector": "energy",
+        "timings": {
+          "vad": 0.0,
+          "decode": 2.756,
+          "diarize": 0.0,
+          "per_chunk": 2.754,
+          "total": 2.756
+        }
+      },
+      "timestamps": {
+        "segments": 2,
+        "words": 23,
+        "monotonic": true,
+        "within_duration": true,
+        "problems": [],
+        "duration_seconds": 8.39
+      },
+      "segments": [
+        {
+          "index": 0,
+          "start": 0.21,
+          "end": 2.97,
+          "text": "he was not an illness those young men and",
+          "words": [
+            {
+              "text": "he",
+              "start": 0.21,
+              "end": 0.32,
+              "confidence": 0.999
+            },
+            {
+              "text": "was",
+              "start": 0.33,
+              "end": 0.54,
+              "confidence": 0.9997
+            },
+            {
+              "text": "not",
+              "start": 0.55,
+              "end": 1.07,
+              "confidence": 0.9988
+            },
+            {
+              "text": "an",
+              "start": 1.13,
+              "end": 1.28,
+              "confidence": 0.5188
+            },
+            {
+              "text": "illness",
+              "start": 1.29,
+              "end": 1.68,
+              "confidence": 0.5085
+            },
+            {
+              "text": "those",
+              "start": 1.69,
+              "end": 2.04,
+              "confidence": 0.6486
+            },
+            {
+              "text": "young",
+              "start": 2.05,
+              "end": 2.32,
+              "confidence": 0.7131
+            },
+            {
+              "text": "men",
+              "start": 2.33,
+              "end": 2.59,
+              "confidence": 0.4476
+            },
+            {
+              "text": "and",
+              "start": 2.6,
+              "end": 2.97,
+              "confidence": 0.563
+            }
+          ],
+          "confidence": 0.7108
+        },
+        {
+          "index": 1,
+          "start": 3.81,
+          "end": 7.78,
+          "text": "had he married a more amiable woman he might have been made still more",
+          "words": [
+            {
+              "text": "had",
+              "start": 3.81,
+              "end": 4.02,
+              "confidence": 0.1835
+            },
+            {
+              "text": "he",
+              "start": 4.03,
+              "end": 4.13,
+              "confidence": 0.2185
+            },
+            {
+              "text": "married",
+              "start": 4.14,
+              "end": 4.57,
+              "confidence": 0.71
+            },
+            {
+              "text": "a",
+              "start": 4.58,
+              "end": 4.61,
+              "confidence": 0.2422
+            },
+            {
+              "text": "more",
+              "start": 4.62,
+              "end": 4.99,
+              "confidence": 0.949
+            },
+            {
+              "text": "amiable",
+              "start": 5.0,
+              "end": 5.63,
+              "confidence": 0.8992
+            },
+            {
+              "text": "woman",
+              "start": 5.64,
+              "end": 6.08,
+              "confidence": 0.6312
+            },
+            {
+              "text": "he",
+              "start": 6.09,
+              "end": 6.31,
+              "confidence": 0.6042
+            },
+            {
+              "text": "might",
+              "start": 6.32,
+              "end": 6.56,
+              "confidence": 0.9673
+            },
+            {
+              "text": "have",
+              "start": 6.57,
+              "end": 6.77,
+              "confidence": 0.9755
+            },
+            {
+              "text": "been",
+              "start": 6.78,
+              "end": 6.94,
+              "confidence": 0.5224
+            },
+            {
+              "text": "made",
+              "start": 6.95,
+              "end": 7.28,
+              "confidence": 0.9639
+            },
+            {
+              "text": "still",
+              "start": 7.29,
+              "end": 7.64,
+              "confidence": 1.0
+            },
+            {
+              "text": "more",
+              "start": 7.65,
+              "end": 7.78,
+              "confidence": 0.0833
+            }
+          ],
+          "confidence": 0.6393
+        }
+      ],
+      "reference": "he was not an ill disposed young man had he married a more a amiable woman he might have been made still more respectable than he was",
+      "score": {
+        "language": "en",
+        "wer": 0.3333,
+        "cer": 0.2804,
+        "words": {
+          "substitutions": 3,
+          "deletions": 5,
+          "insertions": 1,
+          "reference_units": 27,
+          "hypothesis_units": 23,
+          "edits": 9,
+          "rate": 0.3333
+        },
+        "characters": {
+          "substitutions": 3,
+          "deletions": 22,
+          "insertions": 5,
+          "reference_units": 107,
+          "hypothesis_units": 90,
+          "edits": 30,
+          "rate": 0.2804
+        },
+        "reference_chars": 133,
+        "hypothesis_chars": 112,
+        "primary_metric": "wer",
+        "alignment_sample": [
+          {
+            "op": "sub",
+            "reference": "ill",
+            "hypothesis": "illness"
+          },
+          {
+            "op": "sub",
+            "reference": "disposed",
+            "hypothesis": "those"
+          },
+          {
+            "op": "ins",
+            "reference": null,
+            "hypothesis": "men"
+          },
+          {
+            "op": "sub",
+            "reference": "man",
+            "hypothesis": "and"
+          },
+          {
+            "op": "del",
+            "reference": "a",
+            "hypothesis": null
+          },
+          {
+            "op": "del",
+            "reference": "respectable",
+            "hypothesis": null
+          },
+          {
+            "op": "del",
+            "reference": "than",
+            "hypothesis": null
+          },
+          {
+            "op": "del",
+            "reference": "he",
+            "hypothesis": null
+          },
+          {
+            "op": "del",
+            "reference": "was",
+            "hypothesis": null
+          }
+        ]
+      },
+      "elapsed_seconds": 2.793
+    },
+    {
+      "item": {
+        "id": "en-two-speakers",
+        "language": "en",
+        "measures": [
+          "timings",
+          "diarization"
+        ],
+        "file": null,
+        "speakers": 2,
+        "conditions": [
+          "two different speakers",
+          "single channel",
+          "speaker change at 2.6 s"
+        ],
+        "license": "LibriVox public-domain recording + public-domain US Government recording",
+        "source": "generated: LibriVox excerpt (0.2–2.8 s) followed by 0.6 s silence and a JFK excerpt (2.0–6.0 s)",
+        "status": "executable",
+        "reason": null,
+        "notes": "Speaker identity of the two halves is known by construction, so diarization purity is measurable without listening."
+      },
+      "outcome": "executed",
+      "source_file": "en-two-speakers.wav",
+      "source_bytes": 249644,
+      "signature": {
+        "container": "wav",
+        "mime_types": [
+          "audio/wav",
+          "audio/x-wav",
+          "audio/wave"
+        ],
+        "extensions": [
+          ".wav"
+        ],
+        "brand": null
+      },
+      "probe": {
+        "container": "wav",
+        "format_name": "wav",
+        "duration_seconds": 7.8,
+        "audio_codec": "pcm_s16le",
+        "video_codec": null,
+        "sample_rate": 16000,
+        "channels": 1,
+        "bit_rate": 256045,
+        "width": null,
+        "height": null,
+        "audio_streams": 1,
+        "video_streams": 0,
+        "backend": "pyav"
+      },
+      "extraction": {
+        "duration_seconds": 7.8,
+        "sample_rate": 16000,
+        "channels": 1,
+        "backend": "pyav",
+        "normalized": true,
+        "normalization": "rms-peak",
+        "rms_dbfs": -20.0,
+        "peak_dbfs": -2.02,
+        "silent_ratio": 0.1538,
+        "is_silent": false,
+        "container_duration_seconds": 7.8,
+        "duration_delta_seconds": 0.0
+      },
+      "transcription": {
+        "provider": "pocketsphinx",
+        "model": "pocketsphinx/en-us",
+        "language": "en",
+        "language_probability": null,
+        "chunks": 1,
+        "chunked": false,
+        "segments": 3,
+        "words": 15,
+        "speech_seconds": 6.96,
+        "silent_ratio": 0.1077,
+        "wall_seconds": 3.797,
+        "realtime_factor": 0.4868,
+        "hypothesis": "he was not an illness those young men are bad and not what you are",
+        "raw_hypothesis": "he was not an illness those young men are bad and not what you are",
+        "vad_detector": "energy",
+        "timings": {
+          "vad": 0.0,
+          "decode": 3.778,
+          "diarize": 0.018,
+          "per_chunk": 3.777,
+          "total": 3.797
+        }
+      },
+      "diarization": {
+        "speakers": 2,
+        "method": "clustered-mfcc",
+        "cluster_scores": [
+          0.2191
+        ]
+      },
+      "timestamps": {
+        "segments": 3,
+        "words": 15,
+        "monotonic": true,
+        "within_duration": true,
+        "problems": [],
+        "duration_seconds": 7.8
+      },
+      "segments": [
+        {
+          "index": 0,
+          "start": 0.03,
+          "end": 2.53,
+          "text": "he was not an illness those young men",
+          "words": [
+            {
+              "text": "he",
+              "start": 0.03,
+              "end": 0.12,
+              "confidence": 0.9971
+            },
+            {
+              "text": "was",
+              "start": 0.13,
+              "end": 0.34,
+              "confidence": 0.9981
+            },
+            {
+              "text": "not",
+              "start": 0.35,
+              "end": 0.87,
+              "confidence": 0.9974
+            },
+            {
+              "text": "an",
+              "start": 0.93,
+              "end": 1.08,
+              "confidence": 0.6024
+            },
+            {
+              "text": "illness",
+              "start": 1.09,
+              "end": 1.48,
+              "confidence": 0.6336
+            },
+            {
+              "text": "those",
+              "start": 1.49,
+              "end": 1.83,
+              "confidence": 0.5606
+            },
+            {
+              "text": "young",
+              "start": 1.84,
+              "end": 2.12,
+              "confidence": 0.9063
+            },
+            {
+              "text": "men",
+              "start": 2.13,
+              "end": 2.53,
+              "confidence": 0.3299
+            }
+          ],
+          "confidence": 0.7532,
+          "speaker": "SPK_1"
+        },
+        {
+          "index": 1,
+          "start": 3.25,
+          "end": 3.33,
+          "text": "are",
+          "words": [
+            {
+              "text": "are",
+              "start": 3.25,
+              "end": 3.33,
+              "confidence": 0.102
+            }
+          ],
+          "confidence": 0.102,
+          "speaker": "SPK_1"
+        },
+        {
+          "index": 2,
+          "start": 4.45,
+          "end": 7.09,
+          "text": "bad and not what you are",
+          "words": [
+            {
+              "text": "bad",
+              "start": 4.45,
+              "end": 4.84,
+              "confidence": 0.0393
+            },
+            {
+              "text": "and",
+              "start": 4.85,
+              "end": 5.18,
+              "confidence": 0.1163
+            },
+            {
+              "text": "not",
+              "start": 5.19,
+              "end": 5.51,
+              "confidence": 0.4267
+            },
+            {
+              "text": "what",
+              "start": 5.52,
+              "end": 6.8,
+              "confidence": 0.0231
+            },
+            {
+              "text": "you",
+              "start": 6.81,
+              "end": 6.89,
+              "confidence": 0.2435
+            },
+            {
+              "text": "are",
+              "start": 6.9,
+              "end": 7.09,
+              "confidence": 0.2541
+            }
+          ],
+          "confidence": 0.1838,
+          "speaker": "SPK_2"
+        }
+      ],
+      "reference": null,
+      "score": null,
+      "diarization_check": {
+        "segments_before_boundary": 1,
+        "segments_after_boundary": 2,
+        "labels": [
+          "SPK_1",
+          "SPK_2"
+        ],
+        "purity": 0.6667,
+        "speakers_expected": 2
+      },
+      "elapsed_seconds": 3.851
+    },
+    {
+      "item": {
+        "id": "silence-3s",
+        "language": "en",
+        "measures": [
+          "timings"
+        ],
+        "file": null,
+        "speakers": 0,
+        "conditions": [
+          "digital silence"
+        ],
+        "license": "generated (no third-party content)",
+        "source": "generated: 3 s of zero samples at 16 kHz",
+        "status": "executable",
+        "reason": null,
+        "notes": "The pipeline must return zero segments and must not call the model. Any text here would be a fabrication."
+      },
+      "outcome": "executed",
+      "source_file": "silence-3s.wav",
+      "source_bytes": 96044,
+      "signature": {
+        "container": "wav",
+        "mime_types": [
+          "audio/wav",
+          "audio/x-wav",
+          "audio/wave"
+        ],
+        "extensions": [
+          ".wav"
+        ],
+        "brand": null
+      },
+      "probe": {
+        "container": "wav",
+        "format_name": "wav",
+        "duration_seconds": 3.0,
+        "audio_codec": "pcm_s16le",
+        "video_codec": null,
+        "sample_rate": 16000,
+        "channels": 1,
+        "bit_rate": 256117,
+        "width": null,
+        "height": null,
+        "audio_streams": 1,
+        "video_streams": 0,
+        "backend": "pyav"
+      },
+      "extraction": {
+        "duration_seconds": 3.0,
+        "sample_rate": 16000,
+        "channels": 1,
+        "backend": "pyav",
+        "normalized": true,
+        "normalization": "rms-peak",
+        "rms_dbfs": -Infinity,
+        "peak_dbfs": -Infinity,
+        "silent_ratio": 1.0,
+        "is_silent": true,
+        "container_duration_seconds": 3.0,
+        "duration_delta_seconds": 0.0
+      },
+      "transcription": {
+        "provider": "pocketsphinx",
+        "model": "pocketsphinx/en-us",
+        "language": "en",
+        "language_probability": null,
+        "chunks": 0,
+        "chunked": false,
+        "segments": 0,
+        "words": 0,
+        "speech_seconds": 0.0,
+        "silent_ratio": 1.0,
+        "wall_seconds": 0.0,
+        "realtime_factor": 0.0001,
+        "hypothesis": "",
+        "raw_hypothesis": "",
+        "vad_detector": "energy",
+        "timings": {
+          "vad": 0.0
+        }
+      },
+      "timestamps": {
+        "segments": 0,
+        "words": 0,
+        "monotonic": true,
+        "within_duration": true,
+        "problems": [],
+        "duration_seconds": 3.0
+      },
+      "segments": [],
+      "reference": null,
+      "score": null,
+      "elapsed_seconds": 0.011
+    },
+    {
+      "item": {
+        "id": "noise-3s",
+        "language": "en",
+        "measures": [
+          "timings"
+        ],
+        "file": null,
+        "speakers": 0,
+        "conditions": [
+          "white noise at -30 dBFS",
+          "no speech"
+        ],
+        "license": "generated (no third-party content)",
+        "source": "generated: seeded Gaussian noise, seed 20260101",
+        "status": "executable",
+        "reason": null,
+        "notes": "Hostile input: an energy VAD may well treat noise as speech. Whatever happens is recorded as measured, including any spurious words — that is the point of the case."
+      },
+      "outcome": "executed",
+      "source_file": "noise-3s.wav",
+      "source_bytes": 96044,
+      "signature": {
+        "container": "wav",
+        "mime_types": [
+          "audio/wav",
+          "audio/x-wav",
+          "audio/wave"
+        ],
+        "extensions": [
+          ".wav"
+        ],
+        "brand": null
+      },
+      "probe": {
+        "container": "wav",
+        "format_name": "wav",
+        "duration_seconds": 3.0,
+        "audio_codec": "pcm_s16le",
+        "video_codec": null,
+        "sample_rate": 16000,
+        "channels": 1,
+        "bit_rate": 256117,
+        "width": null,
+        "height": null,
+        "audio_streams": 1,
+        "video_streams": 0,
+        "backend": "pyav"
+      },
+      "extraction": {
+        "duration_seconds": 3.0,
+        "sample_rate": 16000,
+        "channels": 1,
+        "backend": "pyav",
+        "normalized": true,
+        "normalization": "rms-peak",
+        "rms_dbfs": -20.0,
+        "peak_dbfs": -7.61,
+        "silent_ratio": 0.0,
+        "is_silent": false,
+        "container_duration_seconds": 3.0,
+        "duration_delta_seconds": 0.0
+      },
+      "transcription": {
+        "provider": "pocketsphinx",
+        "model": "pocketsphinx/en-us",
+        "language": "en",
+        "language_probability": null,
+        "chunks": 0,
+        "chunked": false,
+        "segments": 0,
+        "words": 0,
+        "speech_seconds": 0.0,
+        "silent_ratio": 1.0,
+        "wall_seconds": 0.0,
+        "realtime_factor": 0.0001,
+        "hypothesis": "",
+        "raw_hypothesis": "",
+        "vad_detector": "energy",
+        "timings": {
+          "vad": 0.0
+        }
+      },
+      "timestamps": {
+        "segments": 0,
+        "words": 0,
+        "monotonic": true,
+        "within_duration": true,
+        "problems": [],
+        "duration_seconds": 3.0
+      },
+      "segments": [],
+      "reference": null,
+      "score": null,
+      "elapsed_seconds": 0.014
+    },
+    {
+      "item": {
+        "id": "gate-hindi-request",
+        "language": "hi",
+        "measures": [],
+        "file": "librivox-austen-0880.wav",
+        "speakers": 1,
+        "conditions": [
+          "language gate"
+        ],
+        "license": "LibriVox recording of a public-domain text",
+        "source": "https://github.com/cmusphinx/pocketsphinx — test/data/librivox/librivox_austen_0880.wav",
+        "status": "executable",
+        "reason": null,
+        "notes": "Hindi requested from an English-only acoustic model: the engine must refuse (ASR_LANGUAGE_UNSUPPORTED) rather than transcribe English phonetics as if it were Hindi."
+      },
+      "outcome": "failed",
+      "error": "AsrError: the pocketsphinx engine only has an English acoustic model; hi needs a multilingual engine (faster-whisper or a hosted Whisper API)",
+      "error_code": "ASR_FAILED",
+      "details": {
+        "code": "ASR_LANGUAGE_UNSUPPORTED",
+        "requested": "hi",
+        "engine": "pocketsphinx"
+      },
+      "elapsed_seconds": 0.012
+    },
+    {
+      "item": {
+        "id": "hi-hindi-speech",
+        "language": "hi",
+        "measures": [
+          "wer",
+          "cer",
+          "timings"
+        ],
+        "file": null,
+        "speakers": null,
+        "conditions": [],
+        "license": "n/a — audio not obtained",
+        "source": "n/a",
+        "status": "not_executable",
+        "reason": "No executable multilingual engine here: PocketSphinx ships only an en-US acoustic model, faster-whisper weights are served from huggingface.co which this sandbox cannot reach (HTTP 000), and the hosted Whisper adapter fails closed without an API key plus an authorised spend cap.",
+        "notes": "Add a Hindi recording (e.g. an IndicTTS or Common Voice clip with its published transcript), set ASR_PROVIDER=faster_whisper or hosted_whisper, and re-run the harness; this row then executes unchanged."
+      },
+      "outcome": "not_executable",
+      "elapsed_seconds": 0.0
+    },
+    {
+      "item": {
+        "id": "hi-hinglish-speech",
+        "language": "hinglish",
+        "measures": [
+          "wer",
+          "cer",
+          "timings"
+        ],
+        "file": null,
+        "speakers": null,
+        "conditions": [],
+        "license": "n/a — audio not obtained",
+        "source": "n/a",
+        "status": "not_executable",
+        "reason": "Same engine gap as hi-hindi-speech. Hinglish also needs a romanisation policy agreed before WER is meaningful, since 'nahi'/'nahin' are not spelling errors a human would count.",
+        "notes": "The harness already records the Hinglish caveat on the score (metrics.hinglish_note)."
+      },
+      "outcome": "not_executable",
+      "elapsed_seconds": 0.0
+    },
+    {
+      "item": {
+        "id": "ja-japanese-speech",
+        "language": "ja",
+        "measures": [
+          "wer",
+          "cer",
+          "timings"
+        ],
+        "file": null,
+        "speakers": null,
+        "conditions": [],
+        "license": "n/a — audio not obtained",
+        "source": "n/a",
+        "status": "not_executable",
+        "reason": "No executable Japanese engine here: Whisper weights are unreachable and PocketSphinx has no Japanese model. CER (not WER) is the primary metric for Japanese and the harness selects it automatically.",
+        "notes": "Japanese needs no word segmentation for CER, so the metric path is already correct for when audio is available."
+      },
+      "outcome": "not_executable",
+      "elapsed_seconds": 0.0
+    },
+    {
+      "item": {
+        "id": "es-spanish-speech",
+        "language": "es",
+        "measures": [
+          "wer",
+          "cer",
+          "timings"
+        ],
+        "file": null,
+        "speakers": null,
+        "conditions": [],
+        "license": "n/a — audio not obtained",
+        "source": "n/a",
+        "status": "not_executable",
+        "reason": "No executable Spanish engine here: same engine gap. PocketSphinx's en-US acoustic model cannot decode Spanish and the pipeline refuses rather than guessing.",
+        "notes": "Any public-domain Spanish recording with a published transcript works; no code change is needed."
+      },
+      "outcome": "not_executable",
+      "elapsed_seconds": 0.0
+    }
+  ],
+  "providers": {
+    "pocketsphinx": {
+      "provider": "pocketsphinx",
+      "configured": true,
+      "available": true,
+      "reason": "ready",
+      "languages": "English (en-US only)",
+      "engine": "pocketsphinx/en-us",
+      "constructed": true
+    },
+    "faster_whisper": {
+      "provider": "faster_whisper",
+      "configured": false,
+      "available": false,
+      "reason": "asr cannot run: faster-whisper is not usable: the faster-whisper package is not installed",
+      "languages": "none",
+      "engine": null,
+      "constructed": false,
+      "error": "asr cannot run: faster-whisper is not usable: the faster-whisper package is not installed"
+    },
+    "hosted_whisper": {
+      "provider": "hosted_whisper",
+      "configured": false,
+      "available": false,
+      "reason": "asr cannot run: no API key is configured for the hosted ASR provider",
+      "languages": "none",
+      "engine": null,
+      "constructed": false,
+      "error": "asr cannot run: no API key is configured for the hosted ASR provider"
+    }
+  },
+  "provider_status": {
+    "configured": true,
+    "reason": "ready",
+    "model": "pocketsphinx/en-us"
+  }
+}

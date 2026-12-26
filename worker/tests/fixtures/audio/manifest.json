@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "description": "Authorised recordings used to measure Phase 03 speech recognition. Every file is either vendored in this directory or generated deterministically at run time from those files; each entry records its origin and licence.",
+  "items": [
+    {
+      "id": "en-librivox-austen-0880",
+      "file": "librivox-austen-0880.wav",
+      "reference_file": "librivox-austen-0880.txt",
+      "language": "en",
+      "speakers": 1,
+      "conditions": ["clean", "single-speaker", "16 kHz mono"],
+      "measures": ["wer", "cer", "timings"],
+      "license": "LibriVox recording of a public-domain text (Sense and Sensibility, Jane Austen, 1811)",
+      "source": "https://github.com/cmusphinx/pocketsphinx — test/data/librivox/librivox_austen_0880.wav",
+      "notes": "Three-second excerpt with its own reference transcript shipped beside it."
+    },
+    {
+      "id": "en-librivox-austen-0920",
+      "file": "librivox-austen-0920.wav",
+      "reference_file": "librivox-austen-0920.txt",
+      "language": "en",
+      "speakers": 1,
+      "conditions": ["clean", "single-speaker", "16 kHz mono"],
+      "measures": ["wer", "cer", "timings"],
+      "license": "LibriVox recording of a public-domain text",
+      "source": "https://github.com/cmusphinx/pocketsphinx — test/data/librivox/librivox_austen_0920.wav",
+      "notes": "Second excerpt: different sentence, same reader, so errors are not an artefact of one phrase."
+    },
+    {
+      "id": "en-jfk-inaugural",
+      "file": "jfk-inaugural.flac",
+      "language": "en",
+      "speakers": 1,
+      "conditions": ["reverb", "44.1 kHz stereo source", "resampled to 16 kHz mono"],
+      "measures": ["timings"],
+      "license": "Public domain: US Government recording of the 1961 inaugural address",
+      "source": "https://github.com/openai/whisper — tests/jfk.flac",
+      "notes": "No reference transcript ships with the fixture, so only the timing invariants and the resampling path are measured. Inventing a reference would violate rule R1."
+    },
+    {
+      "id": "en-chunked-austen",
+      "language": "en",
+      "speakers": 1,
+      "conditions": ["clean", "forced multi-chunk", "seam handling"],
+      "measures": ["wer", "cer", "timings"],
+      "chunk_seconds": 1.5,
+      "reference_text": "he was not an ill disposed young man had he married a more a amiable woman he might have been made still more respectable than he was",
+      "license": "LibriVox recording of a public-domain text",
+      "source": "generated: the two LibriVox excerpts joined by 0.6 s of real silence",
+      "generate": {
+        "kind": "concat",
+        "gap_seconds": 0.6,
+        "parts": [
+          {"file": "librivox-austen-0880.wav", "start": 0.0, "end": 2.99},
+          {"file": "librivox-austen-0920.wav", "start": 0.0, "end": 4.2}
+        ]
+      },
+      "notes": "chunk_seconds is forced below the clip length so the file is cut into several chunks; the WER then shows whether seam words were duplicated or lost."
+    },
+    {
+      "id": "en-two-speakers",
+      "language": "en",
+      "speakers": 2,
+      "conditions": ["two different speakers", "single channel", "speaker change at 2.6 s"],
+      "measures": ["timings", "diarization"],
+      "diarize": true,
+      "license": "LibriVox public-domain recording + public-domain US Government recording",
+      "source": "generated: LibriVox excerpt (0.2–2.8 s) followed by 0.6 s silence and a JFK excerpt (2.0–6.0 s)",
+      "generate": {
+        "kind": "concat",
+        "gap_seconds": 0.6,
+        "parts": [
+          {"file": "librivox-austen-0880.wav", "start": 0.2, "end": 2.8},
+          {"file": "jfk-inaugural.flac", "start": 2.0, "end": 6.0}
+        ]
+      },
+      "notes": "Speaker identity of the two halves is known by construction, so diarization purity is measurable without listening."
+    },
+    {
+      "id": "silence-3s",
+      "language": "en",
+      "speakers": 0,
+      "conditions": ["digital silence"],
+      "measures": ["timings"],
+      "license": "generated (no third-party content)",
+      "source": "generated: 3 s of zero samples at 16 kHz",
+      "generate": {"kind": "silence", "seconds": 3.0},
+      "notes": "The pipeline must return zero segments and must not call the model. Any text here would be a fabrication."
+    },
+    {
+      "id": "noise-3s",
+      "language": "en",
+      "speakers": 0,
+      "conditions": ["white noise at -30 dBFS", "no speech"],
+      "measures": ["timings"],
+      "license": "generated (no third-party content)",
+      "source": "generated: seeded Gaussian noise, seed 20260101",
+      "generate": {"kind": "noise", "seconds": 3.0},
+      "notes": "Hostile input: an energy VAD may well treat noise as speech. Whatever happens is recorded as measured, including any spurious words — that is the point of the case."
+    },
+    {
+      "id": "gate-hindi-request",
+      "file": "librivox-austen-0880.wav",
+      "language": "hi",
+      "speakers": 1,
+      "conditions": ["language gate"],
+      "measures": [],
+      "license": "LibriVox recording of a public-domain text",
+      "source": "https://github.com/cmusphinx/pocketsphinx — test/data/librivox/librivox_austen_0880.wav",
+      "notes": "Hindi requested from an English-only acoustic model: the engine must refuse (ASR_LANGUAGE_UNSUPPORTED) rather than transcribe English phonetics as if it were Hindi."
+    },
+    {
+      "id": "hi-hindi-speech",
+      "language": "hi",
+      "status": "not_executable",
+      "reason": "No executable multilingual engine here: PocketSphinx ships only an en-US acoustic model, faster-whisper weights are served from huggingface.co which this sandbox cannot reach (HTTP 000), and the hosted Whisper adapter fails closed without an API key plus an authorised spend cap.",
+      "measures": ["wer", "cer", "timings"],
+      "license": "n/a — audio not obtained",
+      "source": "n/a",
+      "notes": "Add a Hindi recording (e.g. an IndicTTS or Common Voice clip with its published transcript), set ASR_PROVIDER=faster_whisper or hosted_whisper, and re-run the harness; this row then executes unchanged."
+    },
+    {
+      "id": "hi-hinglish-speech",
+      "language": "hinglish",
+      "status": "not_executable",
+      "reason": "Same engine gap as hi-hindi-speech. Hinglish also needs a romanisation policy agreed before WER is meaningful, since 'nahi'/'nahin' are not spelling errors a human would count.",
+      "measures": ["wer", "cer", "timings"],
+      "license": "n/a — audio not obtained",
+      "source": "n/a",
+      "notes": "The harness already records the Hinglish caveat on the score (metrics.hinglish_note)."
+    },
+    {
+      "id": "ja-japanese-speech",
+      "language": "ja",
+      "status": "not_executable",
+      "reason": "No executable Japanese engine here: Whisper weights are unreachable and PocketSphinx has no Japanese model. CER (not WER) is the primary metric for Japanese and the harness selects it automatically.",
+      "measures": ["wer", "cer", "timings"],
+      "license": "n/a — audio not obtained",
+      "source": "n/a",
+      "notes": "Japanese needs no word segmentation for CER, so the metric path is already correct for when audio is available."
+    },
+    {
+      "id": "es-spanish-speech",
+      "language": "es",
+      "status": "not_executable",
+      "reason": "No executable Spanish engine here: same engine gap. PocketSphinx's en-US acoustic model cannot decode Spanish and the pipeline refuses rather than guessing.",
+      "measures": ["wer", "cer", "timings"],
+      "license": "n/a — audio not obtained",
+      "source": "n/a",
+      "notes": "Any public-domain Spanish recording with a published transcript works; no code change is needed."
+    }
+  ]
+}

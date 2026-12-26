@@ -22,7 +22,7 @@ an empty database and then asserts the result, which is the evidence behind DAT-
 `request.jwt.claim.sub`) when the `auth` schema is absent. On Supabase the block is a no-op; on a bare
 Postgres the schema installs and RLS can be exercised without a vendor account.
 
-## 2. Entities (22)
+## 2. Entities (25)
 
 | # | Table | Purpose | Tenancy key | Delete behaviour |
 |---|---|---|---|---|
@@ -35,7 +35,7 @@ Postgres the schema installs and RLS can be exercised without a vendor account.
 | 7 | `dubbing_jobs` | Durable queue | `workspace_id` | cascade |
 | 8 | `job_attempts` | One row per worker attempt | via job | cascade |
 | 9 | `job_events` | Append-only job timeline | via job | cascade |
-| 10 | `transcript_segments` | ASR output, integer ms | via project | cascade |
+| 10 | `transcript_segments` | ASR output: integer ms, word timings, provenance (`source`, `asr_provider`, `asr_model`), speaker label, edit count | via project | cascade |
 | 11 | `translation_segments` | MT output per language | via project | cascade |
 | 12 | `speakers` | Diarised speakers, ≤1 primary | via project | cascade |
 | 13 | `voices` | Preset and cloned voices | owner profile | restrict |
@@ -48,6 +48,9 @@ Postgres the schema installs and RLS can be exercised without a vendor account.
 | 20 | `usage_events` | Metering per artefact/provider | `workspace_id` | cascade |
 | 21 | `processed_webhooks` | `(provider, event_id)` PK → replay-safe payments | — (service role) | retained |
 | 22 | `audit_logs` | Append-only privileged-action log | `workspace_id` + actor | retained |
+| 23 | `transcription_runs` | One row per recognition attempt: provider, model, language, chunk/segment counts, RTF, VAD, outcome | via project | cascade |
+| 24 | `transcript_edits` | Immutable before/after record of every human correction | via segment | cascade |
+| 25 | `upload_sessions` | Resumable upload state: declared vs received bytes, expiry, checksum | `workspace_id` | cascade |
 
 Supporting infrastructure tables: `rate_limit_counters` (fixed-window counters) and
 `schema_migrations` (runner bookkeeping). Engine-only tables (`dubbing_jobs`, `job_attempts`,
@@ -66,6 +69,12 @@ client role can read them, and the API projects only the fields the UI needs.
 | Consent attestation is all-or-nothing | `projects_consent_consistency` check |
 | Object keys are namespaced by workspace | `media_assets_key_namespaced`, `exports_key_namespaced` checks + storage policies |
 | Timing is integer milliseconds and monotonic | `start_ms`/`end_ms` checks, `transcript_segments_timing`, `subtitles_timing`, `audio_segments_timing` |
+| A transcript is either model output or human text, never both | `transcript_segments_source` check (`asr`/`edited`); an `asr` row keeps its provider and model |
+| An edit records when it happened | `transcript_segments_edited_at` check: `source='edited'` ⇒ `edited_at is not null` |
+| Word timings are structured | `transcript_segments_words_array` check: `words` is a JSON array |
+| A completed upload is complete | `upload_sessions_complete` check: `status='completed'` ⇒ `received_bytes = declared_bytes` |
+| Progress never regresses | `upload_sessions_progress` check on `received_bytes`, written with `greatest(...)` |
+| A successful run names its engine | `transcription_runs_succeeded` check: `status='succeeded'` ⇒ `provider is not null` |
 | Money cannot be edited | `credit_ledger` append-only trigger; balance only via `app.workspace_credit_balance` |
 | Audit cannot be rewritten | `audit_logs` append-only trigger |
 | Payment events are idempotent | `processed_webhooks` primary key `(provider, event_id)` |

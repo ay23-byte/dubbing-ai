@@ -50,24 +50,69 @@ def build_runtime(env=None):
         return queue.ready()
 
     def ffmpeg_probe() -> str:
-        return ffmpeg.availability()
+        """Media tooling: the binaries when installed, otherwise the in-process PyAV decoder."""
+        try:
+            return ffmpeg.availability()
+        except WorkerError:
+            from .media.probe import probe_available
+
+            backends = probe_available()
+            if backends.get("pyav"):
+                return "ffmpeg binary absent; using PyAV (libav*) for probing and extraction"
+            raise
+
+    def asr_probe() -> str:
+        from .asr.registry import asr_capability
+
+        capability = asr_capability(config)
+        if not capability.available:
+            raise WorkerError(capability.reason)
+        return f"{capability.provider} ({capability.engine}) — {capability.languages}"
 
     def readiness() -> ReadinessReport:
-        return evaluate_readiness(config, database_probe=database_probe, ffmpeg_probe=ffmpeg_probe)
+        return evaluate_readiness(
+            config,
+            database_probe=database_probe,
+            ffmpeg_probe=ffmpeg_probe,
+            asr_probe=asr_probe,
+        )
 
     def pipeline_factory() -> Pipeline:
         from pathlib import Path
 
         return Pipeline(ffmpeg=ffmpeg, adapters=adapters, work_dir=Path(config.work_dir))
 
-    return config, logger, readiness, pipeline_factory, queue
+    def transcribe_factory():
+        """Build a transcription runner around the already-constructed ASR adapter."""
+        from pathlib import Path
+
+        from .asr.adapter import SpeechRecognitionAdapter
+        from .transcribe_job import TranscribeJobRunner
+        from .transcripts import TranscriptStore, connect_from_dsn
+
+        if not isinstance(adapters.asr, SpeechRecognitionAdapter):
+            raise WorkerError(
+                "ASR is not configured — set ASR_PROVIDER to an engine that can run here"
+            )
+        dsn = config.database_url
+        return TranscribeJobRunner(
+            adapter=adapters.asr,
+            store=TranscriptStore(lambda: connect_from_dsn(dsn)),
+            work_dir=Path(config.work_dir),
+            log=logger,
+        )
+
+    def can_dub() -> bool:
+        return adapters.is_complete()
+
+    return config, logger, readiness, pipeline_factory, queue, transcribe_factory, can_dub
 
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
 
     try:
-        config, logger, readiness, pipeline_factory, queue = build_runtime()
+        config, logger, readiness, pipeline_factory, queue, transcribe_factory, can_dub = build_runtime()
     except ConfigError as error:
         # Structured and human-readable: the operator needs the list, not a stack trace.
         sys.stderr.write(str(error) + "\n")
@@ -97,6 +142,8 @@ def main(argv: list[str] | None = None) -> int:
             pipeline_factory=pipeline_factory,
             readiness=readiness,
             logger=logger,
+            transcribe_factory=transcribe_factory,
+            can_dub=can_dub,
         )
         loop.install_signal_handlers()
         thread = threading.Thread(target=loop.run_forever, name="dubverse-job-loop", daemon=True)

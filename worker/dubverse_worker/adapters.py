@@ -126,14 +126,28 @@ class AdapterSet:
         ]
 
 
-def resolve_adapters(config: WorkerConfig) -> AdapterSet:
+def resolve_adapters(config: WorkerConfig, *, env: dict | None = None) -> AdapterSet:
     """Build the adapter set for this deployment.
 
-    Registration will live here once a provider is authorised. Until then every stage resolves to a
-    `MissingAdapter`, which is why `/ready` reports `pipeline: false` and the job loop claims nothing.
+    ASR has a real implementation (Phase 03): a configured `ASR_PROVIDER` that can actually run here
+    resolves to a live adapter. Everything else stays `MissingAdapter`, because no MT/TTS integration is
+    authorised yet — which is why a full dubbing job is still refused while a transcription job runs.
     """
+    asr: object
+    asr_name = config.providers.get("asr", "")
+    if asr_name:
+        from .asr.adapter import SpeechRecognitionAdapter
+        from .asr.registry import create_asr_provider
+
+        try:
+            asr = SpeechRecognitionAdapter(provider=create_asr_provider(config, env=env))
+        except ProviderNotConfigured:
+            asr = MissingAdapter("transcription", asr_name)
+    else:
+        asr = MissingAdapter("transcription", "")
+
     return AdapterSet(
-        asr=MissingAdapter("transcription", config.providers.get("asr", "")),
+        asr=asr,
         mt=MissingAdapter("translation", config.providers.get("mt", "")),
         tts=MissingAdapter("speech synthesis", config.providers.get("tts", "")),
         separation=MissingAdapter("source separation", config.providers.get("separation", "")),
