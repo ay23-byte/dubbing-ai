@@ -72,8 +72,44 @@ describe('CI workflows', () => {
       .map((step) => step.run ?? '')
       .join('\n');
 
-    for (const required of ['npm ci', 'npm run typecheck', 'npm run lint:gate', 'npm test', 'npm run build']) {
+    for (const required of [
+      'npm ci',
+      'npm run typecheck',
+      'npm run lint:gate',
+      'npm test',
+      'npm run licenses:check',
+      'npm run build',
+    ]) {
       expect(commands, `CI must run \`${required}\``).toContain(required);
     }
+  });
+
+  it('also gates the Python worker and the container configuration', () => {
+    const ci = loadWorkflow('ci.yml');
+    const jobs = ci.jobs ?? {};
+    const commandsOf = (jobId: string) =>
+      (jobs[jobId]?.steps ?? [])
+        .map((step) => step.run ?? '')
+        .join('\n');
+
+    const worker = commandsOf('worker');
+    expect(worker, 'the worker job must install its pinned lock').toContain('requirements.lock.txt');
+    expect(worker, 'the worker job must lint').toContain('ruff check');
+    expect(worker, 'the worker job must run pytest').toContain('pytest');
+    // The worker must be *started* in CI and probed, not just unit-tested.
+    expect(worker).toContain('python -m dubverse_worker');
+    expect(worker).toContain('/health');
+    expect(worker).toContain('/ready');
+
+    const containers = commandsOf('container-config');
+    expect(containers, 'compose/Dockerfiles must be validated').toContain('scripts/validate-containers.mjs');
+  });
+
+  it('declares a python version for the worker job', () => {
+    const ci = loadWorkflow('ci.yml');
+    const steps = (ci.jobs?.worker?.steps ?? []) as Array<{ uses?: string; with?: Record<string, unknown> }>;
+    const setup = steps.find((step) => step.uses?.startsWith('actions/setup-python'));
+    expect(setup, 'the worker job needs actions/setup-python').toBeTruthy();
+    expect(String(setup?.with?.['python-version'])).toMatch(/^3\.\d+$/);
   });
 });

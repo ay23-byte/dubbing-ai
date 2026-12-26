@@ -16,10 +16,23 @@ subtitles.
 ## Quick start
 
 ```bash
-npm ci                 # lockfile-exact install (Node >= 22)
+npm ci                       # lockfile-exact install (Node >= 22)
 cp .env.example .env.local   # required for sign-in and for any /api/* route to serve
-npm run dev            # http://localhost:5173
-npm run verify         # typecheck + lint ratchet + tests + production build
+npm run dev                  # SPA on http://localhost:5173 (proxies /api)
+npm run dev:api              # API on http://localhost:8787 (/api/health, /api/ready)
+npm run verify               # typecheck + lint ratchet + tests + licences + build
+
+# Python media worker (separate process)
+python -m venv worker/.venv
+worker/.venv/bin/pip install -r worker/requirements-dev.txt
+worker/.venv/bin/python -m dubverse_worker --migrate   # create the queue schema
+worker/.venv/bin/python -m dubverse_worker             # /health, /ready + job loop
+worker/.venv/bin/python -m pytest worker/tests -q
+
+# Everything in containers
+docker compose up -d postgres   # database only
+docker compose up               # postgres + migrations + api + worker + web
+docker compose --profile gpu up  # adds the optional GPU worker
 ```
 
 The SPA renders without a backend (pages degrade to honest empty/error states). The `/api/*`
@@ -42,10 +55,14 @@ for sign-in. Startup fails closed with `CONFIG_INVALID` rather than serving with
 ## Repository layout
 
 ```
-api/            thin serverless entrypoints (one file per route)
-server/         config, HTTP kernel, auth, repository, validation, handlers (unit-testable)
+api/            thin serverless entrypoints (three lines each)
+server/         config, HTTP kernel, auth, repository, validation, contracts, logging, handlers
+worker/         Python media worker: queue consumer, FFmpeg pipeline, provider adapters, pytest
+db/migrations/  versioned SQL (queue + audit trail; app schema lands in P03)
+deploy/         nginx config for the containerised frontend
 src/            React app (pages/, components/, contexts/, lib/)
 tests/          Vitest suites; test-only fakes live in tests/fakes/ (never imported by src/ or api/)
+worker/tests/   pytest suites; test-only fakes live in worker/tests/fakes.py
 scripts/        tooling (lint ratchet)
 docs/           architecture, roadmap, ledger, acceptance matrix, security, deployment, audit
 ```
@@ -61,6 +78,9 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
 6. [`docs/SECURITY.md`](docs/SECURITY.md) — threat model, secret policy, consent policy.
 7. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — environments, topology, cost caps, release checklist.
 8. [`docs/AUDIT_PHASE_01.md`](docs/AUDIT_PHASE_01.md) — Phase 01 findings and defect register.
+9. [`docs/AUDIT_PHASE_02.md`](docs/AUDIT_PHASE_02.md) — containment: what was removed and why.
+10. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — versioned API contract, error taxonomy, worker surface.
+11. [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md) — generated dependency licence inventory.
 
 ## Quality gates
 
@@ -72,7 +92,11 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
 * `npm test` — Vitest. `tests/simulation-debt.test.ts` fails on **any** simulated output in
   `src/`, `api/` or `server/`; `tests/security/` proves every route is authenticated and
   ownership-scoped.
+* `npm run licenses:check` — dependency licence inventory (`docs/DEPENDENCY_LICENSES.md`) is current
+  and contains no denied licence.
 * `npm run build` — production bundle.
+* CI also lints and tests the Python worker (`ruff`, `pytest`), **starts** it and asserts `/health`
+  is 200 while `/ready` is 503 with named checks, and validates the container configuration.
 
 ## Licensing & model policy (summary)
 

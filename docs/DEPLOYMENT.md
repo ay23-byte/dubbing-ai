@@ -1,8 +1,10 @@
 # DEPLOYMENT
 
-Status: the current repository deploys **only the static frontend**. The API handlers and every
-pipeline requirement are not deployable yet (no schema, no auth, no worker). This document defines
-the target topology, the environment contract, and the hard rules that protect the owner's money.
+Status: the frontend, the authenticated API and the Python worker are all runnable (locally and in
+containers), and the queue schema is versioned. What is still missing is the pipeline itself
+(provider adapters, Phase 05), uploads (Phase 04) and the app-schema migrations (Phase 03). This
+document defines the topology, the environment contract, the local stack, and the hard rules that
+protect the owner's money.
 
 ---
 
@@ -39,6 +41,48 @@ Why a separate worker is mandatory: serverless functions cannot run ffmpeg with 
 10-minute transcription within request limits, and cannot stream model weights. The worker is a
 long-running container (Cloud Run / Fly.io / Runpod / on-prem) polling a durable queue table.
 
+### 2.1 What runs today
+
+| Component | Where | Start command | Health |
+|---|---|---|---|
+| SPA | static host / `npm run dev` / `web` container | — | — |
+| API | Vercel functions (`api/**`) or `npm run dev:api` | `node scripts/dev-api.mjs` | `GET /api/health` (liveness), `GET /api/ready` (readiness) |
+| Worker | container (`worker/Dockerfile`) | `python -m dubverse_worker` | `GET /health`, `GET /ready` |
+| Migrations | one-shot job/container | `python -m dubverse_worker --migrate` | exit code |
+| Database | Supabase Postgres or local `postgres:16` | — | `pg_isready` |
+
+## 2.2 Local stack (Docker Compose)
+
+```bash
+cp .env.example .env.local     # every integration is optional; unset ones disable a feature
+docker compose up -d postgres  # database only — fastest inner loop
+docker compose up              # postgres + migrate + api + worker + web
+docker compose --profile gpu up   # adds worker-gpu (NVIDIA container runtime required)
+docker compose ps              # api/web/worker should be "healthy"
+```
+
+Service contract:
+
+| Service | Port | Depends on | Fails how |
+|---|---|---|---|
+| `postgres` | 5432 | — | container unhealthy |
+| `migrate` | — | postgres healthy | non-zero exit, compose stops |
+| `api` | 8787 | postgres healthy | `/api/ready` returns 503 with named checks |
+| `worker` | 8081 | migrate completed | `/ready` returns 503; claims no jobs |
+| `worker-gpu` | 8082 | migrate completed | same code, GPU device reserved |
+| `web` | 5173 | api started | Vite proxies `/api` to `api:8787` |
+
+`docker compose config` is validated in CI by `scripts/validate-containers.mjs`, together with the
+Dockerfiles (pinned base images, non-root users, entrypoints). Image *builds* are not exercised in CI
+(no daemon) — treat a build failure as unverified until someone runs `docker compose build`.
+
+### 2.3 CPU vs GPU
+
+The worker image is CPU-compatible: ffmpeg and any CPU-capable adapter run as-is. `worker-gpu` runs
+the **same code** with an NVIDIA device reserved; only an adapter that uses CUDA benefits. Until an
+adapter exists (Phase 05, needs budget authorization), both report `providers: false` and claim no
+jobs — the honest outcome, not a silent fallback.
+
 ## 3. Environment variables (target contract — see `SECURITY.md` §4)
 
 | Variable | Scope | Required | Notes |
@@ -60,7 +104,8 @@ validation so a missing secret fails fast instead of producing a half-working sy
 1. `npm run verify` green (typecheck, tests, lint ratchet, production build).
 2. CI green on the merge commit; no open S1/S2 defect that this release touches.
 3. Migrations applied and reversible on staging; RLS tests pass.
-4. Smoke test on staging: sign-in → upload → real dub → download dubbed MP4 → webhook-credited
+4. Smoke test on staging: `GET /api/ready` is 200 → sign-in → upload → real dub → download dubbed MP4
+   → webhook-credited
    purchase in Stripe test mode.
 5. Spend caps and alert thresholds verified; kill-switch tested.
 6. Rollback plan stated (previous image tag + migration down-path).

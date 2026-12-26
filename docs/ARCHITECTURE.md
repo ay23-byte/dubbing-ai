@@ -72,6 +72,29 @@ This is recorded as defects D-01 … D-12 in `docs/AUDIT_PHASE_01.md` and as req
 | No queue/worker | none in repo | a real 10-minute transcription cannot run on this path |
 | No schema in repo | no migrations/SQL anywhere | the database cannot be created or versioned |
 
+### 1.3 Foundation as built (Phases 01–02)
+
+| Layer | Component | Where | Verified by |
+|---|---|---|---|
+| Frontend | React 19 SPA, same visual identity | `src/` | `npm run build`, typecheck |
+| API | HTTP kernel + 13 routes, one error envelope, response contracts | `server/`, `api/` | 120 Vitest tests incl. `tests/foundation.test.ts` |
+| API transport (local) | plain-Node adapter for the same handlers, `/api/v1` normalisation | `scripts/dev-api.mjs` | started and probed (`/api/health` 200, `/api/ready` 503 with checks) |
+| Logging | one JSON record per line, request/job correlation, secret redaction | `server/log.js`, `worker/dubverse_worker/log.py` | `tests/foundation.test.ts`, `worker/tests/test_log.py` |
+| Contracts | request schemas (Zod) + response schemas validated in the kernel | `server/validation.js`, `server/contracts.js` | `CONTRACT_VIOLATION` test |
+| Database | versioned migrations + checksum drift detection | `db/migrations/`, `worker/dubverse_worker/migrate.py` | `worker/tests/test_migrate.py` |
+| Queue | `jobs` + `job_events`, atomic claim (`FOR UPDATE SKIP LOCKED`), lease, retry bound | `db/migrations/0001_jobs_queue.sql`, `worker/dubverse_worker/queue.py` | SQL invariants asserted in `worker/tests/test_queue.py` |
+| Worker | config validation, readiness, FFmpeg wrapper, adapter boundary, job loop | `worker/dubverse_worker/` | 79 pytest tests; process started and probed |
+| Containers | API, worker, web images + compose stack (CPU default, GPU profile) | `Dockerfile*`, `web.Dockerfile`, `worker/Dockerfile`, `docker-compose.yml` | `scripts/validate-containers.mjs` (37 structural checks) |
+| Licences | dependency inventory generated from the installed tree + Python lock | `scripts/license-inventory.mjs`, `docs/DEPENDENCY_LICENSES.md` | CI `--check`, `tests/deploy-config.test.ts` |
+
+### 1.4 Why the AI providers are absent on purpose
+
+`worker/dubverse_worker/adapters.py` defines the ASR/MT/TTS/separation protocols and resolves every
+stage to a `MissingAdapter`. That is not unfinished glue: enabling a metered provider requires
+(a) written budget authorization with a hard cap (rule R7) and (b) a licence check per model
+(rule R8). The worker therefore reports `not_ready` and claims no jobs, and the API refuses job
+creation with `503 PIPELINE_NOT_CONFIGURED`. Nothing pretends to dub.
+
 ## 2. Target architecture
 
 ```

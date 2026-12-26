@@ -39,23 +39,47 @@ external access) and `FAILED` (attempted, does not work). **`IMPLEMENTED` ≠ `V
 
 ```bash
 npm ci                 # install (CI uses this; lockfile is committed)
-npm run dev            # Vite dev server (bind 0.0.0.0)
-npm run typecheck      # tsc -b --noEmit-equivalent project build
+npm run dev            # Vite dev server (bind 0.0.0.0, proxies /api to the dev API)
+npm run dev:api        # local API server for the same handlers the platform runs
+npm run typecheck      # tsc -b + the test project
 npm run lint           # ESLint (must be clean; see FND-006)
-npm test               # Vitest unit + API tests
+npm test               # Vitest: unit, API contract, security, guard tests
+npm run licenses:check # dependency licence inventory (fails on denied licences)
+npm run containers:check # docker-compose + Dockerfile validation
 npm run build          # production bundle
-npm run verify         # typecheck + lint + test + build (the CI gate)
+npm run verify         # typecheck + lint + tests + licences + build (the CI gate)
+
+# Python worker (separate process, see worker/)
+python -m venv worker/.venv && worker/.venv/bin/pip install -r worker/requirements-dev.txt
+worker/.venv/bin/python -m pytest worker/tests -q
+worker/.venv/bin/python -m ruff check worker
+worker/.venv/bin/python -m dubverse_worker            # starts /health + /ready + the job loop
+worker/.venv/bin/python -m dubverse_worker --migrate  # applies db/migrations
+
+# Containerised local stack
+docker compose up -d postgres    # database only
+docker compose up                # postgres + migrations + api + worker + web
+docker compose --profile gpu up   # adds the GPU worker (needs the nvidia runtime)
 ```
 
 ## 5. Repository map
 
 ```
-api/                 Serverless HTTP handlers (currently direct-to-Supabase, unauthenticated)
+api/                 Vercel-style entrypoints: 3 lines each, no logic
+server/              API core: config, kernel, auth, repository, validation, contracts, logging, handlers
 src/                 React SPA (Vite, Tailwind v4, framer-motion)
-src/lib/dubEngine.ts Current "engine" — hardcoded transcripts/translations (to be deleted, DUB-000)
-docs/                Architecture, roadmap, ledger, acceptance matrix, security, deployment
-tests/               Vitest suites; test-only fake providers live in tests/fakes/
+worker/              Python media worker: durable queue consumer, FFmpeg pipeline, provider adapters
+db/migrations/       Versioned SQL migrations (queue + audit trail today; app schema in P03)
+deploy/              Reverse-proxy config for the containerised frontend
+scripts/             dev API server, licence inventory, container validation, lint ratchet
+docs/                Architecture, roadmap, ledger, acceptance matrix, security, deployment, API contract
+tests/               Vitest suites; test-only fakes live in tests/fakes/ (never imported by src/ or api/)
+worker/tests/        pytest suites; test-only fakes live in worker/tests/fakes.py
 ```
+
+**Separation of concerns (do not collapse these):** the SPA never talks to the database, the API never
+runs media processing, and the worker never serves user traffic. Work crosses the boundary only
+through the `jobs` table, which the worker is the sole consumer of.
 
 ## 6. Definition of done for a phase
 
