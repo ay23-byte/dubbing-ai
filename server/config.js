@@ -1,0 +1,113 @@
+/**
+ * Runtime configuration, validated once at boot (FND-004).
+ *
+ * Rules enforced here (see docs/SECURITY.md §4):
+ *   - A secret must never be reachable from the client bundle, so any secret-looking variable that
+ *     carries a public prefix (`VITE_`, `NEXT_PUBLIC_`) is a hard configuration error, not a warning.
+ *   - CORS is an explicit allow-list. `*` is rejected.
+ *   - Missing optional integrations are not "errors that crash the site": they disable the feature
+ *     and the API fails closed with `503 FEATURE_NOT_CONFIGURED` (rule R3).
+ */
+
+export class ConfigError extends Error {
+  constructor(problems) {
+    super('Invalid server configuration:\n  - ' + problems.join('\n  - '));
+    this.name = 'ConfigError';
+    this.problems = problems;
+    this.fatal = true;
+  }
+}
+
+/** Variables that must never be exposed to the browser. */
+export const SECRET_ENV_NAMES = [
+  'SUPABASE_SERVICE_ROLE_KEY',
+  'DATABASE_URL',
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+];
+
+const PUBLIC_PREFIXES = ['VITE_', 'NEXT_PUBLIC_'];
+
+function csv(value) {
+  return String(value ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
+export function loadConfig(env = process.env) {
+  /** Problems that must stop the process/request. */
+  const problems = [];
+
+  for (const secret of SECRET_ENV_NAMES) {
+    for (const prefix of PUBLIC_PREFIXES) {
+      if (env[prefix + secret]) {
+        problems.push(
+          `${prefix}${secret} is a client-visible variable but contains a server secret. ` +
+            `Rename it to ${secret} (server-only).`,
+        );
+      }
+    }
+  }
+
+  const allowedOrigins = csv(env.ALLOWED_ORIGINS);
+  if (allowedOrigins.length === 0) {
+    problems.push('ALLOWED_ORIGINS is required and must list at least one origin, e.g. https://app.example.com');
+  }
+  if (allowedOrigins.includes('*')) {
+    problems.push('ALLOWED_ORIGINS may not contain "*" — credentials are sent to this API (SEC-001).');
+  }
+  for (const origin of allowedOrigins) {
+    if (!/^https?:\/\/[^/\s]+$/.test(origin)) {
+      problems.push(`ALLOWED_ORIGINS entry "${origin}" must be an origin such as https://app.example.com (no path).`);
+    }
+  }
+
+  if (problems.length > 0) throw new ConfigError(problems);
+
+  const supabaseUrl = (env.SUPABASE_URL ?? '').trim();
+  const serviceRoleKey = (env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
+  const anonKey = (env.SUPABASE_ANON_KEY ?? env.VITE_SUPABASE_ANON_KEY ?? '').trim();
+
+  const stripeSecretKey = (env.STRIPE_SECRET_KEY ?? '').trim();
+  const stripeWebhookSecret = (env.STRIPE_WEBHOOK_SECRET ?? '').trim();
+
+  const providers = {
+    asr: (env.ASR_PROVIDER ?? '').trim(),
+    mt: (env.MT_PROVIDER ?? '').trim(),
+    tts: (env.TTS_PROVIDER ?? '').trim(),
+    separation: (env.SEPARATION_PROVIDER ?? '').trim(),
+  };
+
+  const spendCapUsd = Number(env.MONTHLY_SPEND_CAP_USD ?? 0);
+
+  return {
+    allowedOrigins,
+    supabaseUrl,
+    serviceRoleKey,
+    anonKey,
+    // Capabilities: what this deployment can actually do right now.
+    authConfigured: Boolean(supabaseUrl && serviceRoleKey && anonKey),
+    databaseConfigured: Boolean(supabaseUrl && serviceRoleKey),
+    billingConfigured: Boolean(stripeSecretKey && stripeWebhookSecret),
+    resendConfigured: Boolean(env.RESEND_API_KEY),
+    providers,
+    // A dubbing job may only be accepted when every stage has a provider (DUB-012, rule R3).
+    pipelineConfigured: Boolean(providers.asr && providers.mt && providers.tts),
+    spendCapUsd: Number.isFinite(spendCapUsd) && spendCapUsd >= 0 ? spendCapUsd : 0,
+    maxConcurrentJobsPerUser: Number(env.MAX_CONCURRENT_JOBS_PER_USER ?? 2) || 2,
+  };
+}
+
+/** Human-readable capability summary used by /api/system/status. */
+export function describeCapabilities(config) {
+  return {
+    auth: config.authConfigured,
+    database: config.databaseConfigured,
+    billing: config.billingConfigured,
+    pipeline: config.pipelineConfigured,
+    providers: config.providers,
+    spendCapUsd: config.spendCapUsd,
+    limits: { maxConcurrentJobsPerUser: config.maxConcurrentJobsPerUser },
+  };
+}
