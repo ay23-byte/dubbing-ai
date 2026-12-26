@@ -36,13 +36,13 @@ export default function VoicesPage() {
     <div className='min-h-screen bg-[#07070f]'>
       <div className='mx-auto max-w-7xl px-4 py-10 sm:px-6'>
         <h1 className='font-display text-3xl font-bold text-white sm:text-4xl'>Licensed AI voice library</h1>
-        <p className='mt-1.5 max-w-2xl text-sm text-slate-400 sm:text-[15px]'>Every voice belongs to a real, consent-verified artist. Preview instantly, then dub with one click — royalties are paid on every minute.</p>
+        <p className='mt-1.5 max-w-2xl text-sm text-slate-400 sm:text-[15px]'>Every voice carries a licence record, and any personalised clone requires recorded consent. Previews play through your browser until the voice provider is configured.</p>
 
         <div className='mt-6 flex flex-col gap-3 rounded-3xl border border-emerald-400/20 bg-emerald-400/[0.06] p-5 sm:flex-row sm:items-center'>
           <span className='flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500'><ShieldCheck className='h-6 w-6 text-white' /></span>
           <div className='flex-1'>
-            <p className='flex items-center gap-1.5 text-sm font-bold text-white'>100% authorized voices <BadgeCheck className='h-4 w-4 text-cyan-300' /></p>
-            <p className='mt-0.5 text-[13px] leading-relaxed text-slate-300'>No scraped celebrity clones. No legal grey zones. Artists opt in, approve their voice model, and earn every time you dub. Instant previews use your browser voice engine; final dubs render in studio quality.</p>
+            <p className='flex items-center gap-1.5 text-sm font-bold text-white'>Licensed voices <BadgeCheck className='h-4 w-4 text-cyan-300' /></p>
+            <p className='mt-0.5 text-[13px] leading-relaxed text-slate-300'>Voices are licensed for commercial dubbing and catalogue entries expose their licence and consent status. Personalised cloning is gated behind a recorded consent artefact. Instant previews use your browser voice engine; final dubs render with the configured voice provider.</p>
           </div>
         </div>
 

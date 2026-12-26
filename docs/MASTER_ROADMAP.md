@@ -1,0 +1,122 @@
+# MASTER ROADMAP
+
+Ten phases. Each phase has **entry criteria**, a **scope**, and **exit criteria** that must be met
+and evidenced before the next phase starts. Requirement IDs refer to `docs/IMPLEMENTATION_LEDGER.md`.
+Status of the roadmap itself: **P01 in progress**, P02–P10 `NOT_STARTED`.
+
+Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a decision or external access
+
+---
+
+## P01 · Audit, baseline & engineering guardrails — 🟡
+
+* **Why first:** every later phase needs a trustworthy gate and an accurate map of what is fake.
+* **Scope:** full source audit; defect register with evidence; requirement registry; CI that runs
+  typecheck + tests + build; lint ratchet (debt budget, no new violations); docs suite.
+* **Exit criteria:** `npm run verify` green in CI; defect register published; all seven tracking docs
+  exist with requirement IDs; no production code changed for behaviour (this phase is non-destructive).
+* **Outcome reference:** `docs/AUDIT_PHASE_01.md`.
+
+## P02 · Containment: remove deception and close the open door — ⬜
+
+* **Entry:** P01 exit met.
+* **Scope (all S1/S2 defects that are provider-independent):**
+  * Delete fake checkout; **no card data may ever be collected by this app** (`SEC-005`). Checkout
+    becomes a server-created Stripe session, disabled and clearly labelled while unconfigured.
+  * Delete client-side credit mutation; wallet is read-only to clients (`BIL-003`, `SEC-002`).
+  * Authenticate every handler; derive identity from a verified Supabase JWT; enforce ownership
+    (`SEC-002`, `SEC-003`). All endpoints fail closed (401/403) with no session.
+  * Remove `Access-Control-Allow-Origin: *`; allow only configured origins (`SEC-001`).
+  * Delete the browser progress simulator and all `status='completed'` writes from the client;
+    jobs are read-only for clients and render "not yet processed" truthfully (`UI-001`, `DAT-004`).
+  * Remove fabricated quality scores and dead sliders (`UI-003`, `UI-006`).
+  * Correct substantiated-claim violations in marketing copy (`UI-008`).
+  * Delete canned transcripts/translations from all production paths (`DUB-003`, `DUB-005`).
+* **Exit criteria:** `grep`-verifiable absence of `simulate`, `demo@`, `4242`, canned `TRANSLATIONS`
+  in `src/` and `api/`; new unit/API tests prove 401/403 on every route and prove a client cannot
+  change credits; security tests in `tests/security/` pass.
+* **Risk if skipped:** shipping a "dubbing" product that emits nothing while charging for it.
+
+## P03 · Data layer, identity & tenancy — ⬜
+
+* **Entry:** P02 done; decision **D-3** (Supabase + RLS vs. own Postgres/auth) taken.
+* **Scope:** versioned migrations for the schema in `ARCHITECTURE.md` §3; RLS policies per table;
+  append-only `credit_ledger`; `job_events`; ownership tests; local dev datastore so the API runs and
+  is testable without production credentials (`DAT-007`); seed data separated from fixtures.
+* **Exit criteria:** `supabase db reset` (or equivalent) reproduces the schema from zero on CI;
+  RLS tests prove cross-tenant reads/writes fail; ledger balance is derived, never stored.
+
+## P04 · Media ingest & validation — ⬜
+
+* **Entry:** P03 done.
+* **Scope:** presigned direct-to-storage uploads (no base64 in JSON), private buckets + signed
+  read URLs, ffprobe validation (container/codec/duration/resolution/bitrate), size & duration caps,
+  per-user quotas, remote-URL ingestion with SSRF allow-list and size caps, committed sample media
+  (`UI-004`, `DUB-001`, `SEC-006`, `SEC-008`, `SEC-011`).
+* **Exit criteria:** integration test uploads a real fixture video, gets a private object, and the
+  API rejects oversized/wrong-MIME/SSRF inputs; duration comes from ffprobe, never from the client.
+
+## P05 · Dubbing pipeline core — ⬜ ⛔ (decision D-1/D-2)
+
+* **Entry:** P04 done **and** compute topology + provider budget authorized (rules R7/R8).
+* **Scope:** worker runtime with ffmpeg; queue with leases, retries, idempotency; ASR with word
+  timestamps; context-aware MT with glossary; length-aware TTS; background preservation; loudness
+  normalisation; video mux (`-c:v copy`); subtitle generation from real timings; measured metrics;
+  adapter fail-closed behaviour; artefacts persisted with checksums.
+* **Exit criteria:** one real fixture video produces a real dubbed MP4 in the target language,
+  verified by ffprobe + human spot check, with `job_events` showing every stage; a 5-minute video
+  completes inside the SLO; cost per minute measured and recorded.
+
+## P06 · Voices, consent & provenance — ⬜
+
+* **Scope:** consent capture with evidence artefact + checksum + versioned consent text, revocation
+  that disables the voice and purges artefacts, watermarked output (PerTh), voice library split
+  preset vs cloned, licence metadata per voice (`CON-001`…`CON-005`, `VOI-001`…`VOI-003`).
+* **Exit criteria:** cloning is impossible without a consent record (API test); revoking consent
+  removes the voice from synthesis and from the library.
+
+## P07 · Billing, entitlements & quotas — ⬜ ⛔ (needs Stripe account + price authorization)
+
+* **Scope:** Stripe Checkout + signature-verified, idempotent webhook; server-side price catalog;
+  credit reservation at job start and settlement on completion (refund on failure); invoice/receipt
+  links; dunning-safe states (`BIL-001`…`BIL-008`).
+* **Exit criteria:** end-to-end test in Stripe test mode: session → webhook → ledger credit →
+  dub → consumption; replaying the same webhook twice credits once; failed jobs refund.
+
+## P08 · Frontend integration & truthful UX — ⬜
+
+* **Scope:** replace simulated states with server-driven ones; stage timeline from `job_events`;
+  real artefact downloads only when they exist; error taxonomy surfaced; remove remaining dead
+  controls; keep the existing visual identity; fix the React data-loading patterns flagged by the
+  lint ratchet (target: lint errors = 0).
+* **Exit criteria:** a real job progresses through real stages in the UI; every number on screen
+  traces to a database field or a measurement; lint baseline reduced to zero.
+
+## P09 · Operational readiness — ⬜
+
+* **Scope:** structured logs + traces + correlation ids, metrics and dashboards, alerting, rate
+  limiting, backups/PITR, retention & deletion jobs, health endpoints, runbooks, cost caps and
+  kill-switch (`OPS-001`…`OPS-007`, `SEC-007`, `SEC-010`, `SEC-012`).
+* **Exit criteria:** a synthetic failure in each stage raises an alert; restore from backup
+  rehearsed; per-month spend cap enforced in code.
+
+## P10 · QA, security review & release verification — ⬜
+
+* **Scope:** e2e suite on real media, load test at target concurrency, security review (authz
+  matrix, injection, SSRF, storage ACL), accessibility pass, acceptance matrix fully `VERIFIED`,
+  release checklist in `DEPLOYMENT.md`.
+* **Exit criteria:** every mandatory requirement in the acceptance matrix is `VERIFIED` with
+  evidence; no S1/S2 defect open; documented residual risks signed off.
+
+---
+
+## Cross-cutting decision gates
+
+| ID | Decision | Blocks | Owner |
+|---|---|---|---|
+| D-1 | Compute topology for ASR/MT/TTS (self-hosted GPU worker / managed APIs / hybrid) | P05, P06 | product + infra |
+| D-2 | Budget authorization + hard monthly cap for any metered provider | P05, P07 | owner |
+| D-3 | Persistence & auth provider (Supabase + RLS, or own Postgres + auth) | P03 | engineering |
+| D-4 | Voice-cloning scope for v1 (source-video clone / uploaded consented voice / presets only) | P05, P06 | product + legal |
+| D-5 | Hosting for the worker (Cloud Run + GPU, Fly.io GPU, Runpod, on-prem) | P05, P09 | infra |
+| D-6 | Separation model for background preservation (SCNet pending licence re-verification, or managed API) | P05 | legal + engineering |

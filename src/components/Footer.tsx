@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Clapperboard, Instagram, Twitter, Youtube, ShieldCheck } from 'lucide-react';
-import { LANGUAGE_META } from '../lib/dubEngine';
+import { LANGUAGE_META } from '../lib/languages';
 
 export default function Footer() {
   const flags = Object.values(LANGUAGE_META).slice(1, 9).map((l) => l.flag);
@@ -39,13 +39,13 @@ export default function Footer() {
             </ul>
             <div className='mt-5 flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-xs leading-relaxed text-emerald-200/90'>
               <ShieldCheck className='mt-0.5 h-4 w-4 shrink-0' />
-              Every voice is consent-verified. Artists earn royalties on every dubbed minute.
+              Cloned voices require a recorded, revocable consent artefact. Generated audio is watermarked and marked as synthetic.
             </div>
           </div>
         </div>
         <div className='mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row'>
           <span>© 2026 DubVerse AI. Your voice, in every language.</span>
-          <span>Demo checkout — no real charges. 1 credit = 1 dubbed minute.</span>
+          <span>Payments run through a hosted checkout. 1 credit = 1 dubbed minute, billed on measured duration.</span>
         </div>
       </div>
     </footer>

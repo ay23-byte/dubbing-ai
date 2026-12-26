@@ -1,0 +1,7 @@
+{
+  "generatedAt": "2026-12-26T13:43:06.643Z",
+  "note": "Lint debt budget. May only shrink; reaches zero in Phase 08 (FND-006). Regenerate with: node scripts/lint-gate.mjs --update",
+  "errors": 0,
+  "warnings": 0,
+  "byRule": {}
+}

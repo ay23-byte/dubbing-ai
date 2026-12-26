@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
-import { WalletProvider } from './contexts/WalletContext';
+import { SessionProvider } from './contexts/SessionContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Landing from './pages/Landing';
@@ -27,7 +27,7 @@ function NotFound() {
 
 export default function App() {
   return (
-    <WalletProvider>
+    <SessionProvider>
       <BrowserRouter>
         <ScrollToTop />
         <div className='min-h-screen bg-[#07070f] font-sans text-slate-200'>
@@ -43,6 +43,6 @@ export default function App() {
           <Footer />
         </div>
       </BrowserRouter>
-    </WalletProvider>
+    </SessionProvider>
   );
 }

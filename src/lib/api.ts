@@ -1,48 +1,266 @@
-export const DEMO_EMAIL = 'demo@dubverse.ai';
+/**
+ * Typed API client.
+ *
+ * Design rules:
+ *   - the session token is attached to every authenticated call; nothing else identifies the user;
+ *   - server errors are surfaced with their machine-readable code so the UI can explain *why*
+ *     something is unavailable (e.g. PIPELINE_NOT_CONFIGURED) instead of failing vaguely;
+ *   - there is no client-side way to change job state, credits or purchases — those endpoints were
+ *     removed on the server and are therefore absent here too.
+ */
+import { getAccessToken } from './auth';
+import type { ProjectStatus } from './pipeline';
 
-async function handle<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({} as { error?: string }));
-    throw new Error(body.error || 'Request failed (' + res.status + ')');
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  details?: unknown;
+  requestId?: string;
+
+  constructor(status: number, code: string, message: string, details?: unknown, requestId?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+    this.requestId = requestId;
   }
-  return res.json() as Promise<T>;
+
+  /** True when the deployment simply lacks the integration needed for this feature. */
+  get isNotConfigured(): boolean {
+    return this.status === 503 || this.code === 'FEATURE_NOT_CONFIGURED';
+  }
 }
 
-const get = <T,>(url: string): Promise<T> => fetch(url).then(handle<T>);
-const post = <T,>(url: string, body: unknown): Promise<T> => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(handle<T>);
-const put = <T,>(url: string, body: unknown): Promise<T> => fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(handle<T>);
-const del = <T,>(url: string): Promise<T> => fetch(url, { method: 'DELETE' }).then(handle<T>);
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  body?: unknown;
+  auth?: boolean;
+}
 
-export interface Language { id: number; code: string; name: string; native_name: string; flag: string; speakers: string; popular: boolean; voice_count: number; growth: string; }
-export interface Voice { id: number; name: string; gender: string; age_group: string; language_code: string; accent: string; description: string; color: string; is_verified: boolean; rating: number; uses_count: number; preview_text: string; category: string; authorized: boolean; }
-export interface Plan { id: number; name: string; price_monthly: number; credits_per_month: number; description: string; features: string[]; popular: boolean; cta: string; overage_rate: number; }
-export interface CreditPack { id: number; name: string; minutes: number; price: number; bonus_minutes: number; popular: boolean; description: string; per_minute: number; }
-export interface Wallet { id: number; email: string; credits_minutes: number; plan_id: number | null; updated_at: string; }
-export interface Project { id: number; title: string; source_language: string; target_language: string; status: string; progress: number; duration_seconds: number; credits_used: number; video_url: string; thumbnail_url: string; created_at: string; user_email: string; voice_id: number | null; original_transcript: string; translated_transcript: string; stage: string; }
-export interface Subtitle { id: number; project_id: number; start_time: number; end_time: number; source_text: string; translated_text: string; sequence: number; }
-export interface Purchase { id: number; user_email: string; type: string; item_name: string; amount: number; credits: number; status: string; created_at: string; }
-export interface Testimonial { id: number; name: string; role: string; company: string; quote: string; avatar_color: string; rating: number; lang: string; metric: string; }
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, auth = true } = options;
+  const headers: Record<string, string> = { Accept: 'application/json' };
+
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (auth) {
+    const token = await getAccessToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server. Check your connection and try again.');
+  }
+
+  const raw = await response.text();
+  let payload: unknown;
+  if (raw) {
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      payload = undefined;
+    }
+  }
+
+  if (!response.ok) {
+    const error = (payload as { error?: { code?: string; message?: string; details?: unknown; requestId?: string } } | undefined)?.error;
+    throw new ApiError(
+      response.status,
+      error?.code ?? 'REQUEST_FAILED',
+      error?.message ?? `Request failed (${response.status})`,
+      error?.details,
+      error?.requestId,
+    );
+  }
+
+  return payload as T;
+}
+
+// --------------------------------------------------------------------------- types
+
+export interface Language {
+  id: number;
+  code: string;
+  name: string;
+  native_name: string;
+  flag: string;
+  speakers: string;
+  popular: boolean;
+  voice_count: number;
+  growth: string;
+}
+
+export interface Voice {
+  id: number;
+  name: string;
+  gender: string;
+  age_group: string;
+  language_code: string;
+  accent: string;
+  description: string;
+  color: string;
+  is_verified: boolean;
+  rating: number;
+  uses_count: number;
+  preview_text: string;
+  category: string;
+  authorized: boolean;
+}
+
+export interface Plan {
+  id: number;
+  name: string;
+  price_monthly: number;
+  credits_per_month: number;
+  description: string;
+  features: string[];
+  popular: boolean;
+  cta: string;
+  overage_rate: number;
+}
+
+export interface CreditPack {
+  id: number;
+  name: string;
+  minutes: number;
+  price: number;
+  bonus_minutes: number;
+  popular: boolean;
+  description: string;
+  per_minute: number;
+}
+
+export interface Wallet {
+  id?: number;
+  email: string;
+  credits_minutes: number;
+  plan_id: number | null;
+  updated_at?: string;
+  provisioned?: boolean;
+  note?: string;
+}
+
+export interface Project {
+  id: number;
+  title: string;
+  source_language: string;
+  target_language: string;
+  status: ProjectStatus | string;
+  progress: number;
+  stage: string;
+  duration_seconds: number;
+  credits_used: number;
+  video_url: string;
+  thumbnail_url: string;
+  created_at: string;
+  user_email: string;
+  voice_id: number | null;
+  error_code?: string | null;
+  error_message?: string | null;
+  dubbed_video_url?: string | null;
+  dubbed_audio_url?: string | null;
+}
+
+export interface Subtitle {
+  id: number;
+  project_id: number;
+  start_time: number;
+  end_time: number;
+  source_text: string;
+  translated_text: string;
+  sequence: number;
+}
+
+export interface Purchase {
+  id: number;
+  user_email: string;
+  type: string;
+  item_name: string;
+  amount: number;
+  credits: number;
+  status: string;
+  created_at: string;
+}
+
+export interface Testimonial {
+  id: number;
+  name: string;
+  role: string;
+  company: string;
+  quote: string;
+  avatar_color: string;
+  rating: number;
+  lang: string;
+  metric: string;
+}
+
+export interface Capabilities {
+  auth: boolean;
+  database: boolean;
+  billing: boolean;
+  pipeline: boolean;
+  providers: { asr: string; mt: string; tts: string; separation: string };
+  spendCapUsd: number;
+  limits: { maxConcurrentJobsPerUser: number };
+}
+
+export interface SystemStatus {
+  service: string;
+  version: string;
+  time: string;
+  capabilities: Capabilities;
+}
+
+// --------------------------------------------------------------------------- endpoints
 
 export const api = {
-  getLanguages: () => get<Language[]>('/api/languages'),
+  getSystemStatus: () => request<SystemStatus>('/api/system/status', { auth: false }),
+
+  getLanguages: () => request<Language[]>('/api/languages', { auth: false }),
   getVoices: (params: Record<string, string> = {}) => {
-    const qs = new URLSearchParams(params).toString();
-    return get<Voice[]>('/api/voices' + (qs ? '?' + qs : ''));
+    const query = new URLSearchParams(params).toString();
+    return request<Voice[]>('/api/voices' + (query ? `?${query}` : ''), { auth: false });
   },
-  getPlans: () => get<Plan[]>('/api/plans'),
-  getPacks: () => get<CreditPack[]>('/api/credit-packs'),
-  getTestimonials: () => get<Testimonial[]>('/api/testimonials'),
-  getWallet: (email: string = DEMO_EMAIL) => get<Wallet>('/api/wallet?email=' + encodeURIComponent(email)),
-  updateWallet: (body: { email: string; delta?: number; credits_minutes?: number; plan_id?: number | null }) => put<Wallet>('/api/wallet', body),
-  getProjects: (email: string = DEMO_EMAIL) => get<Project[]>('/api/projects?email=' + encodeURIComponent(email)),
-  getProject: (id: number | string) => get<Project>('/api/projects?id=' + id),
-  createProject: (body: Partial<Project>) => post<Project>('/api/projects', body),
-  updateProject: (body: Partial<Project> & { id: number }) => put<Project>('/api/projects', body),
-  deleteProject: (id: number) => del<{ ok: boolean }>('/api/projects?id=' + id),
-  getSubtitles: (project_id: number | string) => get<Subtitle[]>('/api/subtitles?project_id=' + project_id),
-  bulkSubtitles: (subtitles: Array<Omit<Subtitle, 'id'>>) => post<Subtitle[]>('/api/subtitles', { subtitles }),
-  updateSubtitle: (body: Partial<Subtitle> & { id: number }) => put<Subtitle>('/api/subtitles', body),
-  getPurchases: (email: string = DEMO_EMAIL) => get<Purchase[]>('/api/purchases?email=' + encodeURIComponent(email)),
-  createPurchase: (body: Partial<Purchase>) => post<Purchase>('/api/purchases', body),
-  uploadVideo: (body: { fileName: string; fileBase64: string; contentType: string }) => post<{ url: string; fileName: string }>('/api/upload', body),
+  getPlans: () => request<Plan[]>('/api/plans', { auth: false }),
+  getPacks: () => request<CreditPack[]>('/api/credit-packs', { auth: false }),
+  getTestimonials: () => request<Testimonial[]>('/api/testimonials', { auth: false }),
+
+  getWallet: () => request<Wallet>('/api/wallet'),
+  getPurchases: () => request<Purchase[]>('/api/purchases'),
+
+  getProjects: (status?: string) =>
+    request<Project[]>('/api/projects' + (status ? `?status=${encodeURIComponent(status)}` : '')),
+  getProject: (id: number | string) => request<Project>(`/api/projects?id=${encodeURIComponent(String(id))}`),
+  createProject: (body: {
+    title: string;
+    target_language: string;
+    source_language?: string;
+    video_url: string;
+    duration_seconds?: number;
+    voice_id?: number | null;
+    consent_attested: boolean;
+  }) => request<Project>('/api/projects', { method: 'POST', body }),
+  updateProject: (body: { id: number; title?: string; voice_id?: number | null }) =>
+    request<Project>(`/api/projects?id=${body.id}`, { method: 'PUT', body }),
+  renameProject: (id: number, title: string) =>
+    request<Project>(`/api/projects?id=${id}`, { method: 'PUT', body: { id, title } }),
+  setProjectVoice: (id: number, voiceId: number | null) =>
+    request<Project>(`/api/projects?id=${id}`, { method: 'PUT', body: { id, voice_id: voiceId } }),
+  deleteProject: (id: number) => request<{ ok: boolean }>(`/api/projects?id=${id}`, { method: 'DELETE' }),
+
+  getSubtitles: (projectId: number | string) =>
+    request<Subtitle[]>(`/api/subtitles?project_id=${encodeURIComponent(String(projectId))}`),
+  updateSubtitle: (body: { id: number; translated_text?: string; start_time?: number; end_time?: number }) =>
+    request<Subtitle>('/api/subtitles', { method: 'PUT', body }),
+  deleteSubtitle: (id: number) => request<{ ok: boolean }>(`/api/subtitles?id=${id}`, { method: 'DELETE' }),
+
+  createCheckoutSession: (body: { kind: 'plan' | 'pack'; item_id: number; billing_cycle?: 'monthly' | 'yearly' }) =>
+    request<{ url: string }>('/api/billing/checkout', { method: 'POST', body }),
 };

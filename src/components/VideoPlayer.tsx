@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Maximize, Pause, Play, Volume2, VolumeX } from 'lucide-react';
-import { formatClock } from '../lib/dubEngine';
+import { formatClock } from '../lib/subtitles';
 
 export type SubMode = 'dubbed' | 'original' | 'bilingual' | 'off';
 
@@ -26,9 +26,21 @@ export default function VideoPlayer({ src, subtitles, mode = 'dubbed', autoPlay 
   const [muted, setMuted] = useState(false);
   const [rateIdx, setRateIdx] = useState(0);
 
+  // Resetting playback state is derived from the prop, not an effect: a new source means a new
+  // playback session, so the reset happens during render (React's documented pattern).
+  const [loadedSrc, setLoadedSrc] = useState(src);
+  if (loadedSrc !== src) {
+    setLoadedSrc(src);
+    setTime(0);
+    setPlaying(false);
+    setRateIdx(0);
+  }
+
   useEffect(() => {
-    setTime(0); setPlaying(false); setRateIdx(0);
-    if (videoRef.current) { videoRef.current.playbackRate = 1; if (autoPlay) videoRef.current.play().catch(() => {}); }
+    const v = videoRef.current;
+    if (!v) return;
+    v.playbackRate = 1;
+    if (autoPlay) v.play().catch(() => undefined);
   }, [src, autoPlay]);
 
   const active = useMemo(() => subtitles.find((s) => time >= s.start_time && time <= s.end_time) || null, [subtitles, time]);
