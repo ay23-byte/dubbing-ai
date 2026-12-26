@@ -4,8 +4,9 @@ AI video dubbing platform: upload a video, get it spoken in another language whi
 speaker's voice, the timing of the original delivery, and the background audio, with synchronised
 subtitles.
 
-> **Status: real speech recognition (Phase 03), a real translation stage (Phase 04) and a real voice
-> engine (Phase 05); separation, mux and subtitles are not implemented.** Uploads are resumable, a
+> **Status: real speech recognition (Phase 03), a real translation stage (Phase 04), a real voice engine
+> (Phase 05) and a real audio timing/separation/mastering engine (Phase 06); video mux and subtitles are not
+> implemented.** Uploads are resumable, a
 > source file is validated by its bytes (not its name) and decoded in a sandboxed subprocess, and the
 > transcript the UI shows is recognition output persisted with word timings, per-segment confidence,
 > provider/model provenance and speaker labels — or nothing at all. Translation is a worker job with six
@@ -26,7 +27,10 @@ subtitles.
 > the four vendor pairs recorded as *not executable* with no score at all) and
 > [`docs/PHASE_05_VOICE_EVALUATION.md`](docs/PHASE_05_VOICE_EVALUATION.md) (five languages rendered;
 > English intelligibility measured with a documented ASR noise floor; the other four report
-> `asr_unavailable` rather than a score). Nothing in this repository is production-ready until
+> `asr_unavailable` rather than a score) and
+> [`docs/PHASE_06_AUDIO_REPORT.md`](docs/PHASE_06_AUDIO_REPORT.md) (20 s and 240 s cases passing all six
+> gates, a hostile case that fails the drift gate on purpose, and explicit separation limitations). Nothing in
+> this repository is production-ready until
 > [`docs/ACCEPTANCE_MATRIX.md`](docs/ACCEPTANCE_MATRIX.md) is fully `VERIFIED`.
 
 ## Quick start
@@ -117,8 +121,10 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
     clips in five languages, QA measurements, and what no recogniser could verify.
 14. [`docs/phase05/models.md`](docs/phase05/models.md) — TTS model/licence registry, digests and how the
     weights were obtained.
-15. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — versioned API contract, error taxonomy, worker surface.
-16. [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md) — generated dependency licence inventory.
+15. [`docs/PHASE_06_AUDIO_REPORT.md`](docs/PHASE_06_AUDIO_REPORT.md) — separation, timing and mastering as
+    measured, with the gates each case passed or failed.
+16. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — versioned API contract, error taxonomy, worker surface.
+17. [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md) — generated dependency licence inventory.
 
 ## Quality gates
 

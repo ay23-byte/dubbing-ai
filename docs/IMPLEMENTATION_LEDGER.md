@@ -206,6 +206,23 @@ Last updated: 2026-12-26 (Phase 04: translation engine with six providers, quali
 | VOX-008 | API + UI for voice review, capabilities and pronunciation, failing closed without a provider | P05 | `VERIFIED` | `server/validation-voice.js`, `server/handlers/voice.js`, `api/workspace/voice/*`, `src/components/VoiceReviewPanel.tsx`, `src/lib/api.ts`; `tests/voice-api.test.ts` (22 tests against real migrations) |
 | VOX-009 | Model provenance is verifiable, not assumed | P05 | `VERIFIED` | `tts/fetch_models.py --check/--record/--plan`, `docs/phase05/models.md`; digests of both Kokoro files recorded and re-verified |
 
+## AUD — Audio timing, separation and mastering (P06)
+
+| ID | Requirement | Phase | Status | Evidence |
+|---|---|---|---|---|
+| AUD-001 | Evaluate commercially compatible separation models and refuse the ones that are not | P06 | `VERIFIED` | `audio/separate.py: SEPARATION_PROVIDERS` (Demucs research-only weights → refused; Spleeter unreachable), `--separator` reports *not executed* with a rerun command; `test_registry_refuses_non_commercial_and_unexecutable_providers` |
+| AUD-002 | Separate dialogue from music/ambience where feasible; preserve ambience; detect and report artifacts | P06 | `VERIFIED` (with a stated limit) | `spectral-mask-v1`: bed SDR 11.6–12.0 dB against a known bed, 0.14 % spectral holes, no artifact flag; `detect_artifacts` measures leakage/holes/pumping and `docs/PHASE_06_AUDIO_REPORT.md` §2 says plainly that this is not Demucs |
+| AUD-003 | Configurable original-audio mixing mode | P06 | `VERIFIED` | `master.ORIGINAL_MODES` = `replace \| duck \| blend \| keep`, exercised by `test_engine_keeps_original_mode_options_apart` |
+| AUD-004 | Align generated speech to transcript timestamps; duration-aware translation adjustment; regenerate past tolerance | P06 | `VERIFIED` | `audio/align.py` fit ladder + `regenerate` entries carrying `char_budget`; tests `test_alignment_stretches_a_slightly_long_clip`, `test_alignment_asks_for_a_shorter_translation_past_the_bound` |
+| AUD-005 | Bounded pitch-preserving time stretch; natural silence; no unintended overlap; genuine overlapping speakers; duration preserved | P06 | `VERIFIED` | `stretch.py` (WSOLA, 180 Hz pitch held, 1.25× bound), placements + `overlap_report`, 9 crosstalks preserved in the long case, `duration_preserved` gate |
+| AUD-006 | Reconcile timestamps across long recordings and detect cumulative drift | P06 | `VERIFIED` | 60 s anchors in `align.plan`; long case 3 anchors / 0 ms; the stressed case reports 270 ms and fails the gate (`test_drift_is_measured_and_the_gate_can_fail`) |
+| AUD-007 | Mix dubbed speech with background, dialogue ducking, conservative noise reduction | P06 | `VERIFIED` | `master.duck_gain` (soft-knee sidechain, −7…−12 dB), `master.noise_reduce` (bounded, 0.13–0.21 dB energy change), `test_ducking_lowers_the_bed_while_the_voice_is_present` |
+| AUD-008 | Loudness normalisation, peak limiting, clipping prevention, platform mastering profiles, consistent levels | P06 | `VERIFIED` | BS.1770-4 measurement (1 kHz/−23 dBFS tone → −23.004 LUFS), 4× true peak, lookahead limiter verified at −1.0 dBTP, 4 profiles; delivered masters −14.03 / −23.00 / −16.00 LUFS, 0 clipped samples, ≤ 2.05 LU spread |
+| AUD-009 | Dubbed-only, background-only and mixed exports | P06 | `VERIFIED` | `master.export` (WAV direct, FLAC/AAC via PyAV) writing `dubbed_only`, `background_only`, `mixed_mastered` for every case |
+| AUD-010 | Alignment reports, waveform artefacts and mastered audio files | P06 | `VERIFIED` | `docs/phase06/report.json` (per-segment placements, drift curve, gates, exports), `audio/*/waveform_*.png` (4 per case), 15 audio files |
+| AUD-011 | Real media tests for short clips and long-form recordings | P06 | `VERIFIED` | `evaluate.py` cases: 20 s @48 kHz, 240 s @24 kHz (56 segments, 3 anchors), 120 s hostile case that fails the drift gate on purpose |
+| AUD-012 | Report alignment errors and separation limitations | P06 | `VERIFIED` | `report.limitations` (separation provider caveat, artifact flags, level spread) is emitted on every run and asserted by `test_engine_runs_the_chain_and_passes_every_gate` |
+
 ## DOC — Documentation
 
 | ID | Requirement | Phase | Status |
