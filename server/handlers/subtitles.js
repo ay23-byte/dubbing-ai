@@ -6,6 +6,8 @@
  * exactly how the canned translations were written into the database (D-01). Creation is therefore
  * refused; the owner may still correct the text or timing of existing cues.
  */
+import { z } from 'zod';
+import { arrayOf, okSchema, subtitleSchema } from '../contracts.js';
 import { HttpError, notConfigured, notFound, unprocessable } from '../http.js';
 import { parse, parseId, subtitleUpdateSchema } from '../validation.js';
 
@@ -13,6 +15,7 @@ const CLIENT_UPDATE_KEYS = ['id', 'translated_text', 'start_time', 'end_time'];
 
 export const subtitlesRoute = {
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  response: z.union([subtitleSchema, arrayOf(subtitleSchema), okSchema]),
 
   async run(ctx) {
     const { req, repo, config, ownerEmail } = ctx;

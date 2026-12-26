@@ -46,6 +46,10 @@ export function createFakeRepository() {
     ],
     wallets: [{ id: 1, email: OWNER_A, credits_minutes: 25, plan_id: null }],
     purchases: [{ id: 1, user_email: OWNER_A, item_name: 'Pack 60', amount: 29, credits: 60, status: 'completed' }],
+    jobs: [],
+    queueReady: true,
+    failPing: false,
+    failEnqueue: false,
     calls: [],
   };
 
@@ -133,6 +137,24 @@ export function createFakeRepository() {
     listPurchases: (ownerEmail) => {
       record('listPurchases', { ownerEmail });
       return state.purchases.filter((purchase) => purchase.user_email === ownerEmail);
+    },
+
+    // ---------------------------------------------------------------- operations + queue
+    ping: () => {
+      record('ping', {});
+      if (state.failPing) throw new Error('database unreachable (fake)');
+      return true;
+    },
+    queueReady: () => {
+      record('queueReady', {});
+      return state.queueReady !== false;
+    },
+    enqueueJob: (job) => {
+      record('enqueueJob', job);
+      if (state.failEnqueue) throw new Error('jobs table missing (fake)');
+      const stored = { id: state.jobs.length + 1, status: 'queued', attempts: 0, ...job };
+      state.jobs.push(stored);
+      return stored;
     },
   };
 }

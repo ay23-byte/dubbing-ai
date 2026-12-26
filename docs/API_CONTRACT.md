@@ -1,0 +1,88 @@
+# API CONTRACT (v1)
+
+Every `/api/*` route is defined once in `server/handlers/*` and exposed two ways:
+
+| Path | Purpose |
+|---|---|
+| `/api/<resource>` | Canonical path (used by the SPA) |
+| `/api/v1/<resource>` | Versioned alias — `vercel.json` rewrites it, `scripts/dev-api.mjs` normalises it |
+
+All responses carry:
+
+| Header | Meaning |
+|---|---|
+| `X-API-Version: 1` | Contract version. A breaking change requires `/api/v2`; v1 keeps working until it is retired explicitly. |
+| `X-Request-Id` | Also `X-Correlation-Id`. Echoed if the caller supplies one, otherwise generated. |
+| `X-Job-Id` | On `POST /api/projects`: the queued job. Correlates the API request to the worker's log lines. |
+| `Cache-Control: no-store` | On authenticated data. |
+
+## Shape
+
+Success bodies are the resource itself (object or array) — no envelope. Errors are always:
+
+```json
+{ "error": { "code": "UNAUTHORIZED", "message": "A valid session token is required", "requestId": "…", "details": {} } }
+```
+
+Response bodies are validated against `server/contracts.js` before they are sent. A handler that
+returns a shape that violates its contract produces `500 CONTRACT_VIOLATION` plus a
+`response.contract_violation` log line — a server bug is never passed to a client as if it were data.
+
+## Routes
+
+| Method | Path | Auth | Success | Notes |
+|---|---|---|---|---|
+| GET | `/api/health` | none | `200` `{status:"ok",…}` | Liveness only; touches no dependency. |
+| GET | `/api/ready` | none | `200`/`503` `{status,checks}` | Readiness. Blocking checks: `database`, `queue`, `auth`. Informational: `pipeline`, `billing`. |
+| GET | `/api/system/status` | none | `200` `{service,version,time,capabilities}` | What this deployment can actually do. |
+| GET | `/api/languages` | none | `200` `Language[]` | Public catalogue (RLS applies). |
+| GET | `/api/voices` | none | `200` `Voice[]` | Filters: `language_code`, `gender`, `category`, `search`. |
+| GET | `/api/plans` | none | `200` `Plan[]` | |
+| GET | `/api/credit-packs` | none | `200` `CreditPack[]` | |
+| GET | `/api/testimonials` | none | `200` `Testimonial[]` | |
+| GET | `/api/wallet` | bearer | `200` `Wallet` | Read-only; `?email=` is ignored. |
+| GET | `/api/purchases` | bearer | `200` `Purchase[]` | Read-only; written only by a verified webhook (P07). |
+| GET | `/api/projects` | bearer | `200` `Project[]` | `?id=` returns one, `?status=` filters. |
+| POST | `/api/projects` | bearer | `201` `Project` + `X-Job-Id` | Requires `consent_attested: true`; `503 PIPELINE_NOT_CONFIGURED` unless every stage has a provider. |
+| PUT | `/api/projects?id=` | bearer | `200` `Project` | Only `title` and `voice_id`; server-owned fields → `422`. |
+| DELETE | `/api/projects?id=` | bearer | `200` `{ok:true}` | Cascades to subtitles and jobs. |
+| GET | `/api/subtitles?project_id=` | bearer | `200` `Subtitle[]` | |
+| PUT | `/api/subtitles` | bearer | `200` `Subtitle` | Text/timing corrections only. |
+| DELETE | `/api/subtitles?id=` | bearer | `200` `{ok:true}` | |
+| POST | `/api/billing/checkout` | bearer | `303`-style `{url}` | `503 FEATURE_NOT_CONFIGURED` when unconfigured, `501 CHECKOUT_NOT_IMPLEMENTED` when configured but not built. |
+
+`POST /api/subtitles` and `POST /api/purchases` are refused (`405`): evidence of speech and evidence
+of payment may only be written by the pipeline and the payment webhook respectively.
+
+## Error taxonomy
+
+| Code | Status | Meaning |
+|---|---|---|
+| `UNAUTHORIZED` | 401 | Missing/invalid session token. |
+| `FORBIDDEN` | 403 | Authenticated but not permitted. |
+| `NOT_FOUND` | 404 | Resource absent **or not owned by the caller** (never leak existence). |
+| `METHOD_NOT_ALLOWED` | 405 | Wrong verb for the resource. |
+| `BAD_REQUEST` | 400 | Malformed JSON/query. |
+| `UNPROCESSABLE` | 422 | Schema violation, including attempts to write server-owned fields. |
+| `CONFLICT` | 409 | Concurrency limit reached. |
+| `PIPELINE_NOT_CONFIGURED` | 503 | No ASR/MT/TTS provider; nothing is created or charged. |
+| `FEATURE_NOT_CONFIGURED` | 503 | The integration behind this feature is absent. |
+| `QUEUE_UNAVAILABLE` | 502 | Project saved but not queued (migrations not applied / queue down). |
+| `CHECKOUT_NOT_IMPLEMENTED` | 501 | Billing configured but the checkout session is not built yet. |
+| `UPSTREAM_UNAVAILABLE` | 502 | A data dependency failed. |
+| `CONTRACT_VIOLATION` | 500 | The server produced an invalid response shape (server bug). |
+| `CONFIG_INVALID` | 500 | Environment rejected at boot; details list every problem. |
+| `INTERNAL` | 500 | Unhandled server error; the stack trace is logged, never returned. |
+
+## Worker contract
+
+The worker does not expose a public API. Its HTTP surface is operational only:
+
+| Method | Path | Meaning |
+|---|---|---|
+| GET | `/health` | Liveness; 200 while the process can serve. |
+| GET | `/ready` | Readiness; 503 with `checks.{database,ffmpeg,providers,spend_cap}`. |
+| GET | `/version` | Build identity. |
+
+Work enters through the `jobs` table (`db/migrations/0001_jobs_queue.sql`), claimed with
+`FOR UPDATE SKIP LOCKED`. Progress, stage, completion and failure are written **only** by the worker.

@@ -5,6 +5,7 @@
  * provider-hosted session. Until the provider is configured and Phase 07 lands, this endpoint
  * refuses honestly instead of simulating a successful payment (D-05).
  */
+import { checkoutSessionSchema } from '../contracts.js';
 import { HttpError, notConfigured } from '../http.js';
 import { assertOnlyKeys } from '../validation.js';
 import { z } from 'zod';
@@ -20,6 +21,7 @@ const CLIENT_KEYS = ['kind', 'item_id', 'billing_cycle'];
 
 export const checkoutRoute = {
   methods: ['POST'],
+  response: checkoutSessionSchema,
 
   async run({ config, deps, body, ownerEmail }) {
     if (!config.billingConfigured) {
