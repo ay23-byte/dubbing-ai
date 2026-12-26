@@ -112,3 +112,75 @@ def test_signal_handlers_can_be_installed_off_the_main_thread(config, tmp_path):
     loop.install_signal_handlers()  # must not raise outside the main thread
     loop.request_stop()
     assert loop.state.stopping is True
+
+
+def test_a_transcription_job_runs_without_translation_or_tts(config, tmp_path):
+    """Transcription must work on a worker whose only stage is ASR (Phase 03)."""
+    from fakes import make_job as make
+
+    class Runner:
+        def __init__(self) -> None:
+            self.ran: list[str] = []
+
+        def run(self, job, *, queue):
+            self.ran.append(job.id)
+            queue.complete(job)
+            return None
+
+    runner = Runner()
+    queue = FakeQueue([make(payload={"kind": "transcribe", "video_url": "https://example.com/a.wav"})])
+    adapters = AdapterSet(
+        MissingAdapter("transcription", ""),
+        MissingAdapter("translation", ""),
+        MissingAdapter("tts", ""),
+        MissingAdapter("separation", ""),
+    )
+    logger = configure_logging("debug", stream=io.StringIO())
+    loop = WorkerLoop(
+        config=config,
+        queue=queue,
+        pipeline_factory=lambda: Pipeline(ffmpeg=FakeFfmpeg(), adapters=adapters, work_dir=tmp_path),
+        readiness=lambda: READY,
+        logger=logger,
+        sleep=lambda _seconds: None,
+        transcribe_factory=lambda: runner,
+        can_dub=lambda: False,
+    )
+
+    assert loop.run_once() is True
+    assert runner.ran == ["11111111-1111-1111-1111-111111111111"]
+    assert loop.state.completed == 1
+    assert queue.named("complete") != []
+
+
+def test_a_dubbing_job_is_released_not_failed_when_the_worker_cannot_dub(config, tmp_path):
+    class ReleasingQueue(FakeQueue):
+        def release(self, job, *, stage, code, message):
+            self.calls.append(("release", {"stage": stage, "code": code, "message": message}))
+            return "queued"
+
+    queue = ReleasingQueue([make_job()])
+    logger = configure_logging("debug", stream=io.StringIO())
+    loop = WorkerLoop(
+        config=config,
+        queue=queue,
+        pipeline_factory=lambda: Pipeline(
+            ffmpeg=FakeFfmpeg(),
+            adapters=AdapterSet(
+                FakeAsr(),
+                MissingAdapter("translation", ""),
+                MissingAdapter("tts", ""),
+                MissingAdapter("separation", ""),
+            ),
+            work_dir=tmp_path,
+        ),
+        readiness=lambda: READY,
+        logger=logger,
+        sleep=lambda _seconds: None,
+        can_dub=lambda: False,
+    )
+
+    assert loop.run_once() is True
+    assert queue.named("release")[0]["code"] == "PROVIDER_NOT_CONFIGURED"
+    assert queue.named("fail") == []
+    assert loop.state.skipped_unready == 1

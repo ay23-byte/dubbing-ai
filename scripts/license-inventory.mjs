@@ -44,6 +44,7 @@ const NOTES = {
   'Apache-2.0 OR BSD-2-Clause': 'permissive (packaging)',
   'MIT OR Apache-2.0': 'permissive (sniffio)',
   '0BSD': 'public-domain equivalent (tslib)',
+  'BSD-2-Clause': 'permissive; pocketsphinx ships an en-US acoustic model under the same licence',
 };
 
 /**
@@ -53,6 +54,12 @@ const NOTES = {
  */
 const PYTHON_LICENSES = {
   'annotated-types': 'MIT',
+  av: 'BSD-3-Clause',
+  cffi: 'MIT-0',
+  numpy: 'BSD-3-Clause',
+  'pocketsphinx': 'BSD-2-Clause',
+  pycparser: 'BSD-3-Clause',
+  sounddevice: 'MIT',
   anyio: 'MIT',
   certifi: 'MPL-2.0',
   click: 'BSD-3-Clause',

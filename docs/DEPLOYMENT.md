@@ -92,6 +92,11 @@ jobs — the honest outcome, not a silent fallback.
 | `DATABASE_URL` | worker | yes | if a direct Postgres connection is used |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*` | server | P07 | test keys in staging |
 | `ASR_PROVIDER`, `MT_PROVIDER`, `TTS_PROVIDER`, `SEPARATION_PROVIDER` | server | P05 | adapter ids; unset ⇒ jobs fail closed with `PROVIDER_NOT_CONFIGURED` |
+| `ASR_PROVIDER` ∈ `pocketsphinx`, `faster_whisper`, `hosted_whisper` | worker | P03 | the engine; unset ⇒ `/ready` fails and a transcribe job is released back to the queue, never silently degraded |
+| `ASR_MODEL_DIR` | worker | P03 | PocketSphinx model directory; defaults to the model shipped in the wheel (en-US only) |
+| `FASTER_WHISPER_MODEL`, `FASTER_WHISPER_MODEL_PATH`, `FASTER_WHISPER_DEVICE`, `FASTER_WHISPER_COMPUTE_TYPE` | worker | P03 | multilingual weights (default `small`, `cpu`, `int8`); absent weights raise `ASR_MODEL_UNAVAILABLE` |
+| `PROVIDER_API_KEY_ASR`, `ASR_BASE_URL`, `ASR_MODEL`, `ASR_ALLOWED_HOSTS` | worker | P03 | hosted engine; https only, host allow-list defaults to `api.openai.com,api.groq.com`, and a zero `MONTHLY_SPEND_CAP_USD` refuses the provider outright |
+| `DIARIZATION_PROVIDER` ∈ `clustered` (default), `pyannote`, `none` | worker | P03 | `pyannote` needs gated weights via `HF_TOKEN` and fails closed without them; `none` disables speaker labels; labels are always `SPK_n`, never identities |
 | `PROVIDER_API_KEY_*` | server | if managed APIs | per-vendor |
 | `MONTHLY_SPEND_CAP_USD`, `MAX_CONCURRENT_JOBS_PER_USER` | server | yes | enforced in code (`OPS-005`) |
 | `ALLOWED_ORIGINS` | server | yes | comma-separated CORS allow-list (`SEC-001`) |

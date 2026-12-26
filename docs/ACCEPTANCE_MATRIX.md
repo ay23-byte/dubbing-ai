@@ -139,6 +139,29 @@ Actions run URL · `CODE` = static inspection of the merged diff.
 | DATA-03 | Deletion request removes access immediately and records what was flagged | API + SQL | `tests/api-tenancy.test.ts` §account deletion | VERIFIED |
 | DATA-04 | Retention purge removes objects and hard-deletes rows after the window | E2E manual | — | NOT_STARTED |
 
+## Phase 03 — media ingestion and speech recognition
+
+| ID | Pass condition | Method | Evidence | Status |
+|---|---|---|---|---|
+| ING-01 | A file's container is derived from its bytes; a lying extension/MIME is rejected | UNIT | `worker/tests/test_media_ingest.py` (renamed ZIP, MIME mismatch, unknown brand, truncated WAVE) | VERIFIED |
+| ING-02 | Duration, size and audio-stream presence are enforced before decoding | UNIT | `test_media_ingest.py` §limits (`MEDIA_TOO_LONG`, `MEDIA_TOO_LARGE`, `MEDIA_NO_AUDIO_STREAM`) | VERIFIED |
+| ING-03 | The 60-minute ceiling cannot be configured away | UNIT | `MediaLimits` raises for 61 minutes; `from_config` clamps | VERIFIED |
+| ING-04 | Extraction yields 16 kHz mono with measured levels | UNIT + E2E | `test_media_ingest.py` §extraction (`rms_dbfs`, `peak_dbfs`, silent ratio) | VERIFIED |
+| ING-05 | Decoded length is cross-checked against the container's claim | UNIT | `ingest_media` duration tolerance (`MEDIA_DURATION_MISMATCH`) | VERIFIED |
+| ING-06 | Media tooling runs sandboxed with bounded resources | CODE | `media/sandbox.py` (argv list, scrubbed env, rlimits, timeout) | IMPLEMENTED |
+| ASR-01 | Recognition runs on an authorised recording and produces real text | E2E | `test_asr_engine.py`, evaluation artifact (WER 0.21–0.50) | VERIFIED |
+| ASR-02 | Timestamps are monotonic and inside the source duration | E2E | `verify_timings` asserted for every evaluation item | VERIFIED |
+| ASR-03 | Silence yields no segments and no model call | UNIT | `test_asr_engine.py`, `test_transcribe_job.py`, evaluation item `silence-3s` | VERIFIED |
+| ASR-04 | Long audio is chunked at silence and seams are de-duplicated | UNIT + E2E | `test_asr_engine.py` §chunking; item `en-chunked-austen` | VERIFIED |
+| ASR-05 | An engine that cannot decode a language refuses instead of guessing | UNIT | item `gate-hindi-request` → `ASR_LANGUAGE_UNSUPPORTED` | VERIFIED |
+| ASR-06 | Unconfigured engines fail closed and leave the job queued | UNIT | `test_transcribe_job.py` release path; API 503 | VERIFIED |
+| ASR-07 | Segments persist with provider, model, language, confidence and words | API + SQL | `tests/transcripts-uploads.test.ts`, `test_transcribe_job.py` | VERIFIED |
+| ASR-08 | Human corrections are marked and audited, never merged silently | API | `PATCH /api/workspace/transcript`, `transcript_edits` | VERIFIED |
+| ASR-09 | Uploads resume from the last accepted byte | API | `upload_sessions` monotonic progress + resume token tests | VERIFIED |
+| ASR-10 | Hindi, Hinglish, Japanese and Spanish measured | E2E | English only; others blocked (no multilingual weights reachable) | BLOCKED |
+| ASR-11 | Diarization separates two speakers without inferring identity | E2E | item `en-two-speakers`: 2 speakers, purity 0.667 | IMPLEMENTED |
+| ASR-12 | No hardcoded transcript reachable in production | CODE + API | no creation path; `tests/simulation-debt.test.ts`; subtitles POST 405 | VERIFIED |
+
 ## Release gate
 
 A release is acceptable only when **every** row above is `VERIFIED`, or when an explicitly approved

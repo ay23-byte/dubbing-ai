@@ -61,7 +61,7 @@ export function createSupabaseRepository({ adminClient, publicClient }) {
     /** True when the durable job queue exists; the worker owns consumption (see worker/). */
     queueReady: () =>
       admin('queueReady', async (db) => {
-        const { error } = await db.from('jobs').select('id').limit(1);
+        const { error } = await db.from('dubbing_jobs').select('id').limit(1);
         if (error) {
           // 42P01 / PGRST205 = relation not found in the exposed schema.
           if (error.code === '42P01' || error.code === 'PGRST205') return false;
@@ -70,15 +70,16 @@ export function createSupabaseRepository({ adminClient, publicClient }) {
         return true;
       }),
 
-    enqueueJob: ({ projectId, ownerEmail, correlationId, payload = {} }) =>
+    enqueueJob: ({ projectId, workspaceId, ownerEmail, createdBy, correlationId, payload = {} }) =>
       admin('enqueueJob', async (db) =>
         assertOk(
           'enqueueJob',
           await db
-            .from('jobs')
+            .from('dubbing_jobs')
             .insert({
+              workspace_id: workspaceId,
               project_id: projectId,
-              owner_email: ownerEmail,
+              created_by: createdBy ?? null,
               correlation_id: correlationId,
               payload,
               kind: 'dub',

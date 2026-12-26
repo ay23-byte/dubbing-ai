@@ -1,13 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, BadgeCheck, Check, Copy, Download, FileText, Loader2, Mic, Pencil, Settings2, Trash2, XCircle } from 'lucide-react';
-import { api, ApiError, type Project, type Subtitle, type Voice } from '../lib/api';
+import {
+  api,
+  ApiError,
+  type Project,
+  type Subtitle,
+  type Transcript,
+  type Voice,
+} from '../lib/api';
 import { LANGUAGE_META } from '../lib/languages';
 import { PIPELINE_STAGES, STATUS_LABEL, isTerminal, stageIndex } from '../lib/pipeline';
 import { downloadFile, formatClock, generateSRT, generateVTT } from '../lib/subtitles';
 import VideoPlayer, { type SubMode } from '../components/VideoPlayer';
+import SourceUploadPanel from '../components/SourceUploadPanel';
 
-type Tab = 'transcript' | 'voice' | 'export';
+type Tab = 'transcript' | 'source' | 'voice' | 'export';
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -26,16 +34,21 @@ export default function ProjectDetail() {
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [voiceError, setVoiceError] = useState('');
+  const [transcript, setTranscript] = useState<Transcript | null>(null);
+  const [transcriptNotice, setTranscriptNotice] = useState('');
+  const [editingSegment, setEditingSegment] = useState<number | null>(null);
+  const [segmentText, setSegmentText] = useState('');
 
   useEffect(() => {
     if (!id) return undefined;
     let cancelled = false;
-    Promise.all([api.getProject(id), api.getSubtitles(id), api.getVoices()])
-      .then(([loadedProject, subtitles, catalogue]) => {
+    Promise.all([api.getProject(id), api.getSubtitles(id), api.getVoices(), api.getTranscript(id)])
+      .then(([loadedProject, subtitles, catalogue, loadedTranscript]) => {
         if (cancelled) return;
         setProject(loadedProject);
         setSubs(subtitles);
         setVoices(catalogue);
+        setTranscript(loadedTranscript);
       })
       .catch((cause: unknown) => {
         if (!cancelled) setError(cause instanceof ApiError ? cause.message : 'Could not load project');
@@ -86,6 +99,51 @@ export default function ProjectDetail() {
       window.alert(cause instanceof ApiError ? cause.message : 'Save failed');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const saveSegment = async (segmentId: number) => {
+    if (!project || !segmentText.trim()) return;
+    setSaving(true);
+    try {
+      const result = await api.editTranscriptSegment({
+        project_id: project.id,
+        segment_id: segmentId,
+        text: segmentText.trim(),
+      });
+      setTranscript((previous) =>
+        previous
+          ? {
+              ...previous,
+              segments: previous.segments.map((segment) =>
+                segment.id === segmentId ? result.segment : segment,
+              ),
+              has_edits: previous.has_edits || result.changed,
+            }
+          : previous,
+      );
+      setEditingSegment(null);
+    } catch (cause) {
+      window.alert(cause instanceof ApiError ? cause.message : 'Could not save the correction');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const reTranscribe = async () => {
+    if (!project) return;
+    setTranscriptNotice('');
+    try {
+      const response = await api.regenerateTranscript({ project_id: project.id, diarize: true });
+      setTranscriptNotice(response.message);
+    } catch (cause) {
+      setTranscriptNotice(
+        cause instanceof ApiError
+          ? cause.code === 'FEATURE_NOT_CONFIGURED'
+            ? 'This deployment has no speech-recognition provider configured, so nothing was queued. A transcript is never simulated.'
+            : cause.message
+          : 'Could not request a re-transcription',
+      );
     }
   };
 
@@ -219,21 +277,103 @@ export default function ProjectDetail() {
 
           <div className='lg:col-span-2'>
             <div className='overflow-hidden rounded-3xl border border-white/10 bg-[#0c0c1a]'>
-              <div className='grid grid-cols-3 border-b border-white/10 text-center text-xs font-bold'>
-                {([['transcript', 'Transcript'], ['voice', 'Voice'], ['export', 'Export']] as [Tab, string][]).map(([key, label]) => (
+              <div className='grid grid-cols-4 border-b border-white/10 text-center text-xs font-bold'>
+                {([['transcript', 'Transcript'], ['source', 'Source'], ['voice', 'Voice'], ['export', 'Export']] as [Tab, string][]).map(([key, label]) => (
                   <button key={key} onClick={() => setTab(key)} className={'py-3.5 transition ' + (tab === key ? 'bg-white/10 text-white' : 'text-slate-500 hover:text-slate-300')}>{label}</button>
                 ))}
               </div>
               <div className='max-h-[640px] overflow-y-auto p-4'>
                 {tab === 'transcript' && (
                   <div className='space-y-2.5'>
+                    <div className='mb-1 flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2'>
+                      <div className='min-w-0'>
+                        <p className='text-[11px] font-bold uppercase tracking-wider text-slate-500'>Recognised by</p>
+                        <p className='truncate text-xs text-slate-300'>
+                          {transcript?.latest_run
+                            ? `${transcript.latest_run.provider ?? 'engine'} · ${transcript.latest_run.model ?? 'model'} · ${transcript.latest_run.language ?? 'unknown language'}` +
+                              (transcript.latest_run.chunks > 1 ? ` · ${transcript.latest_run.chunks} chunks` : '') +
+                              (transcript.latest_run.realtime_factor ? ` · ${transcript.latest_run.realtime_factor.toFixed(2)}× realtime` : '')
+                            : 'No transcription run yet'}
+                        </p>
+                      </div>
+                      <button onClick={reTranscribe} className='shrink-0 rounded-lg bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-white/15'>Re-transcribe</button>
+                    </div>
+                    {transcriptNotice && (
+                      <p className='rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-200'>{transcriptNotice}</p>
+                    )}
+                    {transcript?.latest_run?.status === 'failed' && (
+                      <p className='rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2 text-[11px] text-rose-200'>
+                        The last transcription run failed{transcript.latest_run.error_code ? ` (${transcript.latest_run.error_code})` : ''}.{' '}
+                        {transcript.latest_run.error_message ?? ''}
+                      </p>
+                    )}
+                    {transcript?.latest_run?.status === 'empty' && (
+                      <p className='rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] text-slate-400'>
+                        The audio contained no speech above the noise floor, so there is nothing to transcribe. No text is invented for silence.
+                      </p>
+                    )}
+                    {(transcript?.segments.length ?? 0) === 0 && (
+                      <p className='px-1 py-6 text-center text-xs leading-relaxed text-slate-500'>
+                        No transcript yet. Segments appear here only when speech recognition has actually run on this project’s audio.
+                      </p>
+                    )}
+                    {(transcript?.segments ?? []).map((segment) => (
+                      <div key={segment.id} className='rounded-2xl border border-white/10 bg-white/[0.03] p-3.5'>
+                        <div className='flex items-center justify-between gap-2'>
+                          <span className='rounded-md bg-fuchsia-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-fuchsia-200'>
+                            {formatClock(segment.start_ms / 1000)} → {formatClock(segment.end_ms / 1000)}
+                          </span>
+                          <div className='flex items-center gap-1.5'>
+                            {segment.speaker_label && (
+                              <span className='rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200'>{segment.speaker_label}</span>
+                            )}
+                            {segment.source === 'edited' && (
+                              <span className='rounded-md bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200'>edited</span>
+                            )}
+                            {editingSegment === segment.id ? (
+                              <button onClick={() => saveSegment(segment.id)} disabled={saving} className='flex items-center gap-1 rounded-lg bg-emerald-400 px-2.5 py-1 text-[11px] font-bold text-slate-900 disabled:opacity-50'>
+                                {saving ? <Loader2 className='h-3 w-3 animate-spin' /> : <Check className='h-3 w-3' />} Save
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setEditingSegment(segment.id);
+                                  setSegmentText(segment.text);
+                                }}
+                                aria-label='Correct this line'
+                                className='rounded-lg p-1.5 text-slate-500 transition hover:bg-white/10 hover:text-white'
+                              >
+                                <Pencil className='h-3.5 w-3.5' />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        {editingSegment === segment.id ? (
+                          <textarea value={segmentText} onChange={(event) => setSegmentText(event.target.value)} rows={2} dir='auto' className='mt-2 w-full rounded-xl border border-fuchsia-400/50 bg-black/40 px-3 py-2 text-sm text-white outline-none' />
+                        ) : (
+                          <p dir='auto' className='mt-1.5 text-sm font-medium leading-relaxed text-white'>{segment.text}</p>
+                        )}
+                        <p className='mt-1 text-[10px] text-slate-500'>
+                          {segment.asr_provider ?? 'asr'}
+                          {segment.confidence !== null ? ` · confidence ${(segment.confidence * 100).toFixed(0)}%` : ''}
+                          {segment.edit_count > 0 ? ` · ${segment.edit_count} correction${segment.edit_count === 1 ? '' : 's'}` : ''}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Translated cues, once translation has run. These are separate rows from the
+                    transcript: the transcript is what was recognised, a cue is what was produced. */}
+                {tab === 'transcript' && subs.length > 0 && (
+                  <div className='mt-4 space-y-2.5 border-t border-white/10 pt-4'>
                     {subs.length === 0 ? (
                       <p className='px-1 py-6 text-center text-xs leading-relaxed text-slate-500'>
                         No subtitle cues yet. The pipeline writes them after the transcription stage, so this stays empty until that stage has run.
                       </p>
                     ) : (
                       <>
-                        <p className='px-1 text-xs text-slate-500'>Edit any line and save it — the server stores the change and exports use your latest text.</p>
+                        <p className='px-1 text-xs text-slate-500'>Translated cues — edit any line and save it; exports use your latest text.</p>
                         {subs.map((cue) => (
                           <div key={cue.id} className='rounded-2xl border border-white/10 bg-white/[0.03] p-3.5'>
                             <div className='flex items-center justify-between'>
@@ -255,6 +395,13 @@ export default function ProjectDetail() {
                       </>
                     )}
                   </div>
+                )}
+
+                {tab === 'source' && project && (
+                  <SourceUploadPanel
+                    projectId={project.id}
+                    onUploaded={() => setTranscriptNotice('Source uploaded. Request a transcription to produce a transcript from it.')}
+                  />
                 )}
 
                 {tab === 'voice' && (

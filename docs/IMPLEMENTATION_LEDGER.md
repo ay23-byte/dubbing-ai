@@ -4,7 +4,7 @@ Single source of truth for requirement status. Vocabulary (`AGENTS.md` §3):
 `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `VERIFIED` · `BLOCKED` · `FAILED`.
 **`IMPLEMENTED` means code exists; `VERIFIED` means a test or executed check proves it.**
 
-Last updated: 2026-12-26 (Phase 02: Supabase Auth, workspaces/roles, RLS, private storage, 22 entities, 7 migrations, 207 web/API tests + 79 worker tests green locally).
+Last updated: 2026-12-26 (Phase 03: real media ingestion + ASR, transcript persistence/editing, resumable uploads; 228 web/API tests + 144 worker tests green locally).
 
 ## Summary
 
@@ -13,15 +13,16 @@ Last updated: 2026-12-26 (Phase 02: Supabase Auth, workspaces/roles, RLS, privat
 | FND (foundation) | 9 | 7 | 2 | 0 | 0 | 0 | 0 |
 | SEC (security) | 12 | 11 | 0 | 0 | 1 | 0 | 0 |
 | DAT (data) | 9 | 5 | 3 | 0 | 0 | 1 | 0 |
-| DUB (pipeline) | 16 | 0 | 0 | 1 | 7 | 8 | 0 |
+| DUB (pipeline) | 16 | 4 | 5 | 1 | 2 | 4 | 0 |
+| ASR (speech recognition) | 12 | 9 | 2 | 0 | 0 | 1 | 0 |
 | CON (consent) | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
 | VOI (voices) | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
 | BIL (billing) | 8 | 1 | 1 | 0 | 5 | 1 | 0 |
 | UI (product UX) | 10 | 4 | 0 | 0 | 6 | 0 | 0 |
 | OPS (operations) | 7 | 1 | 2 | 0 | 4 | 0 | 0 |
-| TST (test strategy) | 8 | 5 | 0 | 0 | 3 | 0 | 0 |
+| TST (testing) | 8 | 5 | 0 | 0 | 3 | 0 | 0 |
 | DOC (documentation) | 10 | 0 | 10 | 0 | 0 | 0 | 0 |
-| **Total** | 97 | 34 | 18 | 1 | 34 | 10 | 0 |
+| **Total** | 109 | 47 | 25 | 1 | 29 | 7 | 0 |
 
 ---
 
@@ -74,22 +75,35 @@ Last updated: 2026-12-26 (Phase 02: Supabase Auth, workspaces/roles, RLS, privat
 
 | ID | Requirement | Phase | Status | Evidence / note |
 |---|---|---|---|---|
-| DUB-001 | Ingest validates container/codec/duration/resolution/bitrate via ffprobe; duration never trusted from the client | P04 | `NOT_STARTED` | Defect D-22. |
-| DUB-002 | Audio extracted to 16 kHz mono PCM (ASR) and 48 kHz stereo (mixing) | P05 | `BLOCKED` | Needs worker runtime (D-1). |
-| DUB-003 | Real ASR with word-level timestamps (Whisper large-v3-turbo via faster-whisper) | P05 | `BLOCKED` | Canned transcript D-01. Licence approved (`ARCHITECTURE.md` §2.3). No GPU/model access in this environment. |
-| DUB-004 | Sentence/clause segmentation aligned to word timestamps | P05 | `BLOCKED` | Depends on DUB-003. |
+| DUB-001 | Ingest validates container/codec/duration/resolution/bitrate via ffprobe; duration never trusted from the client | P03 | `VERIFIED` | `worker/dubverse_worker/media/` — magic-number signatures, ffprobe CLI backend (production) with PyAV/libav* fallback (this environment), duration/size/audio-stream policy. Tests: `worker/tests/test_media_ingest.py` (19). CLI backend not executable here (no ffmpeg binary); PyAV path executed on real files. |
+| DUB-002 | Audio extracted to 16 kHz mono PCM (ASR) and 48 kHz stereo (mixing) | P03 | `IMPLEMENTED` | 16 kHz mono extraction verified end to end (`extract_audio`, loudnorm on the CLI path, measured RMS/peak gain on the PyAV path). 48 kHz stereo mixing for the dub is still outstanding (needs TTS/mux). |
+| DUB-003 | Real ASR with word-level timestamps (Whisper large-v3-turbo via faster-whisper) | P03 | `IMPLEMENTED` | Real recognition runs: `pocketsphinx` (executed here, measured WER in `docs/PHASE_03_ASR_EVALUATION.md`), `faster_whisper` and `hosted_whisper` adapters implemented and fail closed. Whisper weights are unreachable in this sandbox (huggingface.co blocked) → the Whisper path is code-complete but unmeasured here. |
+| DUB-004 | Sentence/clause segmentation aligned to word timestamps | P03 | `VERIFIED` | `worker/dubverse_worker/asr/segmenter.py` + tests: pause, punctuation, character and duration bounds; CJK segments join without spaces. |
 | DUB-005 | Context-aware MT with glossary (MADLAD-400 3B; NLLB forbidden — CC-BY-NC) | P05 | `BLOCKED` | Canned translations D-01. |
 | DUB-006 | TTS with target-speaker characteristics and length-aware fitting inside segment slots | P05 | `BLOCKED` | Chatterbox Multilingual V3 (MIT) candidate; needs consent for cloning (CON-*). |
 | DUB-007 | Voice cloning from consent-verified reference audio only | P06 | `BLOCKED` | Depends on CON-001 and D-4. |
 | DUB-008 | Background/music preserved under the dub (separation or licensed alternative) | P05 | `BLOCKED` | Demucs **weights are not MIT** → forbidden. Needs D-6. |
-| DUB-009 | Loudness normalised to −16 LUFS (EBU R128) two-pass; true-peak limited | P05 | `NOT_STARTED` | Verifiable with ffmpeg on fixtures. |
+| DUB-009 | Loudness normalised to −16 LUFS (EBU R128) two-pass; true-peak limited | P03 | `IMPLEMENTED` | Source extraction applies `loudnorm` on the ffmpeg path and a measured RMS/peak gain on the PyAV path (levels asserted in tests). Two-pass EBU R128 on the *dub* still requires ffmpeg + TTS. |
 | DUB-010 | Video muxed with dubbed audio (`-c:v copy`) + soft subtitles; output verified by ffprobe | P05 | `NOT_STARTED` | Defect D-03. |
-| DUB-011 | SRT/WebVTT generated from real speech timings, never from an even split | P05 | `NOT_STARTED` | Formatting logic exists and is tested; timing source is fake. |
-| DUB-012 | Provider adapter interface with declared licence/consent/cost metadata; fail closed when unconfigured | P05 | `NOT_STARTED` | Contract: `ARCHITECTURE.md` §2.2. |
-| DUB-013 | Durable queue + worker with leases, retries, backoff and cancellation | P05 | `BLOCKED` | Needs D-5. |
+| DUB-011 | SRT/WebVTT generated from real speech timings, never from an even split | P03 | `IMPLEMENTED` | Formatting was already tested; the timing source is now measured transcript timings (`transcript_segments.start_ms/end_ms`), not a split. Export path still reads translated cues, which need MT. |
+| DUB-012 | Provider adapter interface with declared licence/consent/cost metadata; fail closed when unconfigured | P03 | `VERIFIED` | `asr/registry.py` + `asr/adapters` protocols; unknown provider, missing model, missing key and missing spend cap each raise `PROVIDER_NOT_CONFIGURED` before any audio is read (tests). |
+| DUB-013 | Durable queue + worker with leases, retries, backoff and cancellation | P03 | `VERIFIED` | Queue now targets the shipped `dubbing_jobs` table (the previous `jobs` name was unreachable), claims with `FOR UPDATE SKIP LOCKED`, releases a job without consuming a retry when a deployment cannot run the stage. Tests: `worker/tests/test_queue.py`, `test_worker.py`. |
 | DUB-014 | Idempotent stage execution (safe re-run, no duplicate artefacts/charges) | P05 | `NOT_STARTED` | |
-| DUB-015 | Quality metrics are measured (ASR confidence, length deviation, LUFS, mux check), never invented | P05 | `NOT_STARTED` | Defect D-04. |
+| DUB-015 | Quality metrics are measured (ASR confidence, length deviation, LUFS, mux check), never invented | P03 | `IMPLEMENTED` | Real-time factor, WER/CER, word counts, silent ratio and timestamp invariants are measured by `asr/evaluate.py` and persisted per run. Length deviation and mux check still depend on TTS/mux. |
 | DUB-016 | Model registry with verified licences, pinned revisions and hardware requirements | P05 | `IN_PROGRESS` | Registry drafted with licences verified 2026-12-26 (`ARCHITECTURE.md` §2.3); revisions pinned at integration time. |
+| ASR-001 | Provider-independent ASR interface; the pipeline never sees a vendor wire format | P03 | `VERIFIED` | `asr/types.py` (`AsrWord`/`AsrSegment`/`AsrResult`), `asr/adapter.py`; three engines behind one contract. |
+| ASR-002 | No ASR output without a configured, runnable engine (fail closed) | P03 | `VERIFIED` | `asr/registry.py`, `transcribe_job.py` release path, `worker/tests/test_transcribe_job.py`; API returns 503 `FEATURE_NOT_CONFIGURED` when nothing is configured. |
+| ASR-003 | Automatic language detection and manual override | P03 | `IMPLEMENTED` | Detection comes from the engine (faster-whisper `info.language`, hosted `verbose_json`); override is a request field. Only the English engine is executable here, so Hindi/Japanese/Spanish detection is unmeasured (`docs/PHASE_03_ASR_EVALUATION.md`). |
+| ASR-004 | Silence, noise and music handled without inventing speech | P03 | `VERIFIED` | Energy VAD with adaptive noise floor; a silent file yields zero segments and no model call; white noise yields zero segments (measured). |
+| ASR-005 | Long audio chunked at silence with timestamp reconciliation | P03 | `VERIFIED` | `asr/chunking.py`; forced multi-chunk run on a real recording keeps timestamps monotonic and duplicates no seam words (tests + evaluation artifact). |
+| ASR-006 | Word-level timestamps persisted with each segment | P03 | `VERIFIED` | `transcript_segments.words` jsonb; the writer refuses rows whose words are not a JSON array (constraint) and the store test asserts JSON, not `repr`. |
+| ASR-007 | Speaker diarization with a licensed model, labels only | P03 | `IMPLEMENTED` | Clustered MFCC diarizer (no external weights) measured on a two-speaker construction: purity 0.667; pyannote adapter gated and fails closed. No identity inference anywhere. |
+| ASR-008 | Transcript segments persisted with provenance, replacing the old transcript | P03 | `VERIFIED` | Migration 0008 (`transcription_runs`, provenance columns), `worker/dubverse_worker/transcripts.py` (transactional replace), API tests. |
+| ASR-009 | Transcript editing and regeneration through the API | P03 | `VERIFIED` | `PATCH /api/workspace/transcript` marks `source = 'edited'` + audit row; `POST /api/workspace/transcript/regenerate` queues a job. 21 API tests. |
+| ASR-010 | WER/CER measured on authorised recordings in English, Hindi, Hinglish, Japanese, Spanish | P03 | `BLOCKED` | English measured (3 scored items). Hindi/Hinglish/Japanese/Spanish **not executable here**: no multilingual weights reachable (huggingface.co blocked), PocketSphinx is en-US only, hosted Whisper needs a key + authorised spend cap. Harness rows exist and run unchanged once an engine is configured. |
+| ASR-011 | Resumable uploads with progress | P03 | `VERIFIED` | `upload_sessions` state machine, signed upload target, monotonic progress, resume token, size-verified completion that registers the asset. API tests. |
+| ASR-012 | No hardcoded transcript can be returned in production | P03 | `VERIFIED` | No table, handler or component can create transcript text; `tests/simulation-debt.test.ts` guard + transcript API tests; `subtitles` POST remains 405. |
+
 
 ## CON — Consent & provenance for voice cloning
 

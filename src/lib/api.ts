@@ -33,7 +33,7 @@ export class ApiError extends Error {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   auth?: boolean;
 }
@@ -218,6 +218,72 @@ export interface SystemStatus {
   capabilities: Capabilities;
 }
 
+// --------------------------------------------------------------------------- transcripts (Phase 03)
+
+export interface TranscriptWord {
+  text: string;
+  start: number;
+  end: number;
+  confidence?: number;
+}
+
+export interface TranscriptSegment {
+  id: number;
+  sequence: number;
+  start_ms: number;
+  end_ms: number;
+  text: string;
+  language: string;
+  confidence: number | null;
+  speaker_label: string | null;
+  words: TranscriptWord[];
+  /** `asr` means the recogniser wrote it; `edited` means a human corrected it afterwards. */
+  source: 'asr' | 'edited';
+  asr_provider: string | null;
+  asr_model: string | null;
+  edit_count: number;
+  edited_at: string | null;
+}
+
+export interface TranscriptionRun {
+  id: number;
+  status: 'queued' | 'running' | 'succeeded' | 'empty' | 'failed';
+  provider: string | null;
+  model: string | null;
+  language: string | null;
+  language_probability: number | null;
+  chunks: number;
+  segment_count: number;
+  word_count: number;
+  realtime_factor: number | null;
+  vad_detector: string | null;
+  silent_ratio: number | null;
+  error_code: string | null;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface Transcript {
+  project_id: number;
+  segments: TranscriptSegment[];
+  latest_run: TranscriptionRun | null;
+  has_edits: boolean;
+}
+
+export interface UploadSession {
+  id: string;
+  project_id: number;
+  object_key: string;
+  filename: string;
+  declared_mime: string;
+  declared_bytes: number;
+  received_bytes: number;
+  status: 'open' | 'completed' | 'aborted' | 'failed';
+  expires_at: string;
+  created_at: string;
+  upload?: { method: 'PUT'; url: string | null; headers: Record<string, string>; resumable: boolean };
+}
+
 // --------------------------------------------------------------------------- endpoints
 
 export const api = {
@@ -260,6 +326,34 @@ export const api = {
   updateSubtitle: (body: { id: number; translated_text?: string; start_time?: number; end_time?: number }) =>
     request<Subtitle>('/api/subtitles', { method: 'PUT', body }),
   deleteSubtitle: (id: number) => request<{ ok: boolean }>(`/api/subtitles?id=${id}`, { method: 'DELETE' }),
+
+  getTranscript: (projectId: number | string, includeRuns = true) =>
+    request<Transcript>(
+      `/api/workspace/transcript?project_id=${encodeURIComponent(String(projectId))}` +
+        (includeRuns ? '&include_runs=true' : ''),
+    ),
+  editTranscriptSegment: (body: { project_id: number; segment_id: number; text: string }) =>
+    request<{ segment: TranscriptSegment; changed: boolean }>('/api/workspace/transcript', {
+      method: 'PATCH',
+      body,
+    }),
+  regenerateTranscript: (body: { project_id: number; language?: string; diarize?: boolean }) =>
+    request<{ job: { id: string; status: string; created_at: string }; message: string }>(
+      '/api/workspace/transcript/regenerate',
+      { method: 'POST', body },
+    ),
+
+  createUpload: (body: { project_id: number; filename: string; mime_type?: string; bytes: number }) =>
+    request<UploadSession>('/api/media/uploads', { method: 'POST', body }),
+  reportUploadProgress: (body: { session_id: string; received_bytes: number; checksum_sha256?: string }) =>
+    request<UploadSession>('/api/media/uploads', { method: 'PUT', body }),
+  getUploadSession: (sessionId: string) =>
+    request<UploadSession>(`/api/media/uploads?session_id=${encodeURIComponent(sessionId)}`),
+  completeUpload: (body: { session_id: string; bytes: number; detected_mime?: string }) =>
+    request<{ session: UploadSession; asset: { id: string; project_id: number | null; bytes: number | null }; next: string }>(
+      '/api/media/uploads/complete',
+      { method: 'POST', body },
+    ),
 
   createCheckoutSession: (body: { kind: 'plan' | 'pack'; item_id: number; billing_cycle?: 'monthly' | 'yearly' }) =>
     request<{ url: string }>('/api/billing/checkout', { method: 'POST', body }),

@@ -53,34 +53,64 @@ def _evaluate(name: str, required: bool, probe: Callable[[], str]) -> Check:
         return Check(name=name, required=required, ok=False, detail=str(error) or type(error).__name__)
 
 
+def metered_stages(config: WorkerConfig) -> list[str]:
+    """Which configured stages bill per call (delegates to the config module's single definition)."""
+    from .config import metered_stages as configured_metered_stages
+
+    return configured_metered_stages(config.providers)
+
+
 def evaluate_readiness(
     config: WorkerConfig,
     *,
     database_probe: Callable[[], str],
     ffmpeg_probe: Callable[[], str],
+    asr_probe: Callable[[], str] | None = None,
 ) -> ReadinessReport:
-    """Run the dependency probes. `database_probe` and `ffmpeg_probe` are injected so this stays
-    testable without a database or the binaries; production passes the real ones."""
+    """Run the dependency probes. Probes are injected so this stays testable without a database, the
+    binaries or a model; production passes the real ones.
 
-    def providers() -> str:
+    `asr` is required: transcription is the one stage that can run alone, so a worker that cannot
+    transcribe has nothing to do. `pipeline` is *informational* — it reports whether a **full** dubbing
+    job could run (asr + mt + tts), which is what keeps "no simulated processing" honest without
+    blocking transcription-only work.
+    """
+
+    def asr() -> str:
+        if asr_probe is not None:
+            return asr_probe()
+        name = (config.providers.get("asr") or "").strip()
+        if not name:
+            raise RuntimeError("ASR_PROVIDER is not set — no transcript can be produced")
+        return f"asr={name}"
+
+    def pipeline() -> str:
         missing = [stage for stage in ("asr", "mt", "tts") if not config.providers.get(stage)]
         if missing:
             raise RuntimeError(
-                "no provider configured for: " + ", ".join(missing) + " — jobs cannot be processed"
+                "full dubbing is unavailable, no provider configured for: " + ", ".join(missing)
             )
         configured = ", ".join(f"{stage}={config.providers[stage]}" for stage in ("asr", "mt", "tts"))
         return "all stages configured: " + configured
 
     def spend_cap() -> str:
-        if config.spend_cap_usd <= 0:
-            raise RuntimeError("MONTHLY_SPEND_CAP_USD is 0 — metered providers must stay disabled (rule R7)")
-        return f"hard cap ${config.spend_cap_usd:.2f}/month"
+        metered = metered_stages(config)
+        if metered and config.spend_cap_usd <= 0:
+            raise RuntimeError(
+                "MONTHLY_SPEND_CAP_USD is 0 while metered stages are configured ("
+                + ", ".join(metered)
+                + ") — set a hard cap before enabling them (rule R7)"
+            )
+        if not metered:
+            return "no metered provider configured; cap not required"
+        return f"hard cap ${config.spend_cap_usd:.2f}/month for {', '.join(metered)}"
 
     return ReadinessReport(
         checks=(
             _evaluate("database", True, database_probe),
             _evaluate("ffmpeg", True, ffmpeg_probe),
-            _evaluate("providers", True, providers),
+            _evaluate("asr", True, asr),
             _evaluate("spend_cap", True, spend_cap),
+            _evaluate("pipeline", False, pipeline),
         )
     )

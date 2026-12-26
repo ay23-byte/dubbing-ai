@@ -19,10 +19,12 @@ from typing import Any, Protocol
 
 from .errors import QueueError
 
+#: The queue lives in `dubbing_jobs` (migration 0003). The owner's email is recovered from
+#: `profiles` by scalar subquery rather than duplicated on the job row: one source of truth for identity.
 CLAIM_SQL = """
 WITH candidate AS (
     SELECT id
-      FROM jobs
+      FROM dubbing_jobs
      WHERE status = 'queued'
        AND attempts < %(max_attempts)s
        AND (leased_until IS NULL OR leased_until < now())
@@ -30,7 +32,7 @@ WITH candidate AS (
      FOR UPDATE SKIP LOCKED
      LIMIT 1
 )
-UPDATE jobs AS job
+UPDATE dubbing_jobs AS job
    SET status = 'running',
        worker_id = %(worker_id)s,
        attempts = job.attempts + 1,
@@ -38,11 +40,20 @@ UPDATE jobs AS job
        updated_at = now()
   FROM candidate
  WHERE job.id = candidate.id
-RETURNING job.id, job.project_id, job.owner_email, job.correlation_id, job.attempts, job.payload;
+RETURNING job.id, job.project_id,
+          coalesce((select p.email from profiles p where p.id = job.created_by), '') AS owner_email,
+          job.correlation_id, job.attempts, job.payload, job.kind;
 """
 
+#: Same claim, restricted to transcription-only jobs. Separate so the two job kinds cannot starve or
+#: steal each other's work.
+CLAIM_TRANSCRIBE_SQL = CLAIM_SQL.replace(
+    "WHERE status = 'queued'",
+    "WHERE status = 'queued'\n       AND kind = 'transcribe'",
+)
+
 COMPLETE_SQL = """
-UPDATE jobs
+UPDATE dubbing_jobs
    SET status = 'succeeded', progress = 100, stage = 'completed',
        leased_until = NULL, error_code = NULL, error_message = NULL, updated_at = now()
  WHERE id = %(job_id)s
@@ -50,7 +61,7 @@ RETURNING id;
 """
 
 FAIL_SQL = """
-UPDATE jobs
+UPDATE dubbing_jobs
    SET status = CASE WHEN attempts >= %(max_attempts)s THEN 'failed' ELSE 'queued' END,
        leased_until = NULL,
        error_code = %(error_code)s,
@@ -62,7 +73,7 @@ RETURNING id, status, attempts;
 """
 
 PROGRESS_SQL = """
-UPDATE jobs
+UPDATE dubbing_jobs
    SET stage = %(stage)s, progress = %(progress)s, leased_until = now() + make_interval(secs => %(lease_seconds)s),
        updated_at = now()
  WHERE id = %(job_id)s AND worker_id = %(worker_id)s
@@ -74,7 +85,22 @@ INSERT INTO job_events (job_id, correlation_id, stage, level, message, data)
 VALUES (%(job_id)s, %(correlation_id)s, %(stage)s, %(level)s, %(message)s, %(data)s::jsonb);
 """
 
-QUEUE_READY_SQL = "SELECT to_regclass('public.jobs') IS NOT NULL AS present;"
+RELEASE_SQL = """
+UPDATE dubbing_jobs
+   SET status = 'queued',
+       stage = %(stage)s,
+       leased_until = NULL,
+       error_code = %(error_code)s,
+       error_message = %(error_message)s,
+       -- The claim incremented attempts; a release must not consume a retry, because nothing was
+       -- attempted: the deployment simply cannot run this stage yet (rule R3).
+       attempts = GREATEST(attempts - 1, 0),
+       updated_at = now()
+ WHERE id = %(job_id)s
+RETURNING id, attempts;
+"""
+
+QUEUE_READY_SQL = "SELECT to_regclass('public.dubbing_jobs') IS NOT NULL AS present;"
 
 
 @dataclass(frozen=True)
@@ -85,6 +111,7 @@ class QueuedJob:
     correlation_id: str
     attempts: int
     payload: dict[str, Any]
+    kind: str = "dub"
 
 
 class JobQueue(Protocol):
@@ -130,13 +157,13 @@ class PostgresQueue:
     def ready(self) -> str:
         row = self._execute(QUEUE_READY_SQL, {})
         if not row or not row[0]:
-            raise QueueError("the jobs table is missing — apply db/migrations (see docs/DEPLOYMENT.md)")
+            raise QueueError("the dubbing_jobs table is missing — apply db/migrations (see docs/DEPLOYMENT.md)")
         return "jobs table present"
 
     # ---------------------------------------------------------------- lifecycle
-    def claim(self) -> QueuedJob | None:
+    def claim(self, kind: str | None = None) -> QueuedJob | None:
         row = self._execute(
-            CLAIM_SQL,
+            CLAIM_TRANSCRIBE_SQL if kind == "transcribe" else CLAIM_SQL,
             {"worker_id": self.worker_id, "lease_seconds": self.lease_seconds, "max_attempts": self.max_attempts},
         )
         if row is None:
@@ -151,6 +178,7 @@ class PostgresQueue:
             correlation_id=str(row[3]),
             attempts=int(row[4]),
             payload=dict(payload),
+            kind=str(row[6] or "dub"),
         )
 
     def progress(self, job: QueuedJob, *, stage: str, percent: int) -> None:
@@ -186,6 +214,25 @@ class PostgresQueue:
         )
         status = str(row[1]) if row else "failed"
         self.event(job, stage=stage, level="error", message=message, code=code)
+        return status
+
+    def release(self, job: QueuedJob, *, stage: str, code: str, message: str) -> str:
+        """Put a job back in the queue without consuming a retry.
+
+        Used when the deployment cannot run a stage at all (no provider configured, no model on disk).
+        The job is not at fault, so it must not burn `attempts`; it waits (rule R3).
+        """
+        row = self._execute(
+            RELEASE_SQL,
+            {
+                "job_id": job.id,
+                "stage": stage,
+                "error_code": code,
+                "error_message": message[:1000],
+            },
+        )
+        status = "queued" if row else "unknown"
+        self.event(job, stage=stage, level="warn", message=message, code=code)
         return status
 
     def event(self, job: QueuedJob, *, stage: str, level: str, message: str, code: str | None = None) -> None:

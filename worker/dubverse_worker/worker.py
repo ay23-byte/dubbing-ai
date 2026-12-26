@@ -42,12 +42,18 @@ class WorkerLoop:
         readiness: Callable[[], ReadinessReport],
         logger,
         sleep: Callable[[float], None] | None = None,
+        transcribe_factory: Callable[[], object] | None = None,
+        can_dub: Callable[[], bool] | None = None,
     ) -> None:
         self.config = config
         self.queue = queue
         self.pipeline_factory = pipeline_factory
         self.readiness = readiness
         self.log = logger
+        # Phase 03: transcription jobs run on a worker that only has ASR. Anything that needs the full
+        # pipeline is released (not failed) when this deployment cannot dub (rule R3).
+        self.transcribe_factory = transcribe_factory
+        self.can_dub = can_dub or (lambda: True)
         self.state = LoopState()
         self._sleep = sleep
         self._stop = threading.Event()
@@ -90,6 +96,41 @@ class WorkerLoop:
             projectId=job.project_id,
             attempts=job.attempts,
         )
+
+        from .transcribe_job import is_transcribe_job
+
+        if is_transcribe_job(job) or not self.can_dub():
+            if is_transcribe_job(job) and self.transcribe_factory is None:
+                self.queue.fail(
+                    job,
+                    stage="transcribe",
+                    code="TRANSCRIBE_RUNNER_MISSING",
+                    message="this worker has no transcription runner configured",
+                )
+                self.state.failed += 1
+                return True
+
+            if not is_transcribe_job(job):
+                # A dubbing job on a worker that cannot translate/synthesize: put it back, queue intact.
+                release = getattr(self.queue, "release", None)
+                if callable(release):
+                    release(
+                        job,
+                        stage="pipeline",
+                        code="PROVIDER_NOT_CONFIGURED",
+                        message="this worker has no translation/synthesis provider; the job stays queued",
+                    )
+                self.state.skipped_unready += 1
+                return True
+
+            runner = self.transcribe_factory()
+            try:
+                runner.run(job, queue=self.queue)
+            except Exception:
+                self.state.failed += 1
+            else:
+                self.state.completed += 1
+            return True
 
         pipeline = self.pipeline_factory()
         result = run_job(job, queue=self.queue, pipeline=pipeline, log=self.log)

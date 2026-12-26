@@ -2,13 +2,14 @@
 
 Ten phases. Each phase has **entry criteria**, a **scope**, and **exit criteria** that must be met
 and evidenced before the next phase starts. Requirement IDs refer to `docs/IMPLEMENTATION_LEDGER.md`.
-Status of the roadmap itself: **P01 in progress**, P02–P10 `NOT_STARTED`.
+Status of the roadmap itself: **P01–P03 done**, P04 and P05 partially delivered (media ingest, validation and speech recognition have shipped; remote-URL ingestion, quotas, MT, TTS, separation and mux have not), P06–P10 `NOT_STARTED`. Per-requirement status is in
+`docs/IMPLEMENTATION_LEDGER.md`; the Phase 03 evidence is `docs/PHASE_03_REPORT.md`.
 
 Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a decision or external access
 
 ---
 
-## P01 · Audit, baseline & engineering guardrails — 🟡
+## P01 · Audit, baseline & engineering guardrails — ✅
 
 * **Why first:** every later phase needs a trustworthy gate and an accurate map of what is fake.
 * **Scope:** full source audit; defect register with evidence; requirement registry; CI that runs
@@ -17,7 +18,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
   exist with requirement IDs; no production code changed for behaviour (this phase is non-destructive).
 * **Outcome reference:** `docs/AUDIT_PHASE_01.md`.
 
-## P02 · Containment: remove deception and close the open door — ⬜
+## P02 · Containment: remove deception and close the open door — ✅
 
 * **Entry:** P01 exit met.
 * **Scope (all S1/S2 defects that are provider-independent):**
@@ -37,7 +38,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
   change credits; security tests in `tests/security/` pass.
 * **Risk if skipped:** shipping a "dubbing" product that emits nothing while charging for it.
 
-## P03 · Data layer, identity & tenancy — ⬜
+## P03 · Data layer, identity & tenancy — ✅
 
 * **Entry:** P02 done; decision **D-3** (Supabase + RLS vs. own Postgres/auth) taken.
 * **Scope:** versioned migrations for the schema in `ARCHITECTURE.md` §3; RLS policies per table;
@@ -46,7 +47,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
 * **Exit criteria:** `supabase db reset` (or equivalent) reproduces the schema from zero on CI;
   RLS tests prove cross-tenant reads/writes fail; ledger balance is derived, never stored.
 
-## P04 · Media ingest & validation — ⬜
+## P04 · Media ingest & validation — 🟡
 
 * **Entry:** P03 done.
 * **Scope:** presigned direct-to-storage uploads (no base64 in JSON), private buckets + signed
@@ -55,8 +56,13 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
   (`UI-004`, `DUB-001`, `SEC-006`, `SEC-008`, `SEC-011`).
 * **Exit criteria:** integration test uploads a real fixture video, gets a private object, and the
   API rejects oversized/wrong-MIME/SSRF inputs; duration comes from ffprobe, never from the client.
+* **Delivered:** resumable upload sessions with a signed direct-to-storage target and monotonic
+  progress; signature/codec/duration/size validation on the worker (never from the client);
+  sandboxed decode to 16 kHz mono; private buckets with ownership-checked reads.
+* **Not delivered:** per-user quotas, remote-URL ingestion (SSRF allow-list), and a
+  committed fixture *video* (only audio fixtures exist, because no encoder is available here).
 
-## P05 · Dubbing pipeline core — ⬜ ⛔ (decision D-1/D-2)
+## P05 · Dubbing pipeline core — 🟡 ⛔ (decision D-1/D-2)
 
 * **Entry:** P04 done **and** compute topology + provider budget authorized (rules R7/R8).
 * **Scope:** worker runtime with ffmpeg; queue with leases, retries, idempotency; ASR with word
@@ -66,6 +72,12 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
 * **Exit criteria:** one real fixture video produces a real dubbed MP4 in the target language,
   verified by ffprobe + human spot check, with `job_events` showing every stage; a 5-minute video
   completes inside the SLO; cost per minute measured and recorded.
+* **Delivered (ASR half only):** VAD, chunked recognition with timestamp reconciliation, sentence
+  segmentation, clustering diarization, transcript persistence/editing/regeneration, three ASR
+  adapters and a measured evaluation harness. English executes; Hindi/Hinglish/Japanese/Spanish
+  are blocked on multilingual weights (`docs/PHASE_03_ASR_EVALUATION.md`).
+* **Not delivered:** MT, TTS, separation, mux, subtitle generation from real timings, and an
+  end-to-end dubbed artefact — exit criteria above are therefore unmet.
 
 ## P06 · Voices, consent & provenance — ⬜
 

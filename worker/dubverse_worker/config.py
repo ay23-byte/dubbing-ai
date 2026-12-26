@@ -27,6 +27,10 @@ SECRET_ENV_NAMES = (
 
 STAGES = ("asr", "mt", "tts", "separation")
 
+#: ASR engines that run on our own hardware at no per-call cost. Everything else — and every MT/TTS
+#: provider — is treated as metered, so naming one requires a hard spend cap (rule R7).
+UNMETERED_ASR_PROVIDERS = frozenset({"pocketsphinx", "faster_whisper"})
+
 
 def _int(env: dict, key: str, default: int, problems: list[str], *, minimum: int, maximum: int) -> int:
     raw = env.get(key)
@@ -90,6 +94,18 @@ class WorkerConfig:
         return {stage: (self.providers.get(stage) or "unconfigured") for stage in STAGES}
 
 
+def metered_stages(providers: dict[str, str]) -> list[str]:
+    """Which named stages bill per call. Local ASR engines do not; anything unrecognised does."""
+    stages: list[str] = []
+    asr = (providers.get("asr") or "").strip()
+    if asr and asr not in UNMETERED_ASR_PROVIDERS:
+        stages.append("asr")
+    for stage in ("mt", "tts"):
+        if (providers.get(stage) or "").strip():
+            stages.append(stage)
+    return stages
+
+
 def load_config(env: dict | None = None) -> WorkerConfig:
     """Validate the environment once, at startup. Raises `ConfigError` listing every problem."""
     source = dict(os.environ if env is None else env)
@@ -118,10 +134,12 @@ def load_config(env: dict | None = None) -> WorkerConfig:
         log_level = "warn"
 
     spend_cap = _float(source, "MONTHLY_SPEND_CAP_USD", 0.0, problems, minimum=0.0, maximum=1_000_000.0)
-    if spend_cap == 0.0 and any(providers[stage] for stage in ("asr", "mt", "tts")):
+    metered = metered_stages(providers)
+    if spend_cap == 0.0 and metered:
         problems.append(
-            "MONTHLY_SPEND_CAP_USD is 0 while metered providers are named — set a hard cap before "
-            "enabling them (rule R7, docs/DEPLOYMENT.md §5)"
+            "MONTHLY_SPEND_CAP_USD is 0 while metered providers are named ("
+            + ", ".join(metered)
+            + ") — set a hard cap before enabling them (rule R7, docs/DEPLOYMENT.md §5)"
         )
 
     config = WorkerConfig(
