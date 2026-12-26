@@ -17,7 +17,15 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse } from 'yaml';
+let parse;
+try {
+  ({ parse } = await import('yaml'));
+} catch {
+  console.error(
+    '[containers] the `yaml` package is not installed — run `npm ci` first (CI does this before validating)',
+  );
+  process.exit(1);
+}
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const problems = [];
