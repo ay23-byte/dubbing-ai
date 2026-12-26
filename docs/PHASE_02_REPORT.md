@@ -104,6 +104,21 @@ $ cd worker && .venv/bin/python -m ruff check .      All checks passed!
 $ cd worker && .venv/bin/python -m pytest tests      79 passed
 ```
 
+### 2.6 Live probes against the running API
+
+`npm run dev:api` (no Supabase credentials configured — the honest "unconfigured" case):
+
+```
+GET /api/health            200 {"status":"ok",…}
+GET /api/ready             503 {"status":"not_ready",… "database":{"ok":false,…}}
+GET /api/workspaces        503 {"error":{"code":"FEATURE_NOT_CONFIGURED","message":"Authentication is not configured on this deployment."}}
+GET /api/auth/session      503 same
+GET /api/media/signed-url  405 GET is not allowed on this resource
+```
+
+The new routes load and fail **closed**: with no identity provider they refuse to answer rather than
+invent a user, and the method matrix is enforced before authentication is reached.
+
 ## 3. Security decisions worth reviewing
 
 1. **Two authorization layers, both mandatory.** Handlers resolve the caller's role from
