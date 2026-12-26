@@ -10,38 +10,38 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: 'ci-${{ github.workflow }}-${{ github.ref }}'
   cancel-in-progress: true
 
 jobs:
   verify:
-    name: Typecheck · Lint ratchet · Tests · Build
+    name: 'Typecheck, lint ratchet, tests, build'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout
+      - name: 'Checkout'
         uses: actions/checkout@v4
 
-      - name: Use Node.js 22
+      - name: 'Use Node.js 22'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
 
-      - name: Install (lockfile-exact)
+      - name: 'Install (lockfile-exact)'
         run: npm ci
 
-      - name: Typecheck (app + tests)
+      - name: 'Typecheck app and tests'
         run: npm run typecheck
 
-      - name: Lint (ratchet: debt may only shrink)
+      - name: 'Lint ratchet (debt may only shrink)'
         run: npm run lint:gate
 
-      - name: Tests
+      - name: 'Tests'
         run: npm test
 
-      - name: Production build
-        run: npm run build
-
-      - name: Assert no simulated output added
+      - name: 'Guard against new simulated output'
         run: npx vitest run tests/simulation-debt.test.ts
+
+      - name: 'Production build'
+        run: npm run build
