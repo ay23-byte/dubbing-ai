@@ -1,0 +1,207 @@
+{
+  "generated_by": "worker/dubverse_worker/mt/export_capabilities.py",
+  "note": "Do not edit by hand: this file is generated from the worker's capability registry, and `tests/test_mt_engine.py` fails if it drifts (`tests/test_mt_evaluate.py`).",
+  "languages": [
+    {
+      "code": "en",
+      "english_name": "English",
+      "script": "latin"
+    },
+    {
+      "code": "hi",
+      "english_name": "Hindi",
+      "script": "devanagari"
+    },
+    {
+      "code": "hi-Latn",
+      "english_name": "Hinglish",
+      "script": "latin"
+    },
+    {
+      "code": "ja",
+      "english_name": "Japanese",
+      "script": "han"
+    },
+    {
+      "code": "es",
+      "english_name": "Spanish",
+      "script": "latin"
+    },
+    {
+      "code": "fr",
+      "english_name": "French",
+      "script": "latin"
+    },
+    {
+      "code": "de",
+      "english_name": "German",
+      "script": "latin"
+    },
+    {
+      "code": "ko",
+      "english_name": "Korean",
+      "script": "hangul"
+    },
+    {
+      "code": "ar",
+      "english_name": "Arabic",
+      "script": "arabic"
+    },
+    {
+      "code": "pt",
+      "english_name": "Portuguese",
+      "script": "latin"
+    },
+    {
+      "code": "bn",
+      "english_name": "Bengali",
+      "script": "bengali"
+    },
+    {
+      "code": "ta",
+      "english_name": "Tamil",
+      "script": "tamil"
+    },
+    {
+      "code": "te",
+      "english_name": "Telugu",
+      "script": "telugu"
+    }
+  ],
+  "tones": [
+    "neutral",
+    "formal",
+    "casual",
+    "educational",
+    "documentary"
+  ],
+  "providers": {
+    "deepl": {
+      "languages": [
+        "ar",
+        "de",
+        "en",
+        "es",
+        "fr",
+        "hi",
+        "ja",
+        "ko",
+        "pt"
+      ],
+      "tones": [
+        "casual",
+        "formal",
+        "neutral"
+      ],
+      "max_segments_per_request": 50,
+      "supports_glossary": true
+    },
+    "gemini": {
+      "languages": [
+        "ar",
+        "bn",
+        "de",
+        "en",
+        "es",
+        "fr",
+        "hi",
+        "hi-Latn",
+        "ja",
+        "ko",
+        "pt",
+        "ta",
+        "te"
+      ],
+      "tones": [
+        "casual",
+        "documentary",
+        "educational",
+        "formal",
+        "neutral"
+      ],
+      "max_segments_per_request": 60,
+      "supports_glossary": true
+    },
+    "google_cloud": {
+      "languages": [
+        "ar",
+        "bn",
+        "de",
+        "en",
+        "es",
+        "fr",
+        "hi",
+        "hi-Latn",
+        "ja",
+        "ko",
+        "pt",
+        "ta",
+        "te"
+      ],
+      "tones": [
+        "neutral"
+      ],
+      "max_segments_per_request": 100,
+      "supports_glossary": false
+    },
+    "madlad": {
+      "languages": [
+        "ar",
+        "bn",
+        "de",
+        "en",
+        "es",
+        "fr",
+        "hi",
+        "hi-Latn",
+        "ja",
+        "ko",
+        "pt",
+        "ta",
+        "te"
+      ],
+      "tones": [
+        "neutral"
+      ],
+      "max_segments_per_request": 8,
+      "supports_glossary": false
+    },
+    "openai": {
+      "languages": [
+        "ar",
+        "bn",
+        "de",
+        "en",
+        "es",
+        "fr",
+        "hi",
+        "hi-Latn",
+        "ja",
+        "ko",
+        "pt",
+        "ta",
+        "te"
+      ],
+      "tones": [
+        "casual",
+        "documentary",
+        "educational",
+        "formal",
+        "neutral"
+      ],
+      "max_segments_per_request": 60,
+      "supports_glossary": true
+    },
+    "script_variant": {
+      "languages": [
+        "hi",
+        "hi-Latn"
+      ],
+      "tones": [
+        "neutral"
+      ],
+      "max_segments_per_request": 200,
+      "supports_glossary": false
+    }
+  }
+}

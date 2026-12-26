@@ -44,6 +44,7 @@ class WorkerLoop:
         sleep: Callable[[float], None] | None = None,
         transcribe_factory: Callable[[], object] | None = None,
         can_dub: Callable[[], bool] | None = None,
+        translate_factory: Callable[[], object] | None = None,
     ) -> None:
         self.config = config
         self.queue = queue
@@ -54,6 +55,9 @@ class WorkerLoop:
         # pipeline is released (not failed) when this deployment cannot dub (rule R3).
         self.transcribe_factory = transcribe_factory
         self.can_dub = can_dub or (lambda: True)
+        # Phase 04: translation jobs run on their own runner so a worker with MT but no ASR/TTS can
+        # still translate an existing transcript.
+        self.translate_factory = translate_factory
         self.state = LoopState()
         self._sleep = sleep
         self._stop = threading.Event()
@@ -71,18 +75,32 @@ class WorkerLoop:
     def run_once(self) -> bool:
         """One iteration. Returns True when a job was claimed."""
         report = self.readiness()
+        claim_kind: str | None = None
         if not report.ready:
-            self.state.skipped_unready += 1
-            log_event(
-                self.log,
-                "warn",
-                "worker.not_ready",
-                failures=[check.name for check in report.blocking_failures],
-                details=[check.detail for check in report.blocking_failures],
+            mt_check = report.check("mt")
+            translatable = (
+                self.translate_factory is not None
+                and mt_check is not None
+                and mt_check.ok
+                and all(
+                    failure.name == "asr" for failure in report.blocking_failures
+                )
             )
-            return False
+            if not translatable:
+                self.state.skipped_unready += 1
+                log_event(
+                    self.log,
+                    "warn",
+                    "worker.not_ready",
+                    failures=[check.name for check in report.blocking_failures],
+                    details=[check.detail for check in report.blocking_failures],
+                )
+                return False
+            # Translation does not need ASR: this worker only claims `translate` jobs, and the typed
+            # claim is what keeps it from stealing transcription work it cannot finish.
+            claim_kind = "translate"
 
-        job = self.queue.claim()
+        job = self.queue.claim(claim_kind)
         if job is None:
             return False
 
@@ -98,6 +116,31 @@ class WorkerLoop:
         )
 
         from .transcribe_job import is_transcribe_job
+        from .translate_job import is_translate_job
+
+        if is_translate_job(job):
+            if self.translate_factory is None:
+                self.queue.fail(
+                    job,
+                    stage="translate",
+                    code="TRANSLATE_RUNNER_MISSING",
+                    message="this worker has no translation runner configured",
+                )
+                self.state.failed += 1
+                return True
+            from .errors import ProviderNotConfigured
+
+            try:
+                runner = self.translate_factory()
+                runner.run(job, queue=self.queue)
+            except ProviderNotConfigured:
+                # The job was released by the runner; nothing was attempted and no retry was burned.
+                self.state.skipped_unready += 1
+            except Exception:
+                self.state.failed += 1
+            else:
+                self.state.completed += 1
+            return True
 
         if is_transcribe_job(job) or not self.can_dub():
             if is_transcribe_job(job) and self.transcribe_factory is None:

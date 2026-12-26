@@ -35,6 +35,10 @@ class ReadinessReport:
     def ready(self) -> bool:
         return all(check.ok for check in self.checks if check.required)
 
+    def check(self, name: str) -> Check | None:
+        """Look one probe up by name: the dispatcher needs to know *which* capability is missing."""
+        return next((check for check in self.checks if check.name == name), None)
+
     @property
     def blocking_failures(self) -> list[Check]:
         return [check for check in self.checks if check.required and not check.ok]
@@ -66,6 +70,7 @@ def evaluate_readiness(
     database_probe: Callable[[], str],
     ffmpeg_probe: Callable[[], str],
     asr_probe: Callable[[], str] | None = None,
+    mt_probe: Callable[[], str] | None = None,
 ) -> ReadinessReport:
     """Run the dependency probes. Probes are injected so this stays testable without a database, the
     binaries or a model; production passes the real ones.
@@ -83,6 +88,19 @@ def evaluate_readiness(
         if not name:
             raise RuntimeError("ASR_PROVIDER is not set — no transcript can be produced")
         return f"asr={name}"
+
+    def mt() -> str:
+        """Translation is *informational*: a worker with only ASR still has honest work to do.
+
+        Reporting it as required would force every transcription-only deployment to invent an MT
+        provider; reporting it not at all would hide that translation is unavailable.
+        """
+        if mt_probe is not None:
+            return mt_probe()
+        name = (config.providers.get("mt") or "").strip()
+        if not name:
+            raise RuntimeError("MT_PROVIDER is not set — no transcript can be translated")
+        return f"mt={name}"
 
     def pipeline() -> str:
         missing = [stage for stage in ("asr", "mt", "tts") if not config.providers.get(stage)]
@@ -110,6 +128,7 @@ def evaluate_readiness(
             _evaluate("database", True, database_probe),
             _evaluate("ffmpeg", True, ffmpeg_probe),
             _evaluate("asr", True, asr),
+            _evaluate("mt", False, mt),
             _evaluate("spend_cap", True, spend_cap),
             _evaluate("pipeline", False, pipeline),
         )

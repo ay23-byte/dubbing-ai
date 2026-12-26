@@ -14,8 +14,9 @@ import { PIPELINE_STAGES, STATUS_LABEL, isTerminal, stageIndex } from '../lib/pi
 import { downloadFile, formatClock, generateSRT, generateVTT } from '../lib/subtitles';
 import VideoPlayer, { type SubMode } from '../components/VideoPlayer';
 import SourceUploadPanel from '../components/SourceUploadPanel';
+import TranslationReviewPanel from '../components/TranslationReviewPanel';
 
-type Tab = 'transcript' | 'source' | 'voice' | 'export';
+type Tab = 'transcript' | 'translation' | 'source' | 'voice' | 'export';
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -277,8 +278,8 @@ export default function ProjectDetail() {
 
           <div className='lg:col-span-2'>
             <div className='overflow-hidden rounded-3xl border border-white/10 bg-[#0c0c1a]'>
-              <div className='grid grid-cols-4 border-b border-white/10 text-center text-xs font-bold'>
-                {([['transcript', 'Transcript'], ['source', 'Source'], ['voice', 'Voice'], ['export', 'Export']] as [Tab, string][]).map(([key, label]) => (
+              <div className='grid grid-cols-5 border-b border-white/10 text-center text-xs font-bold'>
+                {([['transcript', 'Transcript'], ['translation', 'Translation'], ['source', 'Source'], ['voice', 'Voice'], ['export', 'Export']] as [Tab, string][]).map(([key, label]) => (
                   <button key={key} onClick={() => setTab(key)} className={'py-3.5 transition ' + (tab === key ? 'bg-white/10 text-white' : 'text-slate-500 hover:text-slate-300')}>{label}</button>
                 ))}
               </div>
@@ -395,6 +396,10 @@ export default function ProjectDetail() {
                       </>
                     )}
                   </div>
+                )}
+
+                {tab === 'translation' && project && (
+                  <TranslationReviewPanel projectId={project.id} language={project.target_language} />
                 )}
 
                 {tab === 'source' && project && (

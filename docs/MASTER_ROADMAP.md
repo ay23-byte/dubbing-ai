@@ -2,8 +2,9 @@
 
 Ten phases. Each phase has **entry criteria**, a **scope**, and **exit criteria** that must be met
 and evidenced before the next phase starts. Requirement IDs refer to `docs/IMPLEMENTATION_LEDGER.md`.
-Status of the roadmap itself: **P01–P03 done**, P04 and P05 partially delivered (media ingest, validation and speech recognition have shipped; remote-URL ingestion, quotas, MT, TTS, separation and mux have not), P06–P10 `NOT_STARTED`. Per-requirement status is in
-`docs/IMPLEMENTATION_LEDGER.md`; the Phase 03 evidence is `docs/PHASE_03_REPORT.md`.
+Status of the roadmap itself: **P01–P03 done**, P04 and P05 partially delivered (media ingest, validation, speech recognition and the translation stage have shipped; remote-URL ingestion, quotas, TTS, separation and mux have not), P06–P10 `NOT_STARTED`. Per-requirement status is in
+`docs/IMPLEMENTATION_LEDGER.md`; the Phase 03 evidence is `docs/PHASE_03_REPORT.md` and the Phase 04
+evidence is `docs/PHASE_04_MT_EVALUATION.md`.
 
 Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a decision or external access
 
@@ -72,11 +73,15 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
 * **Exit criteria:** one real fixture video produces a real dubbed MP4 in the target language,
   verified by ffprobe + human spot check, with `job_events` showing every stage; a 5-minute video
   completes inside the SLO; cost per minute measured and recorded.
-* **Delivered (ASR half only):** VAD, chunked recognition with timestamp reconciliation, sentence
+* **Delivered (ASR + MT halves):** VAD, chunked recognition with timestamp reconciliation, sentence
   segmentation, clustering diarization, transcript persistence/editing/regeneration, three ASR
-  adapters and a measured evaluation harness. English executes; Hindi/Hinglish/Japanese/Spanish
-  are blocked on multilingual weights (`docs/PHASE_03_ASR_EVALUATION.md`).
-* **Not delivered:** MT, TTS, separation, mux, subtitle generation from real timings, and an
+  adapters and a measured evaluation harness (English executes; Hindi/Hinglish/Japanese/Spanish are
+  blocked on multilingual weights — `docs/PHASE_03_ASR_EVALUATION.md`). Translation: six providers
+  behind one fail-closed transport, context batching, glossary with do-not-translate masking, length
+  budgets, a quality report with error/warning flags, attributed review edits, selective
+  regeneration, and a corpus harness with controls (`docs/PHASE_04_MT_EVALUATION.md`; 1 of 5 pairs
+  executed because no provider key or network exists here).
+* **Not delivered:** TTS, separation, mux, subtitle generation from real timings, and an
   end-to-end dubbed artefact — exit criteria above are therefore unmet.
 
 ## P06 · Voices, consent & provenance — ⬜

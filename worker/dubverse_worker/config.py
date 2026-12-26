@@ -94,15 +94,21 @@ class WorkerConfig:
         return {stage: (self.providers.get(stage) or "unconfigured") for stage in STAGES}
 
 
+#: Translation providers that cost nothing per call: a local checkpoint and the in-repo transliterator.
+UNMETERED_MT_PROVIDERS = frozenset({"madlad", "script_variant", "none", "disabled"})
+
+
 def metered_stages(providers: dict[str, str]) -> list[str]:
     """Which named stages bill per call. Local ASR engines do not; anything unrecognised does."""
     stages: list[str] = []
     asr = (providers.get("asr") or "").strip()
     if asr and asr not in UNMETERED_ASR_PROVIDERS:
         stages.append("asr")
-    for stage in ("mt", "tts"):
-        if (providers.get(stage) or "").strip():
-            stages.append(stage)
+    mt = (providers.get("mt") or "").strip()
+    if mt and mt not in UNMETERED_MT_PROVIDERS:
+        stages.append("mt")
+    if (providers.get("tts") or "").strip():
+        stages.append("tts")
     return stages
 
 
