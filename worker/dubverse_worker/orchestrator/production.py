@@ -19,6 +19,7 @@ from typing import Any
 
 import numpy as np
 
+from ..asr.punctuate import merge_fragments
 from .stages import StageContext, StageFailed, StageRegistry, StageUnavailable
 
 
@@ -156,9 +157,18 @@ def asr(context: StageContext) -> dict:
         }
 
     rows = [row(position, segment) for position, segment in enumerate(segments)]
+    # Join the recogniser's pause-sized fragments into sentences before anything translates them: a two-word
+    # fragment gives a translator nothing to work with, and a bilingual model given nothing keeps writing.
+    raw_count = len(rows)
+    rows = merge_fragments(rows, language=language)
     if not any(item["text"].strip() for item in rows):
         raise StageFailed("asr", "recognition returned segments with no text", code="EMPTY_TRANSCRIPT")
-    return {"segment_count": len(rows), "language": language, "segments": rows}
+    return {
+        "segment_count": len(rows),
+        "raw_segment_count": raw_count,
+        "language": language,
+        "segments": rows,
+    }
 
 
 def diarize(context: StageContext) -> dict:

@@ -10,7 +10,13 @@ from __future__ import annotations
 import itertools
 
 import pytest
-from dubverse_worker.asr.punctuate import restore, sentence_type, summarise, terminators
+from dubverse_worker.asr.punctuate import (
+    merge_fragments,
+    restore,
+    sentence_type,
+    summarise,
+    terminators,
+)
 from dubverse_worker.asr.types import AsrSegment
 
 
@@ -121,3 +127,59 @@ def test_terminators_are_exposed_for_the_subtitle_writer() -> None:
     assert terminators("hi") == ("।", "?", "!")
     assert terminators("ja") == ("。", "？", "！")
     assert terminators("xx") == (".", "?", "!")
+
+# ---------------------------------------------------------------- fragments into sentences
+
+#: The recogniser's own segmentation of the Phase 14 script: it cut "Good morning, this is Priya …" at the comma,
+#: which handed the translator a two-word segment and produced eight greetings in a row.
+FRAGMENTS = [
+    {"index": 0, "start_ms": 0, "end_ms": 800, "text": "Good morning,", "speaker": "SPK_1"},
+    {
+        "index": 1,
+        "start_ms": 950,
+        "end_ms": 2600,
+        "text": "this is Priya calling from Aurora Support.",
+        "speaker": "SPK_1",
+    },
+    {
+        "index": 2,
+        "start_ms": 3200,
+        "end_ms": 5200,
+        "text": "Your order 48213 was shipped on 12 March.",
+        "speaker": "SPK_1",
+    },
+    {"index": 3, "start_ms": 9000, "end_ms": 9800, "text": "Thank you.", "speaker": "SPK_2"},
+]
+
+
+def test_fragments_are_joined_into_sentences_without_retiming() -> None:
+    merged = merge_fragments(FRAGMENTS)
+    assert [row["text"] for row in merged] == [
+        "Good morning, this is Priya calling from Aurora Support.",
+        "Your order 48213 was shipped on 12 March.",
+        "Thank you.",
+    ]
+    assert merged[0]["start_ms"] == 0 and merged[0]["end_ms"] == 2600
+    assert [row["index"] for row in merged] == [0, 1, 2]
+
+
+def test_a_long_pause_or_a_speaker_change_stops_the_merge() -> None:
+    merged = merge_fragments(FRAGMENTS)
+    assert merged[-1]["text"] == "Thank you.", "a different speaker's line is never joined to the previous one"
+    paused = merge_fragments(
+        [
+            {"index": 0, "start_ms": 0, "end_ms": 800, "text": "Good morning,", "speaker": "SPK_1"},
+            {"index": 1, "start_ms": 5000, "end_ms": 6000, "text": "sorry I was away", "speaker": "SPK_1"},
+        ]
+    )
+    assert [row["text"] for row in paused] == ["Good morning,", "sorry I was away"]
+
+
+def test_a_finished_sentence_is_not_glued_to_the_next_one() -> None:
+    merged = merge_fragments(
+        [
+            {"index": 0, "start_ms": 0, "end_ms": 900, "text": "Thank you.", "speaker": "SPK_1"},
+            {"index": 1, "start_ms": 1000, "end_ms": 2000, "text": "Please send the receipt.", "speaker": "SPK_1"},
+        ]
+    )
+    assert len(merged) == 2

@@ -280,3 +280,55 @@ def summarise(report: Iterable[Restoration]) -> dict[str, object]:
         "exclamations": sum(1 for entry in entries if entry.sentence_type == "exclamation"),
         "split": sum(1 for entry in entries if entry.pieces > 1),
     }
+
+
+#: A gap longer than this between two recognised fragments means the speaker paused: the fragments belong to
+#: different sentences even when the first one has no terminal punctuation (the recogniser drops it).
+MERGE_GAP_MS = 400
+#: Never merge into a segment longer than this; a translation of a very long line cannot be placed back into one
+#: speaker turn without rewriting the timeline.
+MERGE_MAX_CHARS = 180
+
+
+def ends_sentence(text: str) -> bool:
+    """True when the text already ends with terminal punctuation."""
+    stripped = text.rstrip().rstrip("\"'”’)]} ")
+    return bool(stripped) and stripped.endswith(TERMINALS)
+
+
+def merge_fragments(rows: list[dict], *, language: str = "en", gap_ms: int = MERGE_GAP_MS) -> list[dict]:
+    """Join recognition fragments into sentences, keeping the outer timings.
+
+    A recogniser cuts on pauses, not on sentences: the run that produced this function handed the translator
+    "Good morning," on its own, and a bilingual model with a two-word input keeps going (eighteen greetings in a
+    row). The recogniser is right about *when* someone spoke; the sentence is the unit a translator can work with,
+    so adjacent rows are joined when the gap is short, the previous row does not already end a sentence, the
+    speaker does not change and the result stays a single speakable line.
+
+    The rows are the stage's own shape (`start_ms`, `end_ms`, `text`, `speaker`), and the joined row keeps the first
+    row's start, the last row's end and the first row's speaker — nothing is retimed, so alignment is unaffected.
+    """
+    merged: list[dict] = []
+    for row in rows:
+        text = str(row.get("text") or "").strip()
+        if not merged:
+            merged.append(dict(row, text=text))
+            continue
+        previous = merged[-1]
+        gap = int(row.get("start_ms", 0)) - int(previous.get("end_ms", 0))
+        same_speaker = (previous.get("speaker") or None) == (row.get("speaker") or None)
+        candidate = f"{previous['text']} {text}".strip()
+        if (
+            gap <= gap_ms
+            and same_speaker
+            and text
+            and not ends_sentence(previous["text"])
+            and len(candidate) <= MERGE_MAX_CHARS
+        ):
+            previous["text"] = candidate
+            previous["end_ms"] = int(row.get("end_ms", previous.get("end_ms", 0)))
+            continue
+        merged.append(dict(row, text=text))
+    for position, row in enumerate(merged):
+        row["index"] = position
+    return merged
