@@ -145,6 +145,12 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
     webhooks (forged/stale/tampered all rejected), plan entitlements enforced at job creation, atomic credit
     reservations, idempotent settlement and reconciliation, with the generated evidence in
     [`docs/phase10/EVIDENCE.md`](docs/phase10/EVIDENCE.md). Sandbox only; tax/refund/compliance gaps are listed.
+22. [`docs/PHASE_11_QA_REPORT.md`](docs/PHASE_11_QA_REPORT.md) — independent QA pass: thresholds registered
+    before any run, three consecutive acceptance runs on unchanged fixtures, the full 5-language ×
+    5-duration matrix with every cell either measured or `BLOCKED` and why, eight product defects found and
+    fixed (including Hinglish being undubbable and a delivered master at −17 LUFS), the security audit's
+    four advisories closed, and what a reviewer can verify without re-running anything
+    ([`docs/phase11/EVIDENCE.md`](docs/phase11/EVIDENCE.md)).
 
 ## Quality gates
 

@@ -188,10 +188,10 @@ class AdapterSet:
 def resolve_adapters(config: WorkerConfig, *, env: dict | None = None) -> AdapterSet:
     """Build the adapter set for this deployment.
 
-    ASR has a real implementation (Phase 03) and translation a real one (Phase 04): a configured provider
-    that can actually run here resolves to a live adapter. TTS and separation stay `MissingAdapter` because
-    no integration exists for them yet — which is why a full dubbing job is still refused while a
-    transcription job or a translate job runs.
+    ASR has a real implementation (Phase 03), translation one (Phase 04) and speech synthesis one
+    (Phase 05/11): a configured provider that can actually run here resolves to a live adapter. Separation
+    stays `MissingAdapter` because no integration exists for it yet, so a dubbing job that needs a separated
+    bed is refused by name rather than batched through a stage that cannot run.
     """
     asr: object
     asr_name = config.providers.get("asr", "")
@@ -219,9 +219,23 @@ def resolve_adapters(config: WorkerConfig, *, env: dict | None = None) -> Adapte
     else:
         mt = MissingAdapter("translation", "")
 
+    tts: object
+    tts_name = (config.providers.get("tts") or "").strip()
+    if tts_name:
+        from .tts.adapter import SynthesisAdapter
+        from .tts.registry import build_provider
+
+        try:
+            tts = SynthesisAdapter(chain=build_provider(env))
+        except ProviderNotConfigured:
+            # Named but nothing can run here (no weights, no key, no spend cap): fail closed, by name.
+            tts = MissingAdapter("speech synthesis", tts_name)
+    else:
+        tts = MissingAdapter("speech synthesis", "")
+
     return AdapterSet(
         asr=asr,
         mt=mt,
-        tts=MissingAdapter("speech synthesis", config.providers.get("tts", "")),
+        tts=tts,
         separation=MissingAdapter("source separation", config.providers.get("separation", "")),
     )

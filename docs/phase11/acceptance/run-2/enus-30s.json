@@ -1,0 +1,531 @@
+{
+  "case_id": "enus-30s",
+  "language": "en-US",
+  "duration_seconds": 30.0,
+  "status": "COMPLETE",
+  "stages": {
+    "upload": {
+      "status": "OK",
+      "source_path": "../docs/phase11/acceptance/run-2/work/enus-30s/source.mp4",
+      "sha256": "703b52dfd69f2dda4530c2735037259670c49e2c9d2f04d6743ba54294f91831"
+    },
+    "validate": {
+      "status": "OK",
+      "seconds": 0.037,
+      "output": {
+        "duration_seconds": 30.0,
+        "sha256": null
+      }
+    },
+    "extract": {
+      "status": "OK",
+      "seconds": 0.039,
+      "output": {
+        "audio_path": "source.wav",
+        "sample_rate": 16000,
+        "duration_seconds": 30.016
+      }
+    },
+    "asr": {
+      "status": "OK",
+      "seconds": 7.025,
+      "output": {
+        "segment_count": 6,
+        "first_segments": [
+          {
+            "index": 0,
+            "start_ms": 210,
+            "end_ms": 2790,
+            "text": "he was not an illness those young men"
+          },
+          {
+            "index": 1,
+            "start_ms": 3660,
+            "end_ms": 9260,
+            "text": "had a narrator more amiable woman he might have been made still more respectable that he was"
+          },
+          {
+            "index": 2,
+            "start_ms": 10150,
+            "end_ms": 12670,
+            "text": "he was not until exposed young man"
+          }
+        ]
+      }
+    },
+    "translate": {
+      "status": "OK",
+      "mode": "identity",
+      "stage_executed": false,
+      "reason": "monolingual case (source == target); no MT provider is authorised here",
+      "segment_count": 6
+    },
+    "synthesize": {
+      "status": "OK",
+      "seconds": 19.656,
+      "output": {
+        "clip_count": 6,
+        "voice": "default",
+        "clips": 6
+      }
+    },
+    "align": {
+      "status": "OK",
+      "seconds": 0.005,
+      "output": {
+        "placements": 6,
+        "sample_rate": 24000,
+        "regenerate": 0,
+        "stats": {
+          "segments": 6,
+          "placed": 6,
+          "stretched": 0,
+          "stretch_bounded": 0,
+          "regenerate_requested": 0,
+          "overlaps_preserved": 0,
+          "overlaps_prevented": 0,
+          "max_drift_ms": 0.0,
+          "drift_budget_ms": 40.0,
+          "drift_within_budget": true,
+          "timeline_end_ms": 28724.0,
+          "duration_preserved": true,
+          "sample_rate_ratio": 1.0
+        },
+        "drift": {
+          "max_drift_ms": 0.0,
+          "worst_segment_id": 0,
+          "budget_ms": 40.0,
+          "passed": true,
+          "anchors": 0,
+          "points": 6
+        }
+      }
+    },
+    "mix": {
+      "status": "OK",
+      "seconds": 5.064,
+      "output": {
+        "mastered_path": "dubbed_master.wav",
+        "sha256": "bfe4c9db126cce44147f467877c479f94b9c205595a2062dfb7b312418f87677",
+        "loudness_lufs": -14.02,
+        "true_peak_dbtp": -1.0,
+        "within_profile": true,
+        "duration_seconds": 30.016
+      }
+    },
+    "render": {
+      "status": "OK",
+      "seconds": 0.433,
+      "output": {
+        "decision": {
+          "mode": "copy",
+          "reasons": [
+            "resolution, frame rate and codec already match the target"
+          ],
+          "target_width": 640,
+          "target_height": 360,
+          "aspect": "16:9",
+          "orientation": "horizontal"
+        },
+        "gates": {
+          "file_integrity": true,
+          "streams_present": true,
+          "codec_and_resolution": true,
+          "duration_consistency": true,
+          "audio_synchronisation": true,
+          "subtitle_validity": true,
+          "decode_clean": true
+        },
+        "video": {
+          "path": "../docs/phase11/acceptance/run-2/work/enus-30s/render/dub_en_US_dubbed.mp4",
+          "bytes": 4034566,
+          "sha256": "e893ecb8d7e3b4b121ee05e124b08eb61cfb142aa2189a7eb2a42aae4ab5c97a"
+        },
+        "files": [
+          "ass",
+          "srt",
+          "txt",
+          "video",
+          "vtt"
+        ],
+        "soft_tracks": 2,
+        "seconds": 0.4228024482727051
+      }
+    },
+    "verify": {
+      "status": "OK",
+      "seconds": 0.119,
+      "output": {
+        "passed": true,
+        "gates": {
+          "file_integrity": true,
+          "streams_present": true,
+          "codec_and_resolution": true,
+          "duration_consistency": true,
+          "audio_synchronisation": true,
+          "subtitle_validity": true,
+          "decode_clean": true
+        },
+        "probe": {
+          "duration_seconds": 30.0,
+          "width": null,
+          "height": null,
+          "audio_streams": null
+        }
+      }
+    }
+  },
+  "metrics": {
+    "asr": {
+      "status": "MEASURED",
+      "engine": "pocketsphinx en-US",
+      "language": "en",
+      "wer": 0.3146,
+      "cer": 0.18,
+      "words": {
+        "substitutions": 13,
+        "deletions": 15,
+        "insertions": 0,
+        "reference_units": 89,
+        "hypothesis_units": 74,
+        "edits": 28,
+        "rate": 0.3146
+      },
+      "characters": {
+        "substitutions": 25,
+        "deletions": 36,
+        "insertions": 2,
+        "reference_units": 350,
+        "hypothesis_units": 316,
+        "edits": 63,
+        "rate": 0.18
+      },
+      "reference_chars": 438,
+      "hypothesis_chars": 389,
+      "preservation": {
+        "numbers_in_reference": 0,
+        "numbers_preserved": 0,
+        "number_recall": null,
+        "names_in_reference": 0,
+        "names_preserved": 0,
+        "name_recall": null,
+        "status": "NOT_APPLICABLE"
+      }
+    },
+    "translation": {
+      "status": "NOT_APPLICABLE",
+      "reason": "source language equals target language; nothing was translated"
+    },
+    "synthesis": {
+      "status": "MEASURED",
+      "clips": 6,
+      "speech_seconds": 23.467,
+      "sample_rates": [
+        24000
+      ],
+      "characters": 384,
+      "lexical": {
+        "status": "MEASURED",
+        "engine": "pocketsphinx en-US on the rendered dub",
+        "language": "en",
+        "wer": 0.0811,
+        "cer": 0.019,
+        "words": {
+          "substitutions": 3,
+          "deletions": 3,
+          "insertions": 0,
+          "reference_units": 74,
+          "hypothesis_units": 71,
+          "edits": 6,
+          "rate": 0.0811
+        },
+        "characters": {
+          "substitutions": 0,
+          "deletions": 6,
+          "insertions": 0,
+          "reference_units": 316,
+          "hypothesis_units": 310,
+          "edits": 6,
+          "rate": 0.019
+        },
+        "reference_chars": 389,
+        "hypothesis_chars": 383,
+        "preservation": {
+          "numbers_in_reference": 0,
+          "numbers_preserved": 0,
+          "number_recall": null,
+          "names_in_reference": 0,
+          "names_preserved": 0,
+          "name_recall": null
+        }
+      }
+    },
+    "alignment": {
+      "status": "MEASURED",
+      "error": {
+        "placements": 6,
+        "mean_ms": 0.0,
+        "max_ms": 0.0,
+        "p95_ms": 0.0
+      },
+      "drift": {
+        "max_abs_drift_ms": 0.0,
+        "budget_ms": 40.0,
+        "within_budget": true,
+        "worst_segment_id": 0,
+        "anchors": 0
+      },
+      "stretched": 0,
+      "regenerate": 0
+    },
+    "audio": {
+      "status": "MEASURED",
+      "integrated_lufs": -14.020247783039936,
+      "true_peak_dbtp": -1.0003106845321672,
+      "loudness_range_lu": 2.6387433781672325,
+      "short_term_max_lufs": -13.06601354681076,
+      "gated_blocks": 255,
+      "sample_peak_dbfs": -1.0,
+      "clipped_samples": 0,
+      "duration_seconds": 30.016
+    },
+    "render": {
+      "status": "MEASURED",
+      "gates": {
+        "file_integrity": true,
+        "streams_present": true,
+        "codec_and_resolution": true,
+        "duration_consistency": true,
+        "audio_synchronisation": true,
+        "subtitle_validity": true,
+        "decode_clean": true
+      },
+      "container_duration": {
+        "seconds": 30.0,
+        "method": "ffmpeg -i (ffprobe is not present in this image)",
+        "found": true
+      },
+      "video_sha256": "e893ecb8d7e3b4b121ee05e124b08eb61cfb142aa2189a7eb2a42aae4ab5c97a",
+      "bytes": 4034566
+    },
+    "source": {
+      "status": "MEASURED",
+      "container_duration": {
+        "seconds": 30.0,
+        "method": "ffmpeg -i (ffprobe is not present in this image)",
+        "found": true
+      },
+      "audio_seconds": 30.0,
+      "expected_seconds": 30.0
+    },
+    "speaker_consistency": {
+      "status": "MEASURED",
+      "source_speakers": 1,
+      "labels": [
+        "SPK_1"
+      ],
+      "consistent": true,
+      "note": "single-speaker fixture; a second label would mean the dub invented a speaker"
+    },
+    "operation": {
+      "status": "MEASURED",
+      "latency_seconds": 32.378,
+      "real_time_factor": 1.079,
+      "cost_usd_per_minute": 0.0,
+      "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
+      "dubbed_minutes": 0.5
+    },
+    "verdicts": {
+      "wer": {
+        "verdict": "PASS",
+        "value": 0.3146,
+        "threshold": {
+          "max": 0.6,
+          "source": "Phase 03 measured PocketSphinx WER 0.21-0.50 on the two vendored LibriVox excerpts; the acceptance corpus tiles those same excerpts, so 0.60 allows for the joins without accepting a recogniser twice as bad as the one already shipped."
+        }
+      },
+      "cer": {
+        "verdict": "PASS",
+        "value": 0.18,
+        "threshold": {
+          "max": 0.35,
+          "source": "Character error rate is the tie-breaker for the same recording: Phase 03 reported CER below WER for English (tokenisation inflates WER); 0.35 is the same 10-percentage-point headroom over the measured 0.25 worst case."
+        }
+      },
+      "number_recall": {
+        "verdict": "NOT_APPLICABLE",
+        "threshold": {
+          "min": 0.8,
+          "source": "A dubbing product that loses numbers is unusable for invoicing and education content. PocketSphinx's own en-US language model covers the digits in the fixtures, so a fifth of them going missing is the point where the pipeline, not the model, is at fault."
+        },
+        "reason": "the reference transcript contains no numbers/names to preserve"
+      },
+      "name_recall": {
+        "verdict": "NOT_APPLICABLE",
+        "threshold": {
+          "min": 0.8,
+          "source": "Same reasoning as numbers: proper nouns are what listeners check first, and they survive recognition only if the audio and the model agree."
+        },
+        "reason": "the reference transcript contains no numbers/names to preserve"
+      },
+      "tts_lexical_cer": {
+        "verdict": "PASS",
+        "value": 0.019,
+        "threshold": {
+          "min_name": "max",
+          "max": 0.45,
+          "source": "The dub is re-recognised with the same 0.21-0.50-WER recogniser, so the round trip cannot be cleaner than recognition itself. 0.45 on characters is the measured Phase 05 intelligibility band plus the synthesis contribution; it is a floor for 'the listener would understand it', not a target."
+        }
+      },
+      "alignment_mean_error_ms": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 120.0,
+          "source": "audio.align.AlignOptions.max_shift_ms is 120 ms: the planner may not move a line further than that from where the speaker said it, so the mean must sit inside the same bound."
+        }
+      },
+      "max_drift_ms": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 40.0,
+          "source": "AlignOptions.drift_budget_ms is 40 ms; beyond it the planner anchors rather than drifting. The gate uses the product's own budget, not a number invented here."
+        }
+      },
+      "integrated_lufs": {
+        "verdict": "PASS",
+        "value": -14.020247783039936,
+        "threshold": {
+          "target": -14.0,
+          "tolerance": 1.0,
+          "source": "MasteringProfile 'youtube' (the pipeline default): -14.0 LUFS +/- 1.0 LU, YouTube loudness normalisation."
+        }
+      },
+      "true_peak_dbtp": {
+        "verdict": "PASS",
+        "value": -1.0003106845321672,
+        "threshold": {
+          "max": -1.0,
+          "tolerance": 0.5,
+          "source": "MasteringProfile 'youtube': -1.0 dBTP ceiling with the 0.5 dB measurement tolerance the profile declares."
+        }
+      },
+      "clipped_samples": {
+        "verdict": "PASS",
+        "value": 0,
+        "threshold": {
+          "max": 0,
+          "source": "The limiter is required to prevent clipping; a single sample at full scale is a defect, not noise."
+        }
+      },
+      "video_duration_delta_seconds": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 0.1,
+          "source": "A dub may not change the programme length: one frame at 12 fps is 83 ms, so 100 ms is the smallest bound that still fails a wrong-length render."
+        }
+      },
+      "real_time_factor": {
+        "verdict": "PASS",
+        "value": 1.079,
+        "threshold": {
+          "max": 1.6,
+          "source": "Measured engine costs on this hardware: Kokoro ONNX RTF 0.92 (Phase 05) and PocketSphinx RTF 0.23, plus alignment and FFmpeg. 1.6 is the sum with 20% headroom; a dubbing job that cannot beat real time on CPU is not shippable."
+        }
+      },
+      "cost_usd_per_minute": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 0.05,
+          "source": "Rule R7: no metered provider runs without budget authorization. Local engines cost 0.00 in marginal terms, so the gate is 'no metered spend', with 0.05 as the price of the cheapest hosted TTS per minute if one were enabled."
+        }
+      }
+    },
+    "overall": "PASS"
+  },
+  "audit": {
+    "fixture": {
+      "audio": {
+        "path": "../docs/phase11/acceptance/run-2/work/enus-30s/source.wav",
+        "sha256": "762feb6abc16a93a63dccab92c8ef7e24196dd05ebd0e4ae6363066ec7372b27",
+        "sample_rate": 16000,
+        "requested_seconds": 30.0,
+        "actual_seconds": 30.0,
+        "inputs": [
+          {
+            "file": "worker/tests/fixtures/audio/librivox-austen-0880.wav",
+            "sha256": "fbec491ef00ee734a67f0ee318e98c51c157b479e1629ff4f4426861ecac0414",
+            "script": "he was not an ill disposed young man"
+          },
+          {
+            "file": "worker/tests/fixtures/audio/librivox-austen-0920.wav",
+            "sha256": "40882414ef4cc51f3ff7a63bad0c8c87e7f595ffeb8209fbf756c8ebc5c28a59",
+            "script": "had he married a more a amiable woman he might have been made still more respectable than he was"
+          }
+        ],
+        "construction": "tiled librivox-austen excerpts with 0.45s silence, 4 pass(es), trimmed to the requested duration",
+        "reference_transcript": "he was not an ill disposed young man had he married a more a amiable woman he might have been made still more respectable than he was he was not an ill disposed young man had he married a more a amiable woman he might have been made still more respectable than he was he was not an ill disposed young man had he married a more a amiable woman he might have been made still more respectable than he was he was not an ill disposed young man",
+        "spoken_spans": [
+          [
+            0.0,
+            2.99,
+            "he was not an ill disposed young man"
+          ],
+          [
+            3.44,
+            9.49,
+            "had he married a more a amiable woman he might have been made still more respectable than he was"
+          ],
+          [
+            9.94,
+            12.93,
+            "he was not an ill disposed young man"
+          ],
+          [
+            13.38,
+            19.43,
+            "had he married a more a amiable woman he might have been made still more respectable than he was"
+          ],
+          [
+            19.88,
+            22.87,
+            "he was not an ill disposed young man"
+          ],
+          [
+            23.32,
+            29.37,
+            "had he married a more a amiable woman he might have been made still more respectable than he was"
+          ],
+          [
+            29.82,
+            30.0,
+            "he was not an ill disposed young man"
+          ]
+        ],
+        "licence": "LibriVox recording of a public-domain text (Sense and Sensibility, 1811), vendored by cmusphinx",
+        "conditions": [
+          "clean",
+          "single-speaker",
+          "16 kHz mono"
+        ]
+      },
+      "video": {
+        "path": "../docs/phase11/acceptance/run-2/work/enus-30s/source.mp4",
+        "sha256": "703b52dfd69f2dda4530c2735037259670c49e2c9d2f04d6743ba54294f91831",
+        "seconds": 30.0,
+        "video": "testsrc2 640x360@12fps, libx264 ultrafast",
+        "audio": "aac 96k from the authorised 16 kHz source"
+      },
+      "thresholds_sha256": null,
+      "environment": {
+        "asr_provider": "pocketsphinx",
+        "tts_provider": "kokoro",
+        "commit": ""
+      }
+    },
+    "peak_rss_mb": 510.0
+  }
+}

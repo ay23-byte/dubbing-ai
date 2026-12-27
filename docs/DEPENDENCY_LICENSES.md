@@ -14,7 +14,7 @@ Model weights, datasets and media binaries are inventoried separately in
 * CI runs `node scripts/license-inventory.mjs --check` and fails on any violation or any
   Python dependency missing from the inventory map.
 
-## Summary — 242 npm packages, 31 Python packages
+## Summary — 242 npm packages, 32 Python packages
 
 | Licence | npm |
 |---|---|
@@ -48,14 +48,15 @@ Model weights, datasets and media binaries are inventoried separately in
 
 | Package | Version | Licence |
 |---|---|---|
+| annotated-doc | 0.0.7 | MIT |
 | annotated-types | 0.8.0 | MIT |
-| anyio | 4.7.0 | MIT |
+| anyio | 4.16.0 | MIT |
 | av | 18.1.1 | BSD-3-Clause |
 | certifi | 2026.11.20 | MPL-2.0 |
 | cffi | 2.1.1 | MIT-0 |
 | click | 8.5.1 | BSD-3-Clause |
 | docopt | 0.6.2 | MIT |
-| fastapi | 0.115.6 | MIT |
+| fastapi | 0.168.5 | MIT |
 | h11 | 0.16.0 | MIT |
 | httpcore | 1.0.9 | BSD-3-Clause |
 | httpx | 0.28.1 | BSD-3-Clause |
@@ -71,11 +72,11 @@ Model weights, datasets and media binaries are inventoried separately in
 | pycparser | 3.12 | BSD-3-Clause |
 | pydantic | 2.14.4 | MIT |
 | pydantic-core | 2.50.5 | MIT |
-| pytest | 8.3.4 | MIT |
+| pytest | 9.2.0 | MIT |
 | ruff | 0.8.4 | MIT |
 | sniffio | 1.3.1 | MIT OR Apache-2.0 |
 | sounddevice | 0.5.6 | MIT |
-| starlette | 0.41.3 | BSD-3-Clause |
+| starlette | 1.11.2 | BSD-3-Clause |
 | typing-extensions | 4.16.0 | PSF-2.0 |
 | typing-inspection | 0.4.5 | MIT |
 | uvicorn | 0.34.0 | BSD-3-Clause |
@@ -125,7 +126,7 @@ Model weights, datasets and media binaries are inventoried separately in
 | @jridgewell/resolve-uri | 3.1.3 | MIT |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
 | @jridgewell/trace-mapping | 0.3.31 | MIT |
-| @playwright/test | 1.49.1 | Apache-2.0 |
+| @playwright/test | 1.66.1 | Apache-2.0 |
 | @rolldown/pluginutils | 1.0.0-rc.3 | MIT |
 | @rollup/rollup-linux-x64-gnu | 4.71.1 | MIT |
 | @rollup/rollup-linux-x64-musl | 4.71.1 | MIT |
@@ -276,8 +277,8 @@ Model weights, datasets and media binaries are inventoried separately in
 | pgpass | 1.0.6 | MIT |
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
-| playwright | 1.49.1 | Apache-2.0 |
-| playwright-core | 1.49.1 | Apache-2.0 |
+| playwright | 1.66.1 | Apache-2.0 |
+| playwright-core | 1.66.1 | Apache-2.0 |
 | postcss | 8.5.35 | MIT |
 | postgres-array | 2.0.0 | MIT |
 | postgres-bytea | 1.0.1 | MIT |

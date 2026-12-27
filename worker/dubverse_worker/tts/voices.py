@@ -97,6 +97,22 @@ STOCK_VOICES: tuple[VoiceSpec, ...] = tuple(_kokoro_spec(*row) for row in KOKORO
 #: Languages the shipped voice bank can actually speak. Anything else is refused before a job is queued.
 SUPPORTED_LANGUAGES: tuple[str, ...] = tuple(sorted({voice.language for voice in STOCK_VOICES}))
 
+#: Languages this product accepts as a *target* even though no stock voice speaks them natively, and the
+#: voice language used instead. Hinglish is written in Latin script and pronounced with English phonetics,
+#: which is how it is actually spoken; refusing it outright (the behaviour until Phase 11) meant the
+#: product could not dub into one of its five advertised target languages at all. The substitution is
+#: recorded in the assignment rule, so a reviewer can see it rather than discover it by ear.
+VOICE_LANGUAGE_FALLBACK: dict[str, str] = {"hi-Latn": "en-US"}
+
+
+def voice_language_for(language: str | None) -> str:
+    """The language whose voices speak `language`, following the documented fallbacks."""
+    if not language:
+        return "en-US"
+    if stock_voices(language):
+        return language
+    return VOICE_LANGUAGE_FALLBACK.get(language, language)
+
 _BY_ID: dict[str, VoiceSpec] = {voice.id: voice for voice in STOCK_VOICES}
 _BY_NAME: dict[str, VoiceSpec] = {voice.id.split(":", 1)[1]: voice for voice in STOCK_VOICES}
 
@@ -182,7 +198,8 @@ def assign_voices(
     `seed|language|speaker` picks among the licensed voices for that language. Hash-based rather than
     random so the same speaker keeps their voice across runs, projects and selective regeneration.
     """
-    candidates = stock_voices(language)
+    spoken_as = voice_language_for(language)
+    candidates = stock_voices(spoken_as)
     if not candidates:
         raise UnsupportedLanguage(
             f"no licensed voice speaks {language!r}; supported: {', '.join(SUPPORTED_LANGUAGES)}",
@@ -210,19 +227,31 @@ def assign_voices(
                 return voice, "stable hash of speaker, language and project seed"
         return candidates[start % len(candidates)], "stable hash (fewer voices than speakers)"
 
+    fallback_rule = (
+        f"spoken with {spoken_as} voices: no stock voice speaks {language} natively"
+        if spoken_as != language
+        else ""
+    )
+
     for ordinal, label in enumerate(speakers):
         speaker = (label or "SPK_1").strip() or "SPK_1"
         if speaker in assignments:
             continue
         voice, rule = pick(speaker, ordinal)
         taken.add(voice.id)
-        assignments[speaker] = VoiceAssignment(speaker, voice.id, language, rule)
+        assignments[speaker] = VoiceAssignment(
+            speaker,
+            voice.id,
+            language,
+            f"{rule}; {fallback_rule}" if fallback_rule else rule,
+        )
     return assignments
 
 
 def voice_for_language(language: str, *, provider: ProviderCapability | None = None) -> VoiceSpec:
     """The default voice for a language (first licensed one), used when no preference is given."""
-    candidates = stock_voices(language, provider=provider.name if provider else None)
+    spoken_as = voice_language_for(language)
+    candidates = stock_voices(spoken_as, provider=provider.name if provider else None)
     if not candidates:
         capability = provider or DEFAULT_REGISTRY["kokoro"]
         raise UnsupportedLanguage(

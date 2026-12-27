@@ -65,7 +65,9 @@ describe('deployment configuration', () => {
     expect(pinned.length).toBeGreaterThan(10);
     for (const line of pinned) expect(line).toMatch(/^[A-Za-z0-9._-]+==\d+\.\d+/);
     // ...and the tested environment must actually match it.
-    expect(pinned).toContain('fastapi==0.115.6');
+    // Phase 11 moved fastapi off 0.115.6, which pinned starlette<0.42 — a version with eight advisories.
+    expect(pinned).toContain('fastapi==0.168.5');
+    expect(pinned).toContain('starlette==1.11.2');
 
     /**
      * Minimal semver range check: enough for `^x.y.z`, `~x.y.z` and exact pins, which is all this

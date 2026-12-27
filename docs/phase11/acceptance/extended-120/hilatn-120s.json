@@ -1,0 +1,418 @@
+{
+  "case_id": "hilatn-120s",
+  "language": "hi-Latn",
+  "duration_seconds": 120.0,
+  "status": "PARTIAL",
+  "stages": {
+    "upload": {
+      "status": "OK",
+      "source_path": "../docs/phase11/acceptance/extended-120/work/hilatn-120s/source.mp4",
+      "sha256": "2031bc0cb13e875a9b3214c3cbd1c2c145dc740d2487358a709036d395d5f0cb"
+    },
+    "validate": {
+      "status": "OK",
+      "seconds": 0.003,
+      "output": {
+        "duration_seconds": 120.0,
+        "sha256": null
+      }
+    },
+    "extract": {
+      "status": "OK",
+      "seconds": 0.141,
+      "output": {
+        "audio_path": "source.wav",
+        "sample_rate": 16000,
+        "duration_seconds": 120.0
+      }
+    },
+    "asr": {
+      "status": "BLOCKED",
+      "reason": "no recogniser for hi-Latn is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+    },
+    "translate": {
+      "status": "OK",
+      "mode": "scripted_reference",
+      "stage_executed": false,
+      "reason": "ASR is unavailable for this language, so the fixture's own script is used instead of a transcript; ASR and translation metrics are BLOCKED, not measured",
+      "segment_count": 8
+    },
+    "synthesize": {
+      "status": "OK",
+      "seconds": 87.621,
+      "output": {
+        "clip_count": 8,
+        "voice": "default",
+        "clips": 8
+      }
+    },
+    "align": {
+      "status": "OK",
+      "seconds": 0.004,
+      "output": {
+        "placements": 8,
+        "sample_rate": 24000,
+        "regenerate": 0,
+        "stats": {
+          "segments": 8,
+          "placed": 8,
+          "stretched": 0,
+          "stretch_bounded": 0,
+          "regenerate_requested": 0,
+          "overlaps_preserved": 0,
+          "overlaps_prevented": 0,
+          "max_drift_ms": 0.0,
+          "drift_budget_ms": 40.0,
+          "drift_within_budget": true,
+          "timeline_end_ms": 118665.0,
+          "duration_preserved": true,
+          "sample_rate_ratio": 1.0
+        },
+        "drift": {
+          "max_drift_ms": 0.0,
+          "worst_segment_id": 0,
+          "budget_ms": 40.0,
+          "passed": true,
+          "anchors": 1,
+          "points": 8
+        }
+      }
+    },
+    "mix": {
+      "status": "OK",
+      "seconds": 24.774,
+      "output": {
+        "mastered_path": "dubbed_master.wav",
+        "sha256": "44c46c28c89cd7c15c5902deff98e346773d65184d840607c326769e418a6861",
+        "loudness_lufs": -14.026,
+        "true_peak_dbtp": -1.0,
+        "within_profile": true,
+        "duration_seconds": 120.0
+      }
+    },
+    "render": {
+      "status": "OK",
+      "seconds": 2.194,
+      "output": {
+        "decision": {
+          "mode": "copy",
+          "reasons": [
+            "resolution, frame rate and codec already match the target"
+          ],
+          "target_width": 640,
+          "target_height": 360,
+          "aspect": "16:9",
+          "orientation": "horizontal"
+        },
+        "gates": {
+          "file_integrity": true,
+          "streams_present": true,
+          "codec_and_resolution": true,
+          "duration_consistency": true,
+          "audio_synchronisation": true,
+          "subtitle_validity": true,
+          "decode_clean": true
+        },
+        "seconds": 2.1935863494873047
+      }
+    },
+    "verify": {
+      "status": "OK",
+      "seconds": 0.469,
+      "output": {
+        "gates": {}
+      }
+    }
+  },
+  "metrics": {
+    "asr": {
+      "status": "BLOCKED",
+      "reason": "no recogniser for hi-Latn is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+    },
+    "translation": {
+      "status": "BLOCKED",
+      "reason": "ASR is unavailable for this language, so the fixture's own script is used instead of a transcript; ASR and translation metrics are BLOCKED, not measured"
+    },
+    "synthesis": {
+      "status": "MEASURED",
+      "clips": 8,
+      "speech_seconds": 100.352,
+      "sample_rates": [
+        24000
+      ],
+      "characters": 1136,
+      "lexical": {
+        "status": "BLOCKED",
+        "reason": "no recogniser for this language; re-recognising English over it would be a false measurement"
+      }
+    },
+    "alignment": {
+      "status": "MEASURED",
+      "error": {
+        "placements": 8,
+        "mean_ms": 0.0,
+        "max_ms": 0.0,
+        "p95_ms": 0.0
+      },
+      "drift": {
+        "max_abs_drift_ms": 0.0,
+        "budget_ms": 40.0,
+        "within_budget": true,
+        "worst_segment_id": 0,
+        "anchors": 1
+      },
+      "stretched": 0,
+      "regenerate": 0
+    },
+    "audio": {
+      "status": "MEASURED",
+      "integrated_lufs": -14.026875638881249,
+      "true_peak_dbtp": -1.0002778027930503,
+      "loudness_range_lu": 4.854872320982311,
+      "short_term_max_lufs": -12.551371252881967,
+      "gated_blocks": 1112,
+      "sample_peak_dbfs": -1.0,
+      "clipped_samples": 0,
+      "duration_seconds": 120.0
+    },
+    "render": {
+      "status": "MEASURED",
+      "gates": {
+        "file_integrity": true,
+        "streams_present": true,
+        "codec_and_resolution": true,
+        "duration_consistency": true,
+        "audio_synchronisation": true,
+        "subtitle_validity": true,
+        "decode_clean": true
+      },
+      "container_duration": {
+        "seconds": 120.0,
+        "method": "ffmpeg -i (ffprobe is not present in this image)",
+        "found": true
+      },
+      "video_sha256": "713bf7c6f23f3689e739a29708f18f3316ba10d60d488551a82d0491991e891e",
+      "bytes": 16229186
+    },
+    "source": {
+      "status": "MEASURED",
+      "container_duration": {
+        "seconds": 120.0,
+        "method": "ffmpeg -i (ffprobe is not present in this image)",
+        "found": true
+      },
+      "audio_seconds": 120.0,
+      "expected_seconds": 120.0
+    },
+    "speaker_consistency": {
+      "status": "MEASURED",
+      "source_speakers": 1,
+      "labels": [
+        "SPK_1"
+      ],
+      "consistent": true,
+      "note": "single-speaker fixture; a second label would mean the dub invented a speaker"
+    },
+    "operation": {
+      "status": "MEASURED",
+      "latency_seconds": 115.206,
+      "real_time_factor": 0.96,
+      "cost_usd_per_minute": 0.0,
+      "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
+      "dubbed_minutes": 2.0
+    },
+    "verdicts": {
+      "wer": {
+        "verdict": "BLOCKED",
+        "threshold": {
+          "max": 0.6,
+          "source": "Phase 03 measured PocketSphinx WER 0.21-0.50 on the two vendored LibriVox excerpts; the acceptance corpus tiles those same excerpts, so 0.60 allows for the joins without accepting a recogniser twice as bad as the one already shipped."
+        },
+        "reason": "no recogniser for hi-Latn is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+      },
+      "cer": {
+        "verdict": "BLOCKED",
+        "threshold": {
+          "max": 0.35,
+          "source": "Character error rate is the tie-breaker for the same recording: Phase 03 reported CER below WER for English (tokenisation inflates WER); 0.35 is the same 10-percentage-point headroom over the measured 0.25 worst case."
+        },
+        "reason": "no recogniser for hi-Latn is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+      },
+      "number_recall": {
+        "verdict": "BLOCKED",
+        "threshold": {
+          "min": 0.8,
+          "source": "A dubbing product that loses numbers is unusable for invoicing and education content. PocketSphinx's own en-US language model covers the digits in the fixtures, so a fifth of them going missing is the point where the pipeline, not the model, is at fault."
+        },
+        "reason": "no recogniser for hi-Latn is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+      },
+      "name_recall": {
+        "verdict": "BLOCKED",
+        "threshold": {
+          "min": 0.8,
+          "source": "Same reasoning as numbers: proper nouns are what listeners check first, and they survive recognition only if the audio and the model agree."
+        },
+        "reason": "no recogniser for hi-Latn is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+      },
+      "tts_lexical_cer": {
+        "verdict": "BLOCKED",
+        "threshold": {
+          "min_name": "max",
+          "max": 0.45,
+          "source": "The dub is re-recognised with the same 0.21-0.50-WER recogniser, so the round trip cannot be cleaner than recognition itself. 0.45 on characters is the measured Phase 05 intelligibility band plus the synthesis contribution; it is a floor for 'the listener would understand it', not a target."
+        },
+        "reason": "no recogniser for hi-Latn is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+      },
+      "alignment_mean_error_ms": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 120.0,
+          "source": "audio.align.AlignOptions.max_shift_ms is 120 ms: the planner may not move a line further than that from where the speaker said it, so the mean must sit inside the same bound."
+        }
+      },
+      "max_drift_ms": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 40.0,
+          "source": "AlignOptions.drift_budget_ms is 40 ms; beyond it the planner anchors rather than drifting. The gate uses the product's own budget, not a number invented here."
+        }
+      },
+      "integrated_lufs": {
+        "verdict": "PASS",
+        "value": -14.026875638881249,
+        "threshold": {
+          "target": -14.0,
+          "tolerance": 1.0,
+          "source": "MasteringProfile 'youtube' (the pipeline default): -14.0 LUFS +/- 1.0 LU, YouTube loudness normalisation."
+        }
+      },
+      "true_peak_dbtp": {
+        "verdict": "PASS",
+        "value": -1.0002778027930503,
+        "threshold": {
+          "max": -1.0,
+          "tolerance": 0.5,
+          "source": "MasteringProfile 'youtube': -1.0 dBTP ceiling with the 0.5 dB measurement tolerance the profile declares."
+        }
+      },
+      "clipped_samples": {
+        "verdict": "PASS",
+        "value": 0,
+        "threshold": {
+          "max": 0,
+          "source": "The limiter is required to prevent clipping; a single sample at full scale is a defect, not noise."
+        }
+      },
+      "video_duration_delta_seconds": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 0.1,
+          "source": "A dub may not change the programme length: one frame at 12 fps is 83 ms, so 100 ms is the smallest bound that still fails a wrong-length render."
+        }
+      },
+      "real_time_factor": {
+        "verdict": "PASS",
+        "value": 0.96,
+        "threshold": {
+          "max": 1.6,
+          "source": "Measured engine costs on this hardware: Kokoro ONNX RTF 0.92 (Phase 05) and PocketSphinx RTF 0.23, plus alignment and FFmpeg. 1.6 is the sum with 20% headroom; a dubbing job that cannot beat real time on CPU is not shippable."
+        }
+      },
+      "cost_usd_per_minute": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 0.05,
+          "source": "Rule R7: no metered provider runs without budget authorization. Local engines cost 0.00 in marginal terms, so the gate is 'no metered spend', with 0.05 as the price of the cheapest hosted TTS per minute if one were enabled."
+        }
+      }
+    },
+    "overall": "PARTIAL"
+  },
+  "audit": {
+    "fixture": {
+      "audio": {
+        "path": "../docs/phase11/acceptance/extended-120/work/hilatn-120s/source.wav",
+        "sha256": "1e0af8849230e6b5909bd4497144180ba45b424bfc6c5c8e864fb183e02c82cd",
+        "sample_rate": 16000,
+        "requested_seconds": 120.0,
+        "actual_seconds": 120.0,
+        "inputs": [
+          {
+            "file": "docs/phase05/audio/hi-Latn.wav",
+            "sha256": "9a7b9c484281c511dfb938795faf31ca8d49ddd320a17f991e7bc80471c2476a",
+            "script": "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye."
+          }
+        ],
+        "construction": "tiled kokoro-hinglish excerpts with 0.45s silence, 8 pass(es), trimmed to the requested duration",
+        "reference_transcript": "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye. Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye. Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye. Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye. Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye. Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye. Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye. Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye.",
+        "spoken_spans": [
+          [
+            0.0,
+            14.71,
+            "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye."
+          ],
+          [
+            15.16,
+            29.87,
+            "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye."
+          ],
+          [
+            30.32,
+            45.031,
+            "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye."
+          ],
+          [
+            45.481,
+            60.191,
+            "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye."
+          ],
+          [
+            60.641,
+            75.351,
+            "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye."
+          ],
+          [
+            75.801,
+            90.511,
+            "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye."
+          ],
+          [
+            90.961,
+            105.671,
+            "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye."
+          ],
+          [
+            106.121,
+            120.0,
+            "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye."
+          ]
+        ],
+        "licence": "Kokoro-82M (Apache-2.0) output rendered by this repository in Phase 05",
+        "conditions": [
+          "clean",
+          "single-speaker",
+          "24 kHz mono",
+          "code-mixed Latin script"
+        ]
+      },
+      "video": {
+        "path": "../docs/phase11/acceptance/extended-120/work/hilatn-120s/source.mp4",
+        "sha256": "2031bc0cb13e875a9b3214c3cbd1c2c145dc740d2487358a709036d395d5f0cb",
+        "seconds": 120.0,
+        "video": "testsrc2 640x360@12fps, libx264 ultrafast",
+        "audio": "aac 96k from the authorised 16 kHz source"
+      },
+      "thresholds_sha256": null,
+      "environment": {
+        "asr_provider": "pocketsphinx",
+        "tts_provider": "kokoro",
+        "commit": ""
+      }
+    },
+    "peak_rss_mb": 1337.5
+  }
+}

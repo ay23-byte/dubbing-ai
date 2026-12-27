@@ -1,0 +1,36 @@
+{
+  "run_id": "extended-300",
+  "seconds": 442.7,
+  "measured": 1,
+  "blocked": 24,
+  "failed": 0,
+  "cases": {
+    "en-US-300s": {
+      "case_id": "enus-300s",
+      "metric_failures": null,
+      "reason": null,
+      "language": "en-US",
+      "duration_seconds": 300.0,
+      "status": "COMPLETE",
+      "overall": "PASS",
+      "verdicts": {
+        "wer": "PASS",
+        "cer": "PASS",
+        "number_recall": "NOT_APPLICABLE",
+        "name_recall": "NOT_APPLICABLE",
+        "tts_lexical_cer": "PASS",
+        "alignment_mean_error_ms": "PASS",
+        "max_drift_ms": "PASS",
+        "integrated_lufs": "PASS",
+        "true_peak_dbtp": "PASS",
+        "clipped_samples": "PASS",
+        "video_duration_delta_seconds": "PASS",
+        "real_time_factor": "PASS",
+        "cost_usd_per_minute": "PASS"
+      },
+      "latency_seconds": 387.194,
+      "real_time_factor": 1.291,
+      "peak_rss_mb": 1744.4
+    }
+  }
+}

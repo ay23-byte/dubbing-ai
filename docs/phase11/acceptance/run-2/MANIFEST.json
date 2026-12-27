@@ -1,0 +1,152 @@
+{
+  "run_id": "run-2",
+  "started_at": "2026-12-27T12:03:44.152891+00:00",
+  "thresholds": {
+    "path": "docs/phase11/thresholds.json",
+    "sha256": "c043d5c509312e803505543d0906edc9bbe24a9fa8d5c66099373078514c3708"
+  },
+  "fixtures": {
+    "sources": {
+      "en-US": {
+        "id": "librivox-austen",
+        "licence": "LibriVox recording of a public-domain text (Sense and Sensibility, 1811), vendored by cmusphinx",
+        "conditions": [
+          "clean",
+          "single-speaker",
+          "16 kHz mono"
+        ],
+        "files": [
+          {
+            "file": "worker/tests/fixtures/audio/librivox-austen-0880.wav",
+            "sha256": "fbec491ef00ee734a67f0ee318e98c51c157b479e1629ff4f4426861ecac0414"
+          },
+          {
+            "file": "worker/tests/fixtures/audio/librivox-austen-0920.wav",
+            "sha256": "40882414ef4cc51f3ff7a63bad0c8c87e7f595ffeb8209fbf756c8ebc5c28a59"
+          }
+        ],
+        "scripts": [
+          "he was not an ill disposed young man",
+          "had he married a more a amiable woman he might have been made still more respectable than he was"
+        ]
+      },
+      "hi": {
+        "id": "kokoro-hi",
+        "licence": "Kokoro-82M (Apache-2.0) output rendered by this repository in Phase 05",
+        "conditions": [
+          "clean",
+          "single-speaker",
+          "24 kHz mono"
+        ],
+        "files": [
+          {
+            "file": "docs/phase05/audio/hi.wav",
+            "sha256": "91e2220065361ee997d4101729dab2b91c00ab4ad33f42ffce45e71685d7c991"
+          }
+        ],
+        "scripts": [
+          "सुप्रभात, मैं ऑरोरा सपोर्ट से प्रिया बोल रही हूँ। आपका ऑर्डर 48213 बारह मार्च को भेज दिया गया था। धन्यवाद। कृपया रसीद ईमेल पर भेज दीजिए।"
+        ]
+      },
+      "hi-Latn": {
+        "id": "kokoro-hinglish",
+        "licence": "Kokoro-82M (Apache-2.0) output rendered by this repository in Phase 05",
+        "conditions": [
+          "clean",
+          "single-speaker",
+          "24 kHz mono",
+          "code-mixed Latin script"
+        ],
+        "files": [
+          {
+            "file": "docs/phase05/audio/hi-Latn.wav",
+            "sha256": "9a7b9c484281c511dfb938795faf31ca8d49ddd320a17f991e7bc80471c2476a"
+          }
+        ],
+        "scripts": [
+          "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho jayega. Dhanyavaad, receipt email par bhej dijiye."
+        ]
+      },
+      "ja": {
+        "id": "kokoro-ja",
+        "licence": "Kokoro-82M (Apache-2.0) output rendered by this repository in Phase 05",
+        "conditions": [
+          "clean",
+          "single-speaker",
+          "24 kHz mono"
+        ],
+        "files": [
+          {
+            "file": "docs/phase05/audio/ja.wav",
+            "sha256": "aeb057832e4b94aaa8bae3e54b5874aca46ecaad5ef4e9cae3e3706c5fdbdecb"
+          }
+        ],
+        "scripts": [
+          "おはようございます。オーロラサポートのプリヤです。ご注文番号48213は三月十二日に発送しました。ありがとうございます。領収書をメールでお願いします。"
+        ]
+      },
+      "es": {
+        "id": "kokoro-es",
+        "licence": "Kokoro-82M (Apache-2.0) output rendered by this repository in Phase 05",
+        "conditions": [
+          "clean",
+          "single-speaker",
+          "24 kHz mono"
+        ],
+        "files": [
+          {
+            "file": "docs/phase05/audio/es.wav",
+            "sha256": "b0190bef02b5a9503fe4649bd1313191443738dac4cf1b3ba728f2b3301bf30f"
+          }
+        ],
+        "scripts": [
+          "Buenos días, le llamo de Atención al Cliente de Aurora. Su pedido 48213 se envió el doce de marzo. Gracias. Por favor, envíe el recibo por correo electrónico."
+        ]
+      }
+    },
+    "tile_gap_seconds": 0.45,
+    "source_rate_hz": 16000
+  },
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+    "machine": "x86_64",
+    "numpy": "2.4.6",
+    "worker_version": "0.1.0",
+    "asr_provider": "pocketsphinx",
+    "tts_provider": "kokoro",
+    "tts_model": "/home/user/models/kokoro/kokoro-v1.0-q8.onnx",
+    "tts_voices": "/home/user/models/kokoro/voices-v1.0.npz",
+    "git_commit": "b59e360d1fd5fdee847b83a218ee7d2107136e26",
+    "git_dirty": true,
+    "ffmpeg": "ffmpeg version n9.0.2-17-g2a571b6068-20260930 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe_present": false
+  },
+  "matrix": {
+    "languages": [
+      "en-US",
+      "hi",
+      "hi-Latn",
+      "ja",
+      "es"
+    ],
+    "durations": [
+      30,
+      120,
+      300,
+      900,
+      1800
+    ]
+  },
+  "executed_languages": [
+    "en-US",
+    "hi",
+    "hi-Latn",
+    "ja",
+    "es"
+  ],
+  "executed_durations": [
+    30
+  ],
+  "reuse_fixtures": null
+}

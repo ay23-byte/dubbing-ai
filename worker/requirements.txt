@@ -1,8 +1,8 @@
 # Runtime dependencies, pinned exactly (rule R9). Regenerate the lock file with:
 #   python -m pip freeze --exclude-editable > requirements.lock.txt
-anyio==4.7.0  # pinned: 4.12 emits a DeprecationWarning through starlette's TestClient
+anyio==4.16.0  # 4.7.0 carries PYSEC-2026-4024/4025 (Phase 11 audit); the old 4.12 warning is gone
 av==18.1.1  # PyAV: libav* bindings, used when the ffmpeg binaries are absent (BSD-3-Clause)
-fastapi==0.115.6
+fastapi==0.168.5  # 0.115.6 forces starlette<0.42, which carries eight advisories
 numpy==2.4.6  # signal analysis for VAD, RMS and MFCC (BSD-3-Clause)
 num2words==0.5.14  # digits -> words for en/es/fr/it/pt/ja in the voice normaliser (LGPL-2.1, unmodified library)
 pocketsphinx==5.1.1  # offline en-US ASR engine with its model in the wheel (BSD-2-Clause)

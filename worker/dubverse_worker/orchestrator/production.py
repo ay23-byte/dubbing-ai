@@ -17,6 +17,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from .stages import StageContext, StageFailed, StageRegistry, StageUnavailable
 
 
@@ -106,12 +108,16 @@ def extract(context: StageContext) -> dict:
 
 
 def _adapter(context: StageContext, provider: str):
-    """Load a configured provider adapter, or report precisely why this deployment cannot run the stage."""
-    from ..adapters import adapter_set_for_environment
+    """Load a configured provider adapter, or report precisely why this deployment cannot run the stage.
 
-    adapters = adapter_set_for_environment()
-    from ..adapters import MissingAdapter
+    The environment is read once per call. Before Phase 11 this function imported a name that does not
+    exist (`adapter_set_for_environment`), so every provider stage would have raised `ImportError` at the
+    first adapter lookup; the QA phase caught it because it is the first code path to call these stages.
+    """
+    from ..adapters import MissingAdapter, resolve_adapters
+    from ..config import load_config
 
+    adapters = resolve_adapters(load_config())
     adapter = getattr(adapters, provider, None)
     if adapter is None or isinstance(adapter, MissingAdapter):
         raise StageUnavailable(provider, f"no {provider} adapter is configured on this worker", needs=[provider])
@@ -127,20 +133,32 @@ def asr(context: StageContext) -> dict:
     context.report_progress(95)
     if not segments:
         raise StageFailed("asr", "recognition returned no speech", code="NO_SPEECH")
-    return {
-        "segment_count": len(segments),
-        "language": language,
-        "segments": [
-            {
-                "index": int(getattr(segment, "index", position)),
-                "start_ms": int(getattr(segment, "start_ms", 0)),
-                "end_ms": int(getattr(segment, "end_ms", 0)),
-                "text": str(getattr(segment, "text", "")),
-                "speaker": getattr(segment, "speaker", None),
-            }
-            for position, segment in enumerate(segments)
-        ],
-    }
+    def row(position: int, segment: object) -> dict:
+        # The adapter protocol carries seconds and `source_text`; the persistence shape is milliseconds and
+        # `text`. Reading only one of the two is how a stage returns empty transcripts (found in Phase 11).
+        start_ms = getattr(segment, "start_ms", None)
+        end_ms = getattr(segment, "end_ms", None)
+        if start_ms is None:
+            start_ms = float(getattr(segment, "start_seconds", 0.0)) * 1000.0
+        if end_ms is None:
+            end_ms = float(getattr(segment, "end_seconds", 0.0)) * 1000.0
+        text = getattr(segment, "text", None)
+        if text is None:
+            text = getattr(segment, "source_text", None)
+        if text is None:
+            text = getattr(segment, "translated_text", "")
+        return {
+            "index": int(getattr(segment, "index", position)),
+            "start_ms": int(start_ms),
+            "end_ms": int(end_ms),
+            "text": str(text),
+            "speaker": getattr(segment, "speaker", None),
+        }
+
+    rows = [row(position, segment) for position, segment in enumerate(segments)]
+    if not any(item["text"].strip() for item in rows):
+        raise StageFailed("asr", "recognition returned segments with no text", code="EMPTY_TRANSCRIPT")
+    return {"segment_count": len(rows), "language": language, "segments": rows}
 
 
 def diarize(context: StageContext) -> dict:
@@ -176,7 +194,16 @@ def synthesize(context: StageContext) -> dict:
         raise StageFailed("synthesize", "there is nothing to speak", code="NO_SEGMENTS")
     for position, segment in enumerate(segments):
         destination = context.work_dir / f"segment-{position:04d}.wav"
-        adapter.synthesize(str(segment), language=target, voice=voice, destination=destination)
+        # Speak the translated line. Before Phase 11 this passed `str(segment)` — the Python repr of a
+        # dict — so a job would have synthesised punctuation and field names instead of the script.
+        text = str(
+            segment.get("translated_text") or segment.get("source_text") or segment.get("text") or ""
+        ).strip()
+        if not text:
+            raise StageFailed(
+                "synthesize", f"segment {position} has no text to speak", code="SEGMENT_EMPTY", retryable=False
+            )
+        adapter.synthesize(text, language=target, voice=voice, destination=destination)
         if not destination.exists():
             raise StageFailed("synthesize", f"no audio was written for segment {position}", code="SYNTHESIS_EMPTY")
         clips.append({"index": position, "path": str(destination)})
@@ -184,27 +211,120 @@ def synthesize(context: StageContext) -> dict:
     return {"clip_count": len(clips), "clips": clips, "voice": voice}
 
 
-def align(context: StageContext) -> dict:
-    from ..audio.align import plan_alignment  # type: ignore[attr-defined]
+def _clip_samples(path: Path) -> tuple[np.ndarray, int]:
+    from ..asr.providers.audio_io import read_samples
 
-    clips = context.output("synthesize").get("clips", [])
-    segments = context.output("translate").get("segments", [])
-    plan = plan_alignment(clips=clips, segments=segments)
-    return {"placements": plan}
+    return read_samples(path)
+
+
+def align(context: StageContext) -> dict:
+    """Place the synthesised takes on the source timeline with the Phase 06 planner.
+
+    The planner needs each take's *measured* length; it comes from the file, never from an estimate. A
+    segment whose clip is missing is reported by the planner as `regenerate` with a reason instead of being
+    placed at an invented position.
+    """
+    from ..audio.align import AlignOptions, TimedSegment, drift_summary, plan
+
+    clips = list(context.output("synthesize").get("clips", []))
+    segments = list(context.output("translate").get("segments", []))
+    if not clips:
+        raise StageFailed("align", "there are no synthesised takes to place", code="NO_CLIPS")
+
+    by_index = {int(clip["index"]): Path(str(clip["path"])) for clip in clips}
+    timed: list[TimedSegment] = []
+    sample_rate = 0
+    for position, segment in enumerate(segments):
+        index = int(segment.get("index", position))
+        path = by_index.get(index)
+        if path is None or not path.exists():
+            raise StageFailed(
+                "align", f"the take for segment {index} is missing", code="CLIP_MISSING", retryable=False
+            )
+        samples, rate = _clip_samples(path)
+        sample_rate = sample_rate or rate
+        clip_ms = len(samples) * 1000.0 / rate if rate else 0.0
+        timed.append(
+            TimedSegment(
+                segment_id=index,
+                start_ms=float(segment.get("start_ms", 0)),
+                end_ms=float(segment.get("end_ms", 0)),
+                speaker=str(segment.get("speaker") or "SPK_1"),
+                clip_ms=clip_ms,
+                text=str(segment.get("translated_text") or segment.get("source_text") or segment.get("text") or ""),
+            )
+        )
+
+    validated = context.output("validate") or {}
+    duration_seconds = validated.get("duration_seconds")
+    result = plan(
+        timed,
+        sample_rate,
+        AlignOptions(language=str(context.payload.get("target_language") or "en")),
+        source_duration_ms=float(duration_seconds) * 1000.0 if duration_seconds else None,
+    )
+    placements = []
+    for placement in result.placements:
+        row = placement.as_dict(sample_rate)
+        row["path"] = str(by_index[placement.segment_id])
+        placements.append(row)
+    return {
+        "placements": placements,
+        "sample_rate": sample_rate,
+        "stats": result.stats,
+        "drift": drift_summary(result),
+        "regenerate": result.regenerate,
+    }
 
 
 def mix(context: StageContext) -> dict:
-    from ..audio.master import master_track  # type: ignore[attr-defined]
+    """Build the dubbed track: place takes, duck the original, master to the delivery profile."""
+    from ..audio import master as mastering
+    from ..audio.spectral import as_mono, resample
+    from ..media.extract import write_wav
 
-    placements = context.output("align").get("placements", [])
-    source_audio = context.output("extract")["audio_path"]
+    placements = list(context.output("align").get("placements", []))
+    if not placements:
+        raise StageFailed("mix", "there is nothing placed to mix", code="NO_PLACEMENTS")
+
+    source_audio = Path(context.output("extract")["audio_path"])
+    original, sample_rate = _clip_samples(source_audio)
+    original = as_mono(original)
+
+    dialogue = np.zeros(original.size, dtype=np.float64)
+    for placement in placements:
+        clip, clip_rate = _clip_samples(Path(str(placement["path"])))
+        clip = as_mono(clip)
+        if clip_rate != sample_rate:
+            clip = resample(clip, clip_rate, sample_rate)
+        start = int(round(float(placement["start_ms"]) * sample_rate / 1000.0))
+        end = min(start + clip.size, dialogue.size)
+        if end > start:
+            dialogue[start:end] += clip[: end - start]
+
+    options = mastering.MixOptions(original_mode="duck")
+    mixed = mastering.mix(
+        dialogue,
+        original,
+        sample_rate,
+        options,
+        duration_samples=original.size,
+    )
+    # Master the *deliverable*, not the stereo mix: downmixing after mastering changes integrated
+    # loudness (uncorrelated bed channels lose ~3 LU), which would ship a file that misses its profile.
+    mastered, report = mastering.master(as_mono(mixed["mixed"]), sample_rate, options.resolved())
     destination = context.work_dir / "dubbed_master.wav"
-    result = master_track(placements=placements, original=source_audio, destination=destination)
+    write_wav(destination, mastered, sample_rate)
     return {
         "mastered_path": str(destination),
         "sha256": _digest(destination),
-        "loudness_lufs": getattr(result, "loudness_lufs", None),
-        "true_peak_dbtp": getattr(result, "true_peak_dbtp", None),
+        "sample_rate": sample_rate,
+        "duration_seconds": round(original.size / sample_rate, 3) if sample_rate else None,
+        "loudness_lufs": report["measured"]["integrated_lufs"],
+        "true_peak_dbtp": report["measured"]["true_peak_dbtp"],
+        "within_profile": report["within_profile"],
+        "mix": mixed["stats"],
+        "master": report,
     }
 
 
@@ -233,7 +353,17 @@ def render(context: StageContext) -> dict:
     context.report_progress(95)
     if not outcome.passed:
         failing = sorted(name for name, gate in outcome.verification["gates"].items() if not gate["passed"])
-        raise StageFailed("render", f"the render failed verification: {', '.join(failing)}", code="RENDER_UNVERIFIED")
+        # The gate's own words, not just its name: "subtitle_validity failed" sends an operator to the
+        # checker, while "srt: a cue has a non-positive duration" sends them to the cause (Phase 11).
+        detail: list[str] = []
+        for name in failing:
+            problems = outcome.verification["gates"][name].get("problems") or []
+            for problem in problems[:3]:
+                detail.append(f"{name}: {problem}" if isinstance(problem, str) else f"{name}: {problem}")
+        message = f"the render failed verification: {', '.join(failing)}"
+        if detail:
+            message = f"{message} ({'; '.join(detail)})"
+        raise StageFailed("render", message, code="RENDER_UNVERIFIED")
     return {
         "video": outcome.files["video"],
         "files": {name: entry for name, entry in outcome.files.items()},

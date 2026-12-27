@@ -1,0 +1,420 @@
+{
+  "case_id": "es-30s",
+  "language": "es",
+  "duration_seconds": 30.0,
+  "status": "PARTIAL",
+  "stages": {
+    "upload": {
+      "status": "OK",
+      "source_path": "../docs/phase11/acceptance/run-1/work/es-30s/source.mp4",
+      "sha256": "1e49af448e34bcb2b07445f90dbafabc6935fd1bfeb31226ad81b9cdb2ed1941"
+    },
+    "validate": {
+      "status": "OK",
+      "seconds": 0.002,
+      "output": {
+        "duration_seconds": 30.0,
+        "sha256": null
+      }
+    },
+    "extract": {
+      "status": "OK",
+      "seconds": 0.037,
+      "output": {
+        "audio_path": "source.wav",
+        "sample_rate": 16000,
+        "duration_seconds": 30.016
+      }
+    },
+    "asr": {
+      "status": "BLOCKED",
+      "reason": "no recogniser for es is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+    },
+    "translate": {
+      "status": "OK",
+      "mode": "scripted_reference",
+      "stage_executed": false,
+      "reason": "ASR is unavailable for this language, so the fixture's own script is used instead of a transcript; ASR and translation metrics are BLOCKED, not measured",
+      "segment_count": 3
+    },
+    "synthesize": {
+      "status": "OK",
+      "seconds": 26.466,
+      "output": {
+        "clip_count": 3,
+        "voice": "default",
+        "clips": 3
+      }
+    },
+    "align": {
+      "status": "OK",
+      "seconds": 0.001,
+      "output": {
+        "placements": 3,
+        "sample_rate": 24000,
+        "regenerate": 1,
+        "stats": {
+          "segments": 3,
+          "placed": 3,
+          "stretched": 0,
+          "stretch_bounded": 1,
+          "regenerate_requested": 1,
+          "overlaps_preserved": 0,
+          "overlaps_prevented": 0,
+          "max_drift_ms": 0.0,
+          "drift_budget_ms": 40.0,
+          "drift_within_budget": true,
+          "timeline_end_ms": 30000.0,
+          "duration_preserved": true,
+          "sample_rate_ratio": 1.0
+        },
+        "drift": {
+          "max_drift_ms": 0.0,
+          "worst_segment_id": 0,
+          "budget_ms": 40.0,
+          "passed": true,
+          "anchors": 0,
+          "points": 3
+        }
+      }
+    },
+    "mix": {
+      "status": "OK",
+      "seconds": 7.5,
+      "output": {
+        "mastered_path": "dubbed_master.wav",
+        "sha256": "ad354088d37ae811bee8a21ce77f38f54749f05167f9695232c8ec58e8f9c40c",
+        "loudness_lufs": -14.044,
+        "true_peak_dbtp": -1.0,
+        "within_profile": true,
+        "duration_seconds": 30.016
+      }
+    },
+    "render": {
+      "status": "OK",
+      "seconds": 0.585,
+      "output": {
+        "decision": {
+          "mode": "copy",
+          "reasons": [
+            "resolution, frame rate and codec already match the target"
+          ],
+          "target_width": 640,
+          "target_height": 360,
+          "aspect": "16:9",
+          "orientation": "horizontal"
+        },
+        "gates": {
+          "file_integrity": true,
+          "streams_present": true,
+          "codec_and_resolution": true,
+          "duration_consistency": true,
+          "audio_synchronisation": true,
+          "subtitle_validity": true,
+          "decode_clean": true
+        },
+        "video": {
+          "path": "../docs/phase11/acceptance/run-1/work/es-30s/render/dub_es_dubbed.mp4",
+          "bytes": 4041124,
+          "sha256": "c09f8c6483bf4436b0ed4ac05fded56bf01684c5676147c24f3612029e765dab"
+        },
+        "files": [
+          "ass",
+          "srt",
+          "txt",
+          "video",
+          "vtt"
+        ],
+        "soft_tracks": 2,
+        "seconds": 0.5852124691009521
+      }
+    },
+    "verify": {
+      "status": "OK",
+      "seconds": 0.12,
+      "output": {
+        "passed": true,
+        "gates": {
+          "file_integrity": true,
+          "streams_present": true,
+          "codec_and_resolution": true,
+          "duration_consistency": true,
+          "audio_synchronisation": true,
+          "subtitle_validity": true,
+          "decode_clean": true
+        },
+        "probe": {
+          "duration_seconds": 30.0,
+          "width": null,
+          "height": null,
+          "audio_streams": null
+        }
+      }
+    }
+  },
+  "metrics": {
+    "asr": {
+      "status": "BLOCKED",
+      "reason": "no recogniser for es is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+    },
+    "translation": {
+      "status": "BLOCKED",
+      "reason": "ASR is unavailable for this language, so the fixture's own script is used instead of a transcript; ASR and translation metrics are BLOCKED, not measured"
+    },
+    "synthesis": {
+      "status": "MEASURED",
+      "clips": 3,
+      "speech_seconds": 31.872,
+      "sample_rates": [
+        24000
+      ],
+      "characters": 474,
+      "lexical": {
+        "status": "BLOCKED",
+        "reason": "no recogniser for this language; re-recognising English over it would be a false measurement"
+      }
+    },
+    "alignment": {
+      "status": "MEASURED",
+      "error": {
+        "placements": 3,
+        "mean_ms": 0.0,
+        "max_ms": 0.0,
+        "p95_ms": 0.0
+      },
+      "drift": {
+        "max_abs_drift_ms": 0.0,
+        "budget_ms": 40.0,
+        "within_budget": true,
+        "worst_segment_id": 0,
+        "anchors": 0
+      },
+      "stretched": 0,
+      "regenerate": 1
+    },
+    "audio": {
+      "status": "MEASURED",
+      "integrated_lufs": -14.045122607057031,
+      "true_peak_dbtp": -1.0003247668222495,
+      "loudness_range_lu": 1.2100547059896591,
+      "short_term_max_lufs": -13.35949350837456,
+      "gated_blocks": 288,
+      "sample_peak_dbfs": -1.0,
+      "clipped_samples": 0,
+      "duration_seconds": 30.016
+    },
+    "render": {
+      "status": "MEASURED",
+      "gates": {
+        "file_integrity": true,
+        "streams_present": true,
+        "codec_and_resolution": true,
+        "duration_consistency": true,
+        "audio_synchronisation": true,
+        "subtitle_validity": true,
+        "decode_clean": true
+      },
+      "container_duration": {
+        "seconds": 30.0,
+        "method": "ffmpeg -i (ffprobe is not present in this image)",
+        "found": true
+      },
+      "video_sha256": "c09f8c6483bf4436b0ed4ac05fded56bf01684c5676147c24f3612029e765dab",
+      "bytes": 4041124
+    },
+    "source": {
+      "status": "MEASURED",
+      "container_duration": {
+        "seconds": 30.0,
+        "method": "ffmpeg -i (ffprobe is not present in this image)",
+        "found": true
+      },
+      "audio_seconds": 30.0,
+      "expected_seconds": 30.0
+    },
+    "speaker_consistency": {
+      "status": "MEASURED",
+      "source_speakers": 1,
+      "labels": [
+        "SPK_1"
+      ],
+      "consistent": true,
+      "note": "single-speaker fixture; a second label would mean the dub invented a speaker"
+    },
+    "operation": {
+      "status": "MEASURED",
+      "latency_seconds": 34.711,
+      "real_time_factor": 1.157,
+      "cost_usd_per_minute": 0.0,
+      "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
+      "dubbed_minutes": 0.5
+    },
+    "verdicts": {
+      "wer": {
+        "verdict": "BLOCKED",
+        "threshold": {
+          "max": 0.6,
+          "source": "Phase 03 measured PocketSphinx WER 0.21-0.50 on the two vendored LibriVox excerpts; the acceptance corpus tiles those same excerpts, so 0.60 allows for the joins without accepting a recogniser twice as bad as the one already shipped."
+        },
+        "reason": "no recogniser for es is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+      },
+      "cer": {
+        "verdict": "BLOCKED",
+        "threshold": {
+          "max": 0.35,
+          "source": "Character error rate is the tie-breaker for the same recording: Phase 03 reported CER below WER for English (tokenisation inflates WER); 0.35 is the same 10-percentage-point headroom over the measured 0.25 worst case."
+        },
+        "reason": "no recogniser for es is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+      },
+      "number_recall": {
+        "verdict": "BLOCKED",
+        "threshold": {
+          "min": 0.8,
+          "source": "A dubbing product that loses numbers is unusable for invoicing and education content. PocketSphinx's own en-US language model covers the digits in the fixtures, so a fifth of them going missing is the point where the pipeline, not the model, is at fault."
+        },
+        "reason": "no recogniser for es is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+      },
+      "name_recall": {
+        "verdict": "BLOCKED",
+        "threshold": {
+          "min": 0.8,
+          "source": "Same reasoning as numbers: proper nouns are what listeners check first, and they survive recognition only if the audio and the model agree."
+        },
+        "reason": "no recogniser for es is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+      },
+      "tts_lexical_cer": {
+        "verdict": "BLOCKED",
+        "threshold": {
+          "min_name": "max",
+          "max": 0.45,
+          "source": "The dub is re-recognised with the same 0.21-0.50-WER recogniser, so the round trip cannot be cleaner than recognition itself. 0.45 on characters is the measured Phase 05 intelligibility band plus the synthesis contribution; it is a floor for 'the listener would understand it', not a target."
+        },
+        "reason": "no recogniser for es is installed here: PocketSphinx ships en-US only and the Whisper-class engines need weights and budget authorization (rule R7)"
+      },
+      "alignment_mean_error_ms": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 120.0,
+          "source": "audio.align.AlignOptions.max_shift_ms is 120 ms: the planner may not move a line further than that from where the speaker said it, so the mean must sit inside the same bound."
+        }
+      },
+      "max_drift_ms": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 40.0,
+          "source": "AlignOptions.drift_budget_ms is 40 ms; beyond it the planner anchors rather than drifting. The gate uses the product's own budget, not a number invented here."
+        }
+      },
+      "integrated_lufs": {
+        "verdict": "PASS",
+        "value": -14.045122607057031,
+        "threshold": {
+          "target": -14.0,
+          "tolerance": 1.0,
+          "source": "MasteringProfile 'youtube' (the pipeline default): -14.0 LUFS +/- 1.0 LU, YouTube loudness normalisation."
+        }
+      },
+      "true_peak_dbtp": {
+        "verdict": "PASS",
+        "value": -1.0003247668222495,
+        "threshold": {
+          "max": -1.0,
+          "tolerance": 0.5,
+          "source": "MasteringProfile 'youtube': -1.0 dBTP ceiling with the 0.5 dB measurement tolerance the profile declares."
+        }
+      },
+      "clipped_samples": {
+        "verdict": "PASS",
+        "value": 0,
+        "threshold": {
+          "max": 0,
+          "source": "The limiter is required to prevent clipping; a single sample at full scale is a defect, not noise."
+        }
+      },
+      "video_duration_delta_seconds": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 0.1,
+          "source": "A dub may not change the programme length: one frame at 12 fps is 83 ms, so 100 ms is the smallest bound that still fails a wrong-length render."
+        }
+      },
+      "real_time_factor": {
+        "verdict": "PASS",
+        "value": 1.157,
+        "threshold": {
+          "max": 1.6,
+          "source": "Measured engine costs on this hardware: Kokoro ONNX RTF 0.92 (Phase 05) and PocketSphinx RTF 0.23, plus alignment and FFmpeg. 1.6 is the sum with 20% headroom; a dubbing job that cannot beat real time on CPU is not shippable."
+        }
+      },
+      "cost_usd_per_minute": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 0.05,
+          "source": "Rule R7: no metered provider runs without budget authorization. Local engines cost 0.00 in marginal terms, so the gate is 'no metered spend', with 0.05 as the price of the cheapest hosted TTS per minute if one were enabled."
+        }
+      }
+    },
+    "overall": "PARTIAL"
+  },
+  "audit": {
+    "fixture": {
+      "audio": {
+        "path": "../docs/phase11/acceptance/run-1/work/es-30s/source.wav",
+        "sha256": "ed4d6c85d7ec5db220fc7541deeb810c84abd19a0dd894c0059645f9879cd532",
+        "sample_rate": 16000,
+        "requested_seconds": 30.0,
+        "actual_seconds": 30.0,
+        "inputs": [
+          {
+            "file": "docs/phase05/audio/es.wav",
+            "sha256": "b0190bef02b5a9503fe4649bd1313191443738dac4cf1b3ba728f2b3301bf30f",
+            "script": "Buenos días, le llamo de Atención al Cliente de Aurora. Su pedido 48213 se envió el doce de marzo. Gracias. Por favor, envíe el recibo por correo electrónico."
+          }
+        ],
+        "construction": "tiled kokoro-es excerpts with 0.45s silence, 3 pass(es), trimmed to the requested duration",
+        "reference_transcript": "Buenos días, le llamo de Atención al Cliente de Aurora. Su pedido 48213 se envió el doce de marzo. Gracias. Por favor, envíe el recibo por correo electrónico. Buenos días, le llamo de Atención al Cliente de Aurora. Su pedido 48213 se envió el doce de marzo. Gracias. Por favor, envíe el recibo por correo electrónico. Buenos días, le llamo de Atención al Cliente de Aurora. Su pedido 48213 se envió el doce de marzo. Gracias. Por favor, envíe el recibo por correo electrónico.",
+        "spoken_spans": [
+          [
+            0.0,
+            13.135,
+            "Buenos días, le llamo de Atención al Cliente de Aurora. Su pedido 48213 se envió el doce de marzo. Gracias. Por favor, envíe el recibo por correo electrónico."
+          ],
+          [
+            13.585,
+            26.72,
+            "Buenos días, le llamo de Atención al Cliente de Aurora. Su pedido 48213 se envió el doce de marzo. Gracias. Por favor, envíe el recibo por correo electrónico."
+          ],
+          [
+            27.17,
+            30.0,
+            "Buenos días, le llamo de Atención al Cliente de Aurora. Su pedido 48213 se envió el doce de marzo. Gracias. Por favor, envíe el recibo por correo electrónico."
+          ]
+        ],
+        "licence": "Kokoro-82M (Apache-2.0) output rendered by this repository in Phase 05",
+        "conditions": [
+          "clean",
+          "single-speaker",
+          "24 kHz mono"
+        ]
+      },
+      "video": {
+        "path": "../docs/phase11/acceptance/run-1/work/es-30s/source.mp4",
+        "sha256": "1e49af448e34bcb2b07445f90dbafabc6935fd1bfeb31226ad81b9cdb2ed1941",
+        "seconds": 30.0,
+        "video": "testsrc2 640x360@12fps, libx264 ultrafast",
+        "audio": "aac 96k from the authorised 16 kHz source"
+      },
+      "thresholds_sha256": null,
+      "environment": {
+        "asr_provider": "pocketsphinx",
+        "tts_provider": "kokoro",
+        "commit": ""
+      }
+    },
+    "peak_rss_mb": 1278.4
+  }
+}
