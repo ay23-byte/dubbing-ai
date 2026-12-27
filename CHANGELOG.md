@@ -58,6 +58,13 @@ Closes the three gaps the Phase 12 audit listed as partial, and one more the new
 - `docs/SUPPORTED_LANGUAGES.md` states the two matrices explicitly (13 translation languages, 9 voice languages,
   12 dubbing targets) and marks Italian as voice-only.
 
+### Fixed — the flaky studio deletion spec
+
+- `tests/e2e/studio.spec.ts:17` clicked an in-page confirm button "if visible". Deletion is confirmed by
+  `window.confirm`, so on a slower runner the locator resolved to a button that had already gone and the click
+  waited out the 60 s timeout (CI runs `52108047007`, `52115588797`). It now accepts the native dialog and waits
+  for the row to disappear. Fixed rather than re-run.
+
 ### Changed
 
 - `npm run verify` now also runs `npm run billing:check`.
@@ -73,6 +80,7 @@ Closes the three gaps the Phase 12 audit listed as partial, and one more the new
 | `node scripts/validate-deploy.mjs` | 126 checks, 0 problems |
 | `node scripts/serve-api.mjs --check` | 51 route modules |
 | `node scripts/release-gate.mjs` | 42/42 gates, READY for `0.12.0-rc.2` |
+| CI run [52115881506](https://github.com/ay23-byte/dubbing-ai/actions/runs/52115881506) on `f2a124a` | 4/4 jobs success, including the browser suite with the fixed spec |
 
 ## [v0.12.0-rc.1] — 2026-12-26 — release candidate
 

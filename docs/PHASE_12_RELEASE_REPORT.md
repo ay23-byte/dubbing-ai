@@ -4,9 +4,9 @@
 **Release:** `v0.12.0-rc.2` (release candidate, not a general-availability release). `rc.2` is `rc.1` plus the
 follow-up in §11: the three gaps this report originally listed as partial, and one the new tests found.
 **Branch:** `arena/501947aa-dubbing-ai`, based on `main` at `01a92d1`.
-**Commit under test:** `dfffab8` (CI run [52112528878](https://github.com/ay23-byte/dubbing-ai/actions/runs/52112528878), all four jobs
-green). The report was the last artefact written, so its own commit is validated by the run above; that run's id is cited here by the
-commit that follows it, which touches nothing but this paragraph.
+**Commit under test:** `f2a124a` (CI run [52115881506](https://github.com/ay23-byte/dubbing-ai/actions/runs/52115881506), all four jobs
+green). `rc.2` is `rc.1` plus §11, so this report describes the release that exists now; the earlier `rc.1` evidence
+(run [52112528878](https://github.com/ay23-byte/dubbing-ai/actions/runs/52112528878)) remains valid for the parts rc.2 did not touch.
 **Report written:** 2026-12-27. **Environment:** Linux sandbox, Python 3.12, Node.js 22, no container daemon, no cloud account.
 
 This report answers one question: **what can a buyer, an operator, or a sceptical engineer verify about this release without trusting
@@ -222,14 +222,17 @@ prepared and validated, never "deployed".
 | 52111658458 | `3e8dad9` | **failure** | `tests/qa/secret-handling.test.ts` found a credential-shaped DSN in `docs/SUPABASE_SETUP.md` |
 | 52111838782 | `8b484ec` | **failure** | `tests/deploy-plan.test.ts` found `.env.production.example` untracked (`.gitignore` `.env.*`) |
 | 52112095039 | `599e122` | **success** | all four jobs: typecheck + lint ratchet + 380 tests + licences + build; Playwright against the real handlers; Docker configuration validity; worker lint + 505 tests + startup |
+| 52115588797 | `b1723fb` | **failure** | the studio deletion browser spec timed out at its "confirm if visible" click (the flake, fixed in `f2a124a`) |
+| 52115881506 | `f2a124a` | **success** | all four jobs on `rc.2`: 420 tests, the fixed browser spec, worker suite, docker validation |
 
 The pipeline jobs are: **Typecheck, lint ratchet, tests, licence inventory, build**, **Browser tests (Playwright against the real API
 handlers)**, **Docker configuration is valid**, **Worker lint, tests and startup (Python)**. The database schema is installed from zero
 (migrations + RLS + buckets) before the test job runs, so a migration that only works on an already-migrated database fails CI.
 
-One known flake, carried over from Phase 11 and recorded rather than hidden: `tests/e2e/studio.spec.ts:17` occasionally exceeds its
-60 s timeout on the shared runner (run `52108047007`) and passes on rerun. It has not reproduced in the last three runs. It is the only
-known non-deterministic test in the estate.
+The browser spec that had been the estate's only known flake (`tests/e2e/studio.spec.ts:17`, runs `52108047007` and `52115588797`) is
+**fixed rather than re-run** in `rc.2`. It clicked an in-page confirm button "if visible"; deletion is confirmed by `window.confirm`, so
+on a slower runner the locator resolved to a button that had already gone and the click sat until the 60 s timeout. It now accepts the
+native dialog and waits for the row to disappear — the outcome the test cares about. Run `52115881506` is the first to exercise it.
 
 ---
 
@@ -378,7 +381,7 @@ marketing.
 7. **Retention purge is not scheduled.** Soft delete plus a 30-day window that a human must execute.
 8. **No live deployment has been performed.** Section 8.
 9. **Nothing has been reviewed by counsel.** Privacy policy and terms are drafts with a banner the release gate enforces.
-10. **One known flaky test**: the studio browser spec's 60 s timeout on shared runners (Section 5).
+10. **The previously flaky browser spec is fixed, and that is all the evidence there is for it**: it has passed once since the fix (Section 5).
 11. **No external security audit**, no penetration test, no CVE process beyond dependency licences.
 12. **The console's health page is read-only.** Acknowledge/act actions live in the runbooks, not in the UI.
 
