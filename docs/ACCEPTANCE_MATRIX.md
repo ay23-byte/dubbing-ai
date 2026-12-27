@@ -203,7 +203,7 @@ executed in every environment available here, the row says which environment it 
 | ENG-002 | The three production closures install together and `pip check` reports no broken requirement | CI | `phase13-inference.yml` job *Dependency locks resolve and import* | VERIFIED |
 | ENG-003 | Every engine the image claims is importable from the pinned set | CI | same job: `kokoro_onnx`, `misaki.ja`, `phonemizer`, `faster_whisper`, `ctranslate2`, `av`, `onnxruntime`, `espeakng_loader` | VERIFIED |
 | ENG-004 | Model files match recorded digests before use | UNIT + CLI | `models verify`; `test_phase13_locks.py` (tamper case: a modified checkpoint fails, cache TTL not stat key) | VERIFIED |
-| ENG-005 | The voice model can be rebuilt from pinned artefacts, byte-identically | CLI | `tts.fetch_models --download` → `fbae9257…8a1478` (92,361,116 B), `774702d9…68e865` (28,214,398 B) | VERIFIED |
+| ENG-005 | The voice model can be rebuilt from pinned artefacts, byte-identically | CLI | `tts.fetch_models --download` → `fbae9257…8a1478` (92,361,116 B), `4160ebbf…70d5` (28,213,318 B); two writes of the same tensors are byte-identical | VERIFIED |
 | ENG-006 | Every advertised synthesis language produces audio, faster than the 1.6 RTF threshold | E2E | evidence run: 8/8 languages, RTF 0.823 – 1.007, peaks ≤ full scale, `docs/PHASE_13_REPORT.md` §3.2 | VERIFIED |
 | ENG-007 | No delivered take clips | E2E | `tts_no_clipping` gate; hi/it limited by −0.56/−0.46 dB and reported | VERIFIED |
 | ENG-008 | A real H.264/AAC MP4 passes the renderer's seven gates | E2E + CI | local: 498,317 B `73e8d3c9…`; container: `phase13-inference.yml` uploads the MP4 | VERIFIED |

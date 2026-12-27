@@ -15,7 +15,7 @@
       },
       "source": {
         "type": "npm-tarball",
-        "locator": "kokoro-v1.0-q8.onnx (kokoro-q8-shards@1.0.0) + voices-v1.0.npz (kokoro-js@1.2.1)",
+        "locator": "kokoro-v1.0-q8.onnx (kokoro-q8-shards@1.0.0, six parts concatenated in order) + voices-v1.0.npz (kokoro-js@1.2.1, 54 headerless float32 tensors 510x1x256, packed by fetch_models.write_npz)",
         "revision": "kokoro-q8-shards@1.0.0 / kokoro-js@1.2.1",
         "revision_status": "verified — an npm version is an immutable artefact identifier"
       },
@@ -29,9 +29,9 @@
         },
         {
           "name": "voices-v1.0.npz",
-          "role": "voice bank",
-          "size_bytes": 28214398,
-          "sha256": "774702d974ab0e2fda871948a17baa8f8b2e348e77e436c122b1be95c168e865",
+          "role": "voice bank (canonical archive: members sorted, fixed timestamps, uncompressed)",
+          "size_bytes": 28213318,
+          "sha256": "4160ebbf4d94eb815de7c171e44595f5a462455e6125a3320e1268cac2ac70d5",
           "status": "verified"
         }
       ],
@@ -56,11 +56,12 @@
         "TTS_KOKORO_MODEL",
         "TTS_KOKORO_VOICES"
       ],
-      "verified_on": "2026-12-26",
+      "verified_on": "2026-12-27",
       "verification": {
-        "method": "sha256 of the fetched files on the audit host, compared with the published npm artefact sizes",
-        "evidence": "docs/PHASE_13_REPORT.md §2.1"
-      }
+        "method": "sha256 of the files produced by `python -m dubverse_worker.tts.fetch_models --download`, compared on every image build; the npz is written by a canonical packer because numpy.savez stamps zip members with the current time and is therefore not reproducible",
+        "evidence": "docs/PHASE_13_REPORT.md §2.3"
+      },
+      "notes": "the pre-canonical archive this repository had been using since Phase 05 held exactly the same 54 tensors and hashed to 774702d9…68e865 at 28,214,398 bytes; the difference was zip metadata only, which is why the first container build refused it"
     },
     {
       "id": "faster-whisper-tiny",

@@ -104,11 +104,45 @@ ok  kokoro-v1.0-q8.onnx: digest matches the recorded provenance
 ok  voices-v1.0.npz: digest matches the recorded provenance
 
 fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478  kokoro-v1.0-q8.onnx   92,361,116 B
-774702d974ab0e2fda871948a17baa8f8b2e348e77e436c122b1be95c168e865  voices-v1.0.npz        28,214,398 B
+4160ebbf4d94eb815de7c171e44595f5a462455e6125a3320e1268cac2ac70d5  voices-v1.0.npz        28,213,318 B
 ```
 
 Those are the digests the running worker verifies on every readiness probe. A rebuild that produces different
 bytes fails the *image build*, not a customer's job.
+
+### 2.3a …and the first container build proved the packer was not reproducible
+
+The first CI run of this phase failed exactly here, inside the image:
+
+```
+[models 1/1] RUN ... python -m dubverse_worker.tts.fetch_models --download --root /models/kokoro ...
+#15 2.456 refusing to install unverified model files:
+      voices-v1.0.npz: digest bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d
+      is not the digest pinned in model_manifest.json
+      (774702d974ab0e2fda871948a17baa8f8b2e348e77e436c122b1be95c168e865)
+```
+
+The tensors were identical — all 54 of them, verified element by element — but the archive was not.
+`numpy.savez` writes a zip whose members are stamped with the **current wall-clock time**, so packing the same
+voice bank twice produces two different files, and therefore two different SHA-256 values. A pinned digest that
+only one machine can reproduce is not a pin.
+
+The fix is a canonical packer (`fetch_models.write_npz`): members in sorted order, a fixed 1980-01-01 timestamp,
+`ZIP_STORED`, fixed permissions, `np.lib.format.write_array` for the payload. Two writes of the same tensors are
+now byte-identical, and the full npm path reproduces the pinned digest on a clean machine:
+
+```
+$ python -m dubverse_worker.tts.fetch_models --download --root /tmp/kokoro-det
+downloaded, assembled and verified /tmp/kokoro-det against model_manifest.json
+ok  kokoro-v1.0-q8.onnx: digest matches the recorded provenance
+ok  voices-v1.0.npz: digest matches the recorded provenance
+```
+
+The pinned `voices-v1.0.npz` digest therefore changed to `4160ebbf…70d5` at 28,213,318 bytes — the same tensors as
+the pre-canonical `774702d9…` archive at 28,214,398 bytes, with reproducible metadata instead of a timestamp. Both
+facts are recorded in `model_manifest.json` rather than rewritten out of history, and
+`test_phase13_locks.py::test_the_voice_bank_packer_is_reproducible` fails if the packer ever becomes
+non-deterministic again.
 
 ### 2.4 French synthesis raised, and Portuguese was phonemised for the wrong continent
 

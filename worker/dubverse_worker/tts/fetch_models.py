@@ -174,6 +174,35 @@ def assemble(root: Path | None = None, *, workdir: Path | None = None) -> dict:
     return provenance
 
 
+def write_npz(path: Path, arrays: dict[str, object]) -> None:
+    """Write an `.npz` whose bytes depend only on the tensors it contains.
+
+    `numpy.savez` stamps every zip member with the current wall-clock time, so the *same* 54 voice tensors
+    produce a different file — and therefore a different SHA-256 — on every run. A pinned digest is only worth
+    something if the artefact can be reproduced, and the image build refuses anything that does not match the
+    pin, so this writer emits a canonical archive instead: members in sorted order, a fixed timestamp, no
+    compression. `numpy.load` reads it exactly like a `savez` archive.
+
+    Found the hard way: the first Phase 13 container build failed with
+    `voices-v1.0.npz: digest bca610b8… is not the digest pinned in model_manifest.json (774702d9…)` — the
+    tensors were identical, the archive metadata was not. `worker/tests/test_phase13_locks.py` now asserts that
+    two writes of the same tensors are byte-identical.
+    """
+    import io
+    import zipfile
+
+    import numpy as np
+
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
+        for name in sorted(arrays):
+            buffer = io.BytesIO()
+            np.lib.format.write_array(buffer, np.asarray(arrays[name]), allow_pickle=False)
+            info = zipfile.ZipInfo(f"{name}.npy", date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_STORED
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, buffer.getvalue())
+
+
 #: Builds `voices-v1.0.npz` from the `.bin` tensors `kokoro-js` ships. Kept as a literal script because the
 #: transformation is trivial and a reader should be able to check it without running anything.
 VOICES_SCRIPT = """\
@@ -184,8 +213,18 @@ voices = {
     path.stem: np.fromfile(path, dtype="<f4").reshape(510, 1, 256)
     for path in sorted(pathlib.Path("package/voices").glob("*.bin"))
 }
-with open("voices-v1.0.npz", "wb") as handle:      # pass a handle: np.savez appends ".npz" to a string path
-    np.savez(handle, **voices)
+# Write the archive by hand: `np.savez` stamps each member with the current time, so two runs over
+# identical tensors produce different bytes (and a different pinned digest). Sorted members, fixed
+# timestamp, no compression -> reproducible.
+import io, zipfile
+with zipfile.ZipFile("voices-v1.0.npz", "w", compression=zipfile.ZIP_STORED) as archive:
+    for name in sorted(voices):
+        buffer = io.BytesIO()
+        np.lib.format.write_array(buffer, np.asarray(voices[name]), allow_pickle=False)
+        info = zipfile.ZipInfo(f"{name}.npy", date_time=(1980, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_STORED
+        info.external_attr = 0o644 << 16
+        archive.writestr(info, buffer.getvalue())
 print(f"{len(voices)} voices")                      # 54 tensors, float32 510x1x256
 """
 
@@ -273,8 +312,7 @@ def download(root: Path | None = None, *, workdir: Path | None = None) -> dict:
         }
         if not voices:
             raise SystemExit(f"the kokoro-js package at {voices_dir} carries no voice tensors")
-        with open(root / "voices-v1.0.npz", "wb") as handle:  # np.savez appends ".npz" to a str path
-            np.savez(handle, **voices)
+        write_npz(root / "voices-v1.0.npz", voices)
 
         provenance = assemble(root, workdir=shard_dir)
 

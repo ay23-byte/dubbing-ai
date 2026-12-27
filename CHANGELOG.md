@@ -42,7 +42,7 @@ by watching a build succeed. Every number below was measured; `docs/PHASE_13_REP
 - **The documented way to rebuild the voice bank never worked.** `fetch_models`' `VOICES_SCRIPT` called `np.load`
   on headerless float32 `.bin` tensors, which raises. `--download` now rebuilds Kokoro from the pinned npm
   artefacts and verifies the result: `kokoro-v1.0-q8.onnx` 92,361,116 B `fbae9257…8a1478`,
-  `voices-v1.0.npz` 28,214,398 B `774702d9…68e865` — byte-identical, Apache-2.0.
+  `voices-v1.0.npz` 28,213,318 B `4160ebbf…70d5` — reproducible, Apache-2.0.
 - **Model digests are cached with a TTL, not a stat key.** A same-length rewrite preserved `st_mtime_ns` here, so
   the tamper test saw a modified checkpoint verify "ok"; `models verify` always re-hashes.
 

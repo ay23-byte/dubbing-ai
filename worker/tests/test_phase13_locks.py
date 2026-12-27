@@ -120,9 +120,9 @@ def test_the_kokoro_weights_are_pinned_to_a_digest_and_a_size():
     )
     assert files["kokoro-v1.0-q8.onnx"]["size_bytes"] == 92361116
     assert files["voices-v1.0.npz"]["sha256"] == (
-        "774702d974ab0e2fda871948a17baa8f8b2e348e77e436c122b1be95c168e865"
+        "4160ebbf4d94eb815de7c171e44595f5a462455e6125a3320e1268cac2ac70d5"
     )
-    assert files["voices-v1.0.npz"]["size_bytes"] == 28214398
+    assert files["voices-v1.0.npz"]["size_bytes"] == 28213318
 
 
 def test_the_asr_manifest_declares_the_languages_the_runtime_actually_defines():
@@ -335,3 +335,49 @@ def test_the_manifest_languages_are_the_ones_the_engine_promises(model_id, langu
     assert entry is not None
     for language in languages:
         assert language in entry.languages, f"{model_id} does not list {language}"
+
+
+def test_the_voice_bank_packer_is_reproducible(tmp_path):
+    """13.09/13.17: a pinned digest is worthless if the artefact cannot be rebuilt byte for byte.
+
+    `numpy.savez` stamps every zip member with the wall-clock time, so packing identical tensors twice produced
+    two different files — and therefore two different SHA-256s. That is not a hypothetical: the first Phase 13
+    container build failed with
+    `voices-v1.0.npz: digest bca610b8… is not the digest pinned in model_manifest.json (774702d9…)`
+    while carrying exactly the same 54 voice tensors. `fetch_models.write_npz` writes a canonical archive
+    instead, and this test is what keeps it canonical.
+    """
+    import numpy as np
+    from dubverse_worker.tts.fetch_models import write_npz
+
+    arrays = {
+        "b_voice": np.arange(12, dtype="<f4").reshape(3, 1, 4),
+        "a_voice": np.zeros((2, 1, 4), dtype="<f4"),
+    }
+    first, second, reordered = tmp_path / "one.npz", tmp_path / "two.npz", tmp_path / "three.npz"
+    write_npz(first, arrays)
+    write_npz(second, arrays)
+    write_npz(reordered, dict(reversed(list(arrays.items()))))
+
+    assert first.read_bytes() == second.read_bytes(), "two writes of the same tensors differ"
+    assert first.read_bytes() == reordered.read_bytes(), "member order depends on the caller's dict order"
+
+    loaded = np.load(first)
+    assert sorted(loaded.files) == ["a_voice", "b_voice"]
+    for name, array in arrays.items():
+        assert loaded[name].tobytes() == array.tobytes()
+        assert loaded[name].dtype == np.dtype("<f4")
+
+
+def test_the_pinned_voice_bank_is_the_canonical_archive():
+    """The manifest must pin the canonical archive, not an archive that only one machine can produce.
+
+    The pre-canonical file (774702d9…, 28,214,398 B) held the same tensors; it survived only because nobody had
+    rebuilt it. Whatever is pinned has to be reachable by `--download` on a clean machine, and that is what the
+    image build checks on every build.
+    """
+    manifest = json.loads((WORKER / "dubverse_worker" / "model_manifest.json").read_text(encoding="utf-8"))
+    kokoro = next(entry for entry in manifest["models"] if entry["id"] == "kokoro-82m-v1.0-q8")
+    files = {item["name"]: item for item in kokoro["files"]}
+    assert files["voices-v1.0.npz"]["role"].startswith("voice bank (canonical archive")
+    assert "not reproducible" in kokoro["verification"]["method"]

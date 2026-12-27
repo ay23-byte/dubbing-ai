@@ -31,7 +31,7 @@ that fact rather than implying a direct download:
 
 ```
 npm pack kokoro-q8-shards@1.0.0     # six parts → cat parts 0..5 > kokoro-v1.0-q8.onnx   (92,361,116 B)
-npm pack kokoro-js@1.2.1            # package/voices/*.bin → voices-v1.0.npz            (28,214,398 B)
+npm pack kokoro-js@1.2.1            # package/voices/*.bin → voices-v1.0.npz            (28,213,318 B)
 python -m dubverse_worker.tts.fetch_models --record   # writes PROVENANCE.json with SHA-256s
 python -m dubverse_worker.tts.fetch_models --check    # verifies; exit 1 on any mismatch
 ```
@@ -43,7 +43,7 @@ digests:
 | File | SHA-256 | Bytes |
 |---|---|---|
 | `kokoro-v1.0-q8.onnx` | `fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478` | 92,361,116 |
-| `voices-v1.0.npz` | `774702d974ab0e2fda871948a17baa8f8b2e348e77e436c122b1be95c168e865` | 28,214,398 |
+| `voices-v1.0.npz` | `4160ebbf4d94eb815de7c171e44595f5a462455e6125a3320e1268cac2ac70d5` | 28,213,318 |
 
 Weights are **not committed**: they live outside the repository (`/home/user/models/kokoro` by default,
 `TTS_MODEL_DIR` to move them) and the container mounts them read-only.
