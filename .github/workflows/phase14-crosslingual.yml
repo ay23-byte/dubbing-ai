@@ -289,6 +289,8 @@ jobs:
           fi
 
       - name: Summarise the matrix
+        env:
+          REQUESTED_PAIRS: ${{ github.event.inputs.pairs }}
         run: |
           python - <<'PY'
           import json, pathlib
@@ -313,9 +315,15 @@ jobs:
           pathlib.Path("evidence/matrix.md").write_text(table + "\n")
           summary_path = pathlib.Path(__import__("os").environ["GITHUB_STEP_SUMMARY"])
           summary_path.write_text("## Phase 14 cross-language matrix\n\n" + table + "\n")
-          required = set(summary["complete"])
-          expected = {"en-hi", "hi-en", "en-hi-Latn", "en-es", "es-en", "en-ja", "ja-en"}
-          missing = expected - required
+          import os
+
+          requested = os.environ.get("REQUESTED_PAIRS", "").strip()
+          expected = (
+              {item.strip() for item in requested.split(",") if item.strip()}
+              if requested
+              else {"en-hi", "hi-en", "en-hi-Latn", "en-es", "es-en", "en-ja", "ja-en"}
+          )
+          missing = expected - set(summary["complete"])
           if missing:
               raise SystemExit(f"directions that did not complete: {sorted(missing)}")
           PY
@@ -343,6 +351,34 @@ jobs:
               "::notice title=Phase 14 environment::"
               + " ".join(f"{key}={value}" for key, value in data["environment"].items() if not isinstance(value, (dict, list)))
           )
+          PY
+
+      - name: Publish the sample texts
+        run: |
+          # Metrics alone cannot tell "the model is bad" from "the metric is being fed the wrong text", so each
+          # direction also states the first source line, what the engine wrote and what the reference says.
+          python3 - <<'PY'
+          import glob
+          import json
+          import pathlib
+
+          def escape(text: str) -> str:
+              return " ".join(str(text).split()).replace("%", "%25")[:220]
+
+          for path in sorted(glob.glob("evidence/*.json")):
+              if path.endswith("summary.json"):
+                  continue
+              data = json.loads(pathlib.Path(path).read_text())
+              translation = data.get("metrics", {}).get("translation", {})
+              asr = data.get("metrics", {}).get("asr", {})
+              print(
+                  "::notice title={pair}::src: {src} || out: {out} || ref: {ref}".format(
+                      pair=data.get("pair", {}).get("id", pathlib.Path(path).stem),
+                      src=escape(asr.get("reference")),
+                      out=escape(translation.get("text")),
+                      ref=escape(translation.get("reference")),
+                  )
+              )
           PY
 
       - uses: actions/upload-artifact@v4

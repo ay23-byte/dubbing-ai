@@ -199,7 +199,40 @@ sequence before and after and requires equality.
 
 ## 6. Measurement
 
-RESULTS_METRICS_PENDING
+Every number below is computed by `dubverse_worker.mt.metrics` / `dubverse_worker.qa.metrics` from the artefacts the
+run wrote, and every one of them is reproducible from the evidence directory.
+
+### 6.1 What is measured, and on what
+
+| Metric | Compared | Why this and not something else |
+|---|---|---|
+| **WER / CER** (recognition) | recogniser output vs the transcript of the recording that was played | The source scripts are known exactly — the repository rendered them in Phase 05 — so recognition error is measured against truth, not against a second model |
+| **chrF** (β=2, orders 1–6) | translated text vs the pair's reference translation | Character n-grams survive morphology and Devanagari/Japanese segmentation that word-level scores punish for the wrong reason |
+| **TER** | translated text vs reference, capped at 1.0 | Says how much editing a translator would need; the cap keeps one bad line from hiding the rest |
+| **BLEU** (sentence, exp smoothing) | same pair | Kept because reviewers ask for it, with the method stated: word tokens for spaced scripts, character unigrams+bigrams for Japanese |
+| **Entity recall** | numbers, times, percentages, currency, units in the reference vs the translation, after locale-aware normalisation | The failure mode that matters in a support call: the order number changed |
+| **Name / number preservation** | source transcript vs translation | Same check from the other direction, catching an entity that was dropped rather than altered |
+| **Output-language verdict** | detected language of the translation vs the requested target | A provider that answers in the wrong language is a defect even if it scores well on chrF |
+| **Glossary verification** | required terms present, no unexpected substitutions | Terminology is a business requirement, not a style preference |
+| **Alignment error / drift** | planned vs placed speech intervals | Answers "is the dub in sync", which no text metric can |
+| **Speaker consistency** | pitch and level per speaker across their segments | Answers "did two people stay two people" |
+
+### 6.2 What is deliberately *not* measured
+
+* **No MOS, no preference test, no neural quality estimate.** There is no listening panel and no reference model
+  here, and inventing a "quality score" would be a number moving in a direction rather than a measurement.
+* **No BLEU comparison with published systems.** Our references are three sentences per direction; the number is
+  a regression floor for this repository, not a leaderboard entry.
+* **No claim of human-equivalence.** The independent bilingual review is `NOT_PERFORMED`, with the reason recorded
+  in the dataset and in every evidence file (see §8).
+
+### 6.3 Why these references
+
+The reference translations were written by the maintainer, line by line, from the exact scripts the Phase 05
+recordings speak, and each line is required to carry the same entity as its source: *Aurora Support*, *Priya*,
+*48213*, *12 March*, `priya@example.com`. That makes the entity metrics meaningful on three sentences, and it is
+the reason a translation that is merely fluent does not pass: it has to keep the order number.
+
 
 ---
 
