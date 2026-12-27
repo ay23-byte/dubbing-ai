@@ -151,7 +151,6 @@ const PYTHON_LICENSES = {
   // pip package: they are CC-BY-4.0 with attribution, provisioned by `mt.fetch_nmt` and recorded per direction in
   // PROVENANCE.json (see docs/PHASE_14_REPORT.md §3.3).
   sentencepiece: 'Apache-2.0',
-  'ctranslate2': 'MIT',
   // Phase 13 — optional GPU runtime (worker/requirements.cuda.lock.txt)
   'nvidia-cublas-cu12': 'NVIDIA CUDA Toolkit licence',
   'nvidia-cudnn-cu12': 'NVIDIA cuDNN SLA',
