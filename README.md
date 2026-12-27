@@ -6,8 +6,8 @@ subtitles.
 
 > **Status: real speech recognition (Phase 03), a real translation stage (Phase 04), a real voice engine
 > (Phase 05), a real audio timing/separation/mastering engine (Phase 06) and a real video rendering/export
-> engine (Phase 07); the product image has no FFmpeg, no render job, and the player still shows the original
-> video.** Uploads are resumable, a
+> engine (Phase 07) and a durable twelve-stage orchestrator (Phase 08); the product image has no FFmpeg, the
+> job actions are not exposed over HTTP yet, and the player still shows the original video.** Uploads are resumable, a
 > source file is validated by its bytes (not its name) and decoded in a sandboxed subprocess, and the
 > transcript the UI shows is recognition output persisted with word timings, per-segment confidence,
 > provider/model provenance and speaker labels — or nothing at all. Translation is a worker job with six
@@ -127,10 +127,13 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
     weights were obtained.
 15. [`docs/PHASE_06_AUDIO_REPORT.md`](docs/PHASE_06_AUDIO_REPORT.md) — separation, timing and mastering as
     measured, with the gates each case passed or failed.
-16. [`docs/PHASE_07_RENDER_REPORT.md`](docs/PHASE_07_RENDER_REPORT.md) — rendering and export as measured:
+16. [`docs/PHASE_08_PIPELINE_REPORT.md`](docs/PHASE_08_PIPELINE_REPORT.md) — durable orchestration as measured:
+    twelve stages, checkpoints, leases, backoff, cancel/pause, dead letters, and 8/8 reliability scenarios
+    against real PostgreSQL, including a worker crash and a corrupted render that must be refused.
+17. [`docs/PHASE_07_RENDER_REPORT.md`](docs/PHASE_07_RENDER_REPORT.md) — rendering and export as measured:
     copy-versus-encode decisions, subtitle formats, verification gates, and what is not shipped.
-17. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — versioned API contract, error taxonomy, worker surface.
-18. [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md) — generated dependency licence inventory.
+18. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — versioned API contract, error taxonomy, worker surface.
+19. [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md) — generated dependency licence inventory.
 
 ## Quality gates
 

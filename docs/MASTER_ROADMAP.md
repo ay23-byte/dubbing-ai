@@ -114,8 +114,16 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
   (`0011_render_exports.sql`, `POST /api/workspace/exports`, `POST /api/workspace/project-complete`). Measured
   on nine real renders: 7/8 gates pass per case, `subtitle_validity`/`streams_present`/`burned_in_visible` each
   caught a real defect before passing — see `docs/PHASE_07_RENDER_REPORT.md`.
-* **Not delivered:** FFmpeg (and ffprobe) in the product image rather than the dev virtualenv, a `render`
-  pipeline job, length-aware lip-sync (audited and refused, never simulated), background preservation at
+* **Delivered (P08, reported as "Phase 08 — durable pipeline orchestration"):** the twelve-stage pipeline
+  (`upload → validate → extract → asr → diarize → translate → synthesize → align → mix → render → verify →
+  export`) on a PostgreSQL queue with leases, heartbeats, per-stage checkpoints, exponential backoff,
+  cancellation, pause/resume, dead letters, idempotent job creation and charging, CPU/GPU pools with capability
+  matching, provider rate limits, measured CPU/RSS/IO per stage, temp-file and artefact lifecycle sweeps — and
+  8/8 reliability scenarios on a real server (crash at exit 77 resumed with six stages skipped). See
+  `docs/PHASE_08_PIPELINE_REPORT.md`.
+* **Not delivered:** FFmpeg (and ffprobe) in the product image rather than the dev virtualenv, HTTP endpoints for
+  the new job actions, an SSE stream, a `render` pipeline job in the API, multi-host autoscaling,
+  length-aware lip-sync (audited and refused, never simulated), background preservation at
   broadcast quality, an HTTP surface for mastering, the dubbed-media preview in the UI, and therefore an
   end-to-end dubbed artefact through the product — exit criteria above are still unmet.
 
