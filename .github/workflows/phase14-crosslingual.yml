@@ -320,6 +320,31 @@ jobs:
               raise SystemExit(f"directions that did not complete: {sorted(missing)}")
           PY
 
+      - name: Publish the numbers where they can be read
+        run: |
+          # The run log and the artefact for this repository cannot be downloaded from here, so each direction
+          # reports its own metrics as a notice: seven lines, readable through the check-runs API.
+          python3 - <<'PY'
+          import json
+          import pathlib
+
+          data = json.loads(pathlib.Path("evidence/summary.json").read_text())
+          for pair, row in data["pairs"].items():
+              metrics = data["metrics"][pair]
+              print(
+                  "::notice title={pair} {status}::{body}".format(
+                      pair=pair,
+                      status=row["status"],
+                      body="wer={asr_wer} chrf={chrf} ter={ter} bleu={bleu} entities={entity_recall} "
+                      "lang={language_matches} numbers={number_recall} names={name_recall}".format(**metrics),
+                  )
+              )
+          print(
+              "::notice title=Phase 14 environment::"
+              + " ".join(f"{key}={value}" for key, value in data["environment"].items() if not isinstance(value, (dict, list)))
+          )
+          PY
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
