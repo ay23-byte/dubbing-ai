@@ -274,10 +274,15 @@ class LocalNmtProvider:
         # `end_token` is passed explicitly so a run cannot end only because it ran out of budget, and
         # `no_repeat_ngram_size` refuses the repetition that made the defect invisible to the pipeline's own
         # checks (the text was non-empty, in the right script, and wrong).
+        # A decoder that never emits its end token will happily produce 512 tokens from the words "Good morning,".
+        # The cap is proportional to the source: a translation of n tokens is very rarely longer than 3n + 8, and
+        # the run that produced a list of eighteen greetings from a two-word segment proved the model needs to be
+        # told when to stop *and* that the recogniser will hand it two-word segments.
+        limit = min(self.max_decoding_length, max(8, 3 * len(tokens) + 8))
         results = translator.translate_batch(
             [tokens],
             beam_size=self.beam_size,
-            max_decoding_length=self.max_decoding_length,
+            max_decoding_length=limit,
             end_token=START_TOKEN,
             no_repeat_ngram_size=self.no_repeat_ngram_size,
         )
@@ -293,7 +298,7 @@ class LocalNmtProvider:
             retried = translator.translate_batch(
                 [tokens],
                 beam_size=self.beam_size,
-                max_decoding_length=self.max_decoding_length,
+                max_decoding_length=limit,
                 end_token=START_TOKEN,
                 no_repeat_ngram_size=self.no_repeat_ngram_size,
                 repetition_penalty=1.2,
