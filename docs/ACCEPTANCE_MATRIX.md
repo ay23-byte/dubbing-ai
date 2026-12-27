@@ -250,7 +250,7 @@ run in which a recogniser, a translation engine and a voice engine all executed,
 | MTX-21 | Independent bilingual review is reported honestly | DOC | `provenance.bilingual_review: NOT_PERFORMED` with the reason, in the dataset and every evidence file | VERIFIED (as an absent claim) |
 | MTX-22 | No scripted transcript, no hand-written translate stage, no simulated translation | UNIT | `test_phase14_crosslingual.py`: source assert + provider-less run is `BLOCKED` with empty metrics | VERIFIED |
 | MTX-23 | The full production path is what ran | E2E | `qa.crosslingual.run_pair` calls the `production.*` stages in order; no parallel implementation | VERIFIED |
-| MTX-24 | Existing suites and the release gate still pass | CI | 819 worker tests, ruff, 422 Vitest, gate 42/42, deploy plan 126/0 | VERIFIED |
+| MTX-24 | Existing suites and the release gate still pass | CI | 820 worker tests, ruff, 422 Vitest, gate 42/42, deploy plan 126/0 | VERIFIED |
 
 ## Release gate
 
