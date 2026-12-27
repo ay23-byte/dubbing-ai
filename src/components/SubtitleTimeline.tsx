@@ -119,6 +119,8 @@ export default function SubtitleTimeline({
               text: value.text,
             });
             onChanged(next);
+            // The textarea shows the draft when one exists, so redo must move the draft too.
+            setDrafts((d) => ({ ...d, [value.segmentId]: value.text }));
           },
           revert: async () => {
             await api.editTranslation({
