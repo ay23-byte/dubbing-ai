@@ -215,6 +215,11 @@ rather than papered over: `git diff 370863a b59e360 -- worker/`.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | enus-300s | COMPLETE | PASS | 0.219 | 0.107 | · | · | 0.024 | 0.000 | 0.000 | -14.02 | -1.00 | 0 | 0.000 | 1.291 | 0.000 |
 
+The 300 s case also recorded the renderer's peak resident memory: **1 744.4 MB**
+(`docs/phase11/acceptance/extended-300/enus-300s.json`, `audit.peak_rss_mb`; repeated in `SUMMARY.json` as
+`cases["en-US-300s"].peak_rss_mb`). That single measured number is what the deployment's 4 GiB worker limit is
+sized from — it is the only memory measurement in this report, and it is a peak, not an average.
+
 ### 6.3 Content conditions
 
 | condition | status | overall | WER | CER | num | name | TTS CER | align ms | drift ms | LUFS | dBTP | clip | Δ dur | RTF | $/min |

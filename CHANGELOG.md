@@ -1,0 +1,148 @@
+# Changelog
+
+All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/); the release
+candidate in this file is `v0.12.0-rc.1`, produced by Phase 12.
+
+The rule for this file: **a version is only listed as released when the release gate passed for it**, and a
+number that was measured is written as a number. Where something is unverified, it says so.
+
+---
+
+## [v0.12.0-rc.1] — 2026-12-26 — release candidate
+
+Production deployment preparation, observability and the final release-readiness audit.
+
+### Added — deployment
+
+- **Production topology** in `deploy/production/docker-compose.production.yml`: API, CPU worker, optional GPU
+  worker (`--profile gpu`), one-shot migrations, static web image, optional Prometheus/Alertmanager
+  (`--profile observability`), no container-local database.
+- **Kubernetes manifests** in `deploy/k8s/`: namespace with restricted pod security, config and secret shape,
+  migration Job, API Deployment with liveness on `/api/health` and readiness on `/api/ready`, CPU and GPU
+  worker Deployments, HPAs, PodDisruptionBudgets, Ingress with forced HTTPS and HSTS, NetworkPolicies that keep
+  the workers unreachable from anything but Prometheus.
+- **Production API image** (`Dockerfile.api.prod`): production dependencies only, non-root, healthcheck, and a
+  new production entrypoint `scripts/serve-api.mjs` with request timeouts, graceful shutdown and a startup
+  route self-test (`--check` loads all 50 route modules).
+- **TLS edge** (`deploy/nginx-tls.conf`): HTTP→HTTPS 308, TLS 1.2+, HSTS, CSP and the rest of the security
+  headers, same-origin `/api` proxying, 2 GB body cap, rate limiting.
+- **Deployment workflow** (`.github/workflows/deploy.yml`): `gate → build → migrate → deploy → smoke`, per
+  environment secrets, serialised deploys, an explicit rollback path, and fail-closed credential checks.
+- **Deployment validation** (`scripts/validate-deploy.mjs`): 126 structural assertions over the compose file,
+  manifests, alert rules, scrape config, TLS config, Dockerfile and workflow. Wired into `npm run verify`.
+- **Smoke test** (`scripts/smoke-deploy.mjs`): asserts liveness, readiness, **and** that a worker is alive when
+  jobs are waiting — the failure a green API hides.
+- **Backups and restore** (`scripts/db-backup.mjs`, `scripts/db-restore.mjs`, `scripts/db-backup-lib.mjs`):
+  logical JSON dump with a sha256 manifest, restore in one transaction, checksum refusal, and a verified drill.
+
+### Added — observability
+
+- **`GET /metrics` on the worker**: Prometheus text with queue depth by status, oldest queued age, failures in
+  24 h, open dead letters, job duration, worker liveness vs stale heartbeats, per-capability readiness, spend,
+  storage and process footprint. A scrape that cannot read the database returns `503` — never a reassuring zero.
+- **`GET /api/admin/health` and `/api/admin/usage`**: the same facts as JSON for the console, platform-admins
+  only, read-only by construction.
+- **Admin health dashboard** (`/admin/health`): verdict (`operational` / `degraded` / `not processing` /
+  `unknown`), queue, failures, workers, spend, storage, provider configuration and the alert catalogue.
+- **Alert rules** (`deploy/alerts/dubverse.rules.yml`): 9 rules with non-zero `for:` windows, severities and
+  runbook links, threshold-matched to the dashboard.
+- **Operations runbook** (`docs/OPERATIONS.md`): every alert, what it means, and what to do — including the
+  restore procedure.
+
+### Added — documentation
+
+README rewritten; `docs/INSTALLATION.md`, `DEVELOPMENT_LINUX.md`, `DEVELOPMENT_WINDOWS.md`,
+`DOCKER_DEPLOYMENT.md`, `SUPABASE_SETUP.md`, `PROVIDERS.md`, `API.md`, `USER_GUIDE.md`, `TROUBLESHOOTING.md`,
+`OPERATIONS.md`, `DATA_RETENTION.md`, `PRIVACY_POLICY.md` (draft), `TERMS_OF_SERVICE.md` (draft),
+`VOICE_CONSENT_AND_AUP.md`, `SUPPORT_AND_FEEDBACK.md`, `SUPPORTED_LANGUAGES.md`, `PRICING_MODEL.md`,
+`BUYER_DOCUMENTATION.md`, and a rewritten `DEPLOYMENT.md`.
+
+### Changed
+
+- **Rendered files now carry a synthetic-media disclosure** in container metadata (`comment` and
+  `description`), written from the voice engine's own consent text rather than a hard-coded string.
+- **Marketing copy corrected** on the landing page, footer and voice page: "12 languages" now states that
+  English is the verified language; the claim that the picker "never promises more than the engine can
+  deliver" was false and is gone; "generated audio is watermarked" was true only for the Chatterbox provider
+  and is now described as a metadata tag; a limitations section lists the measured weaknesses with numbers.
+- `Dockerfile.api` is now explicitly a development image; production uses `Dockerfile.api.prod`.
+- `scripts/dev-api.mjs` is a thin wrapper over a shared transport (`server/http-adapter.js`), so development
+  and production run the same routing code.
+
+### Fixed (found during Phase 12)
+
+- `serve-api.mjs` refused to start outside `NODE_ENV=production` but the check ran *after* the socket opened;
+  moved before `listen()`.
+- The GPU worker had no liveness probe, so a wedged GPU process looked healthy to the kubelet.
+- The compose observability profile mounted Prometheus rules from a path that did not exist.
+- The restore drill failed on `profiles` because inserting `auth.users` fires the profile trigger; the restore
+  now reconciles the trigger's row instead of colliding with it.
+
+### Verification for this candidate
+
+| Item | Result |
+|---|---|
+| `npm run verify` (typecheck, lint gate, 380 Vitest cases in 32 files, licences, deploy plan, build) | PASS |
+| Worker suite (`env -u ASR_PROVIDER -u TTS_PROVIDER pytest`) | 505 passed, 1 skipped |
+| Deployment plan (`node scripts/validate-deploy.mjs`) | 126 checks, 0 problems |
+| Backup/restore drill (`tests/backup-restore.test.ts`) | 5 cases PASS |
+| Real dubbing acceptance (Phase 11, `b59e360`) | en-US PASS (WER 0.315, TTS CER 0.019, RTF 1.06–1.32); noisy PASS; multi-speaker FAIL; educational FAIL; ja FAIL (RTF 1.85–1.89) |
+| Container image builds | **NOT VERIFIED** — no Docker daemon in this environment |
+| Live deployment | **NOT DEPLOYED** — no cloud account, domain or cluster attached |
+
+---
+
+## [v0.11.0] — 2026-12-24 — QA and acceptance
+
+- 30 case-executions of the acceptance harness across 14 distinct configuration cells; thresholds
+  pre-registered in `docs/phase11/thresholds.json`.
+- Three consecutive full-pipeline runs on identical fixtures produced identical verdicts and identical metric
+  digests; 120 s and 300 s extended runs added RTF 0.864–1.396 and a 1 744 MB peak.
+- 17 defects found and fixed (`QA-001`…`QA-017`), each with a regression test; the delivered file's loudness
+  was wrong (−17.0 LUFS) until QA-011.
+- Security: 4 dependency advisories closed, 1 response-contract hole fixed.
+- Report: `docs/PHASE_11_QA_REPORT.md`. Evidence: `docs/phase11/`.
+
+## [v0.10.0] — 2026-12-23 — billing, commerce and sandbox
+
+- Stripe-shaped sandbox provider, checkout sessions, subscriptions, credit ledger, invoices, webhooks with
+  HMAC verification and replay protection, billing reports and reconciliation.
+- Entitlements enforced before any row is written; concurrent jobs cannot overspend credits.
+
+## [v0.09.0] — 2026-12-22 — render, exports and subtitles
+
+- FFmpeg muxing with stream-copy video, loudness mastering to −14 LUFS, true-peak limiting, SRT/WebVTT,
+  soft and burned captions, seven render gates.
+
+## [v0.08.0] — 2026-12-21 — durable pipeline
+
+- Jobs as rows, stages as checkpoints, leases with heartbeats, exponential backoff, pause/cancel/redrive,
+  dead letters, worker pools (`cpu`/`gpu`), reaper.
+
+## [v0.07.0] — 2026-12-20 — translation engine
+
+- Local NLLB translation across 13 languages, glossaries, tone, entity preservation, chrF/TER evaluation.
+
+## [v0.06.0] — 2026-12-19 — voice engine
+
+- Kokoro/Piper/eSpeak synthesis, per-language voice catalogue, pronunciation, TTS cache, consent model.
+
+## [v0.05.0] — 2026-12-18 — speech and media
+
+- PocketSphinx and faster-whisper adapters, WER/CER metrics, media ingest with magic-byte sniffing.
+
+## [v0.04.0] — 2026-12-17 — uploads and transcripts
+
+- Signed uploads, transcript editing with attribution, subtitle generation.
+
+## [v0.03.0] — 2026-12-16 — durable schema
+
+- Migrations 0001–0013 with checksums, RLS on every tenant table, tenancy functions.
+
+## [v0.02.0] — 2026-12-15 — tenancy and API kernel
+
+- Route kernel, contracts validated before sending, JWT verification, workspaces, members, invites, audit log.
+
+## [v0.01.0] — 2026-12-14 — foundation
+
+- Vite SPA, Node API, worker skeleton, health/readiness, configuration that fails closed.

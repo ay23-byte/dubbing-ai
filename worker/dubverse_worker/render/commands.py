@@ -217,6 +217,7 @@ def mux_command(
     preset: str = "medium",
     video_bitrate: str | None = None,
     extra_video_args: list[str] | None = None,
+    disclosure: str | None = None,
 ) -> list[str]:
     """Build the command that combines original video with dubbed audio (and optional captions).
 
@@ -238,6 +239,12 @@ def mux_command(
         for track in subtitle_tracks:
             subtitle_inputs.append(1 + len(audio_tracks) + len(subtitle_inputs))
             args += ["-i", _s(track.path)]
+
+    if disclosure:
+        # A synthetic-media disclosure in the container, so the file itself says what it is after it leaves
+        # the product. It is metadata, not a watermark: it survives re-muxing with `-map_metadata 0` but not
+        # a re-encode through a tool that drops tags, and the landing page says exactly that.
+        args += ["-metadata", f"comment={disclosure}", "-metadata", "description=" + disclosure]
 
     args += ["-map", "0:v:0"]
     for index in range(len(audio_tracks)):

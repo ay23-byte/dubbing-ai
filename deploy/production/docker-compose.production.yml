@@ -1,0 +1,219 @@
+# Production topology (Phase 12).
+#
+# This is the small-deployment profile: one host (or a handful), a managed Postgres (Supabase or any
+# managed instance), private object storage, and long-running workers. Compose is used here as a
+# *process supervisor with a declarative contract*, not as the local development stack — the dev stack
+# in `docker-compose.yml` runs Vite and trusts its environment, whereas every service here is the
+# production image, fails closed when unconfigured, and is restarted by the runtime.
+#
+#   cp deploy/production/.env.production.example .env.production   # fill in, never commit
+#   docker compose -f deploy/production/docker-compose.production.yml --env-file .env.production up -d
+#
+# Why the database is not a service here:
+#   * a container-local Postgres is a backup policy with no off-host copy;
+#   * Supabase gives point-in-time recovery, and the brief asks for production Supabase configuration;
+#   * migrations run as a one-shot job against that managed instance (`migrate` below).
+#
+# Why the workers are not in the request path: an FFmpeg render or a model inference takes minutes.
+# Serverless handlers have a wall-clock budget measured in seconds, so the API only *enqueues*, and
+# these workers *drain* (`docs/ARCHITECTURE.md`, "why the queue exists").
+
+name: dubverse-production
+
+x-worker-defaults: &worker-defaults
+  image: ${DUBVERSE_WORKER_IMAGE:?set DUBVERSE_WORKER_IMAGE to the released worker image digest}
+  restart: unless-stopped
+  environment: &worker-environment
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+    DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL to the managed Postgres connection string}
+    WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
+    WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-2}
+    ASR_PROVIDER: ${ASR_PROVIDER:-}
+    MT_PROVIDER: ${MT_PROVIDER:-}
+    TTS_PROVIDER: ${TTS_PROVIDER:-}
+    SEPARATION_PROVIDER: ${SEPARATION_PROVIDER:-}
+    PROVIDER_API_KEY_ASR: ${PROVIDER_API_KEY_ASR:-}
+    PROVIDER_API_KEY_MT: ${PROVIDER_API_KEY_MT:-}
+    PROVIDER_API_KEY_TTS: ${PROVIDER_API_KEY_TTS:-}
+    MONTHLY_SPEND_CAP_USD: ${MONTHLY_SPEND_CAP_USD:-0}
+    # Model files are baked into the image or mounted read-only; never downloaded at request time.
+    DUBVERSE_MODEL_DIR: ${DUBVERSE_MODEL_DIR:-/models}
+  volumes:
+    - type: volume
+      source: work
+      target: /work
+    - type: bind
+      source: ${DUBVERSE_MODEL_DIR:-./models}
+      target: /models
+      read_only: true
+  healthcheck:
+    # Liveness: the worker answers even when it is not ready, so a hung process is what fails this.
+    test:
+      [
+        'CMD',
+        'python',
+        '-c',
+        "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=4).status==200 else 1)",
+      ]
+    interval: 20s
+    timeout: 5s
+    retries: 3
+    start_period: 60s
+  stop_grace_period: 120s
+  logging:
+    driver: json-file
+    options:
+      max-size: '20m'
+      max-file: '5'
+
+services:
+  # One-shot schema migration. Runs before any worker or API replica starts: a rolling deploy that
+  # serves traffic against a half-migrated schema is the failure this ordering prevents.
+  migrate:
+    image: ${DUBVERSE_WORKER_IMAGE:?set DUBVERSE_WORKER_IMAGE}
+    command: ['python', '-m', 'dubverse_worker', '--migrate']
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    restart: 'no'
+
+  api:
+    image: ${DUBVERSE_API_IMAGE:?set DUBVERSE_API_IMAGE to the released API image digest}
+    restart: unless-stopped
+    environment:
+      PORT: '8787'
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?set ALLOWED_ORIGINS to the public HTTPS origin}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      BILLING_MODE: ${BILLING_MODE:-off}
+      BILLING_LIVE_APPROVED: ${BILLING_LIVE_APPROVED:-false}
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
+      ASR_PROVIDER: ${ASR_PROVIDER:-}
+      MT_PROVIDER: ${MT_PROVIDER:-}
+      TTS_PROVIDER: ${TTS_PROVIDER:-}
+      SEPARATION_PROVIDER: ${SEPARATION_PROVIDER:-}
+      MONTHLY_SPEND_CAP_USD: ${MONTHLY_SPEND_CAP_USD:-0}
+      MAX_CONCURRENT_JOBS_PER_USER: ${MAX_CONCURRENT_JOBS_PER_USER:-2}
+      # Set behind the TLS terminator so the API logs and rate limits see the real client address.
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+    expose:
+      - '8787'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: '20m'
+        max-file: '5'
+
+  # CPU worker: the default profile. Long-running by design; never invoked from a request handler.
+  worker-cpu:
+    <<: *worker-defaults
+    environment:
+      <<: *worker-environment
+      WORKER_PORT: '8081'
+      WORKER_POOL: cpu
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          # The Phase 11 extended run peaked at 1.7 GiB RSS for a 300 s render; 4 GiB leaves room for a
+          # second concurrent job without letting a leak take the host down.
+          memory: ${WORKER_MEMORY_LIMIT:-4g}
+          cpus: ${WORKER_CPU_LIMIT:-2}
+
+  # Optional GPU profile: same image and same code path, with the device reserved. Enable with
+  # `--profile gpu`; jobs that request the `gpu` pool are only claimable by workers that advertise it.
+  worker-gpu:
+    <<: *worker-defaults
+    profiles: ['gpu']
+    environment:
+      <<: *worker-environment
+      WORKER_PORT: '8081'
+      WORKER_POOL: gpu
+      CUDA_VISIBLE_DEVICES: ${CUDA_VISIBLE_DEVICES:-0}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: ['gpu']
+
+  # Static SPA + reverse proxy. The image is the same nginx build as `Dockerfile` (unprivileged, 8080).
+  web:
+    image: ${DUBVERSE_WEB_IMAGE:?set DUBVERSE_WEB_IMAGE to the released web image digest}
+    restart: unless-stopped
+    ports:
+      - '${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: '20m'
+        max-file: '5'
+
+  # Optional observability profile: Prometheus scrapes the workers' /metrics and the API's health
+  # endpoint, and evaluates the alert rules in deploy/alerts. Enable with `--profile observability`.
+  prometheus:
+    profiles: ['observability']
+    image: prom/prometheus:v3.1.0
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.enable-lifecycle'
+    volumes:
+      - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../alerts:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+    ports:
+      - '127.0.0.1:9090:9090'
+
+  alertmanager:
+    profiles: ['observability']
+    image: prom/alertmanager:v0.28.0
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+    volumes:
+      - ../alerts/alertmanager.example.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+
+volumes:
+  work:
+  prometheus-data:
+  alertmanager-data:

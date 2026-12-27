@@ -1,0 +1,176 @@
+# Edge: the static SPA, the Ingress with TLS, and the network policy that keeps the data plane private
+# (Phase 12).
+#
+# Three decisions worth stating:
+#   1. **The SPA is served from the same origin as the API.** `/api/*` is routed to the API service by
+#      the Ingress, so there is no CORS surface in production and no chance of a cookie being sent to a
+#      third-party host by mistake.
+#   2. **TLS terminates here, and only here.** `ssl-redirect` plus HSTS means a plain-HTTP request to the
+#      API is never answered; the API container itself speaks HTTP on a cluster-internal port.
+#   3. **cert-manager owns the certificate.** A hand-renewed certificate is an outage with a timer on it.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dubverse-web
+  namespace: dubverse
+  labels:
+    app.kubernetes.io/name: dubverse-web
+    app.kubernetes.io/part-of: dubverse
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dubverse-web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dubverse-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/ay23-byte/dubverse-web:REPLACE_WITH_TAG
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ['ALL']
+          volumeMounts:
+            - name: cache
+              mountPath: /var/cache/nginx
+            - name: run
+              mountPath: /var/run
+      volumes:
+        - name: cache
+          emptyDir: {}
+        - name: run
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dubverse-web
+  namespace: dubverse
+  labels:
+    app.kubernetes.io/name: dubverse-web
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: dubverse-web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dubverse
+  namespace: dubverse
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+    nginx.ingress.kubernetes.io/force-ssl-redirect: 'true'
+    # HSTS is set on the redirect and on every response; includeSubDomains is safe because the apex and
+    # app hosts are the only names this deployment owns.
+    nginx.ingress.kubernetes.io/hsts: 'true'
+    nginx.ingress.kubernetes.io/hsts-max-age: '31536000'
+    nginx.ingress.kubernetes.io/hsts-include-subdomains: 'true'
+    nginx.ingress.kubernetes.io/proxy-body-size: '2g'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '120'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '120'
+    # A request that is still uploading after two minutes is not a dub; it is a stuck client.
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: '10'
+    nginx.ingress.kubernetes.io/limit-rps: '20'
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - app.example.com
+      secretName: dubverse-tls
+  rules:
+    - host: app.example.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: dubverse-api
+                port:
+                  number: 8787
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dubverse-web
+                port:
+                  number: 8080
+---
+# The data plane accepts traffic from the edge only; nothing else in the cluster can reach the API, and
+# nothing at all can reach a worker (workers poll the queue — they are not a service).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dubverse-api-ingress
+  namespace: dubverse
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: dubverse-api
+  policyTypes: ['Ingress']
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 8787
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: dubverse-web
+      ports:
+        - protocol: TCP
+          port: 8787
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dubverse-worker-no-ingress
+  namespace: dubverse
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: dubverse-worker
+  policyTypes: ['Ingress']
+  ingress:
+    # Prometheus only: a worker's HTTP surface is a probe and a metrics scrape, never a user request.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 8081

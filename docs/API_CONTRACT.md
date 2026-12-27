@@ -444,6 +444,32 @@ Membership-scoped list from `invoices` (`amount_paid_cents`, `amount_refunded_ce
 provider cost by usage kind and per-workspace rows; reconciliation compares `paid_cents` with `granted_minutes`
 via the `billing_reconciliation` view.
 
+### `GET /api/admin/health` · `GET /api/admin/usage` (P12)
+
+`PLATFORM_ADMIN_EMAILS` only (`403` otherwise, and `403` to everyone when the list is empty — there is no
+implicit admin). `health` returns the operational snapshot the console renders:
+
+```json
+{
+  "as_of": "2026-12-26T12:00:00.000Z",
+  "jobs": { "queued": 2, "running": 1, "paused": 0, "succeeded": 120, "failed": 3, "cancelled": 1, "dead_letter": 1 },
+  "queue": { "oldest_queued_seconds": 42.5, "queued_stuck": 0, "healthy": true },
+  "failures": { "failed_last_24h": 2, "dead_lettered": 1, "dead_letters_open": 1 },
+  "throughput": { "succeeded_last_24h": 40, "mean_job_seconds": 96.4, "worst_job_seconds": 310.2 },
+  "workers": { "registered": 2, "live": 2, "stale": 0, "by_pool": { "cpu": 1, "gpu": 1 }, "detail": [ … ] },
+  "spend": { "last_24h_usd": 0.125, "total_usd": 1.5 },
+  "storage": { "bytes": 1048576, "objects": 7, "media_bytes": 1048576, "artefacts_bytes": 0 },
+  "providers": { "configured": { … }, "missing": [], "note": "Configuration only. …", "spend_cap_usd": 25 }
+}
+```
+
+`usage` returns the last 24 hours grouped by `kind` and `provider`. Both are read-only: redriving a job is a
+separate, explicit action. `503 FEATURE_NOT_CONFIGURED` when the API has no database rather than a body full of
+zeros, because a fake zero is a lie an alert will believe.
+
+The worker exposes the same facts for scrapers at `GET :8081/metrics` (Prometheus text, 0.0.4). A scrape that
+cannot read the database answers `503` with `dubverse_metrics_unavailable 1`.
+
 ### Quota errors
 
 `402 QUOTA_EXCEEDED` (upload ceiling, concurrency ceiling, insufficient minutes — details carry the numbers) and

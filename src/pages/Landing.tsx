@@ -30,16 +30,16 @@ const FAQS = [
     a: 'One credit dubs one minute of video, billed against the measured duration of the source media — not a client-supplied estimate. Balances can only change through a verified payment event; nothing in the browser can add or remove minutes.',
   },
   {
-    q: 'Are the AI voices licensed and consent-verified?',
-    a: 'Every voice in the library carries a licence record, and any personalised clone requires a recorded, revocable consent artefact from the speaker. Generated audio is watermarked and marked as synthetic in its metadata.',
+    q: 'Are the AI voices licensed, and what about cloned voices?',
+    a: 'Every stock voice carries a licence record. Cloned voices are held behind a consent record that names the speaker, is limited to a language, project and purpose, expires, and can be revoked — and a clone may only reproduce the person who consented. Rendered files carry a synthetic-media disclosure in their metadata; that is a tag, not a watermark, and this release has no self-service voice cloning.',
   },
   {
     q: 'How accurate are the translations and subtitles?',
-    a: 'We do not quote accuracy numbers we have not measured. Each project reports real quality signals — speech-recognition confidence, per-line timing deviation and loudness — and you can edit any line before exporting SRT or WebVTT.',
+    a: 'We quote the numbers we measured and no others: on clean English speech at 30 seconds, word error rate was 0.315 and subtitle character error rate 0.180 across three repeated runs. Noisy audio scored 0.382; multi-speaker audio is a known weakness (0.538, with number and name recall below our threshold). Every project also reports its own signals — recognition confidence, line timing deviation, loudness — and you can edit any line before exporting.',
   },
   {
     q: 'Which languages can I dub into?',
-    a: 'The current target set is the twelve languages listed on this page. A language only becomes selectable once the configured speech, translation and voice providers all support it, so the picker never promises more than the engine can deliver.',
+    a: 'English (US) is the verified release language: it passed every quality threshold we set, including speech recognition accuracy, subtitle timing and loudness. Hindi, Hinglish and Spanish render correctly and pass the audio checks, but their transcription quality is not yet measured on our evaluation set; Japanese is currently slower than real time and is not offered as release quality. The full matrix, including which languages need extra provider configuration, is in the public documentation rather than hidden behind a marketing claim.',
   },
   {
     q: 'What do I get when a dub finishes?',
@@ -80,15 +80,16 @@ export default function Landing() {
         <div className='relative mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-2 lg:pt-20'>
           <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
             <div className='inline-flex items-center gap-2 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/10 px-3.5 py-1.5 text-xs font-semibold text-fuchsia-200'>
-              <Sparkles className='h-3.5 w-3.5' /> {targetLanguages.length || 12} languages · Licensed voices · Synced subtitles
+              <Sparkles className='h-3.5 w-3.5' /> {targetLanguages.length || 12} target languages · English verified end to end
             </div>
             <h1 className='mt-5 font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.4rem]'>
               One English video.<br />
               <span className='bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-300 bg-clip-text text-transparent'>A worldwide audience.</span>
             </h1>
             <p className='mt-5 max-w-lg text-base leading-relaxed text-slate-300 sm:text-lg'>
-              Dub into Hindi, Japanese, Spanish and more with licensed AI voices, original background audio and
-              subtitles generated from the real speech timings. Pay per minute, or subscribe and save.
+              Dub English video into Hindi, Hinglish and Spanish with licensed AI voices, keeping the original
+              background audio and generating subtitles from the real speech timings. Every render is mastered
+              to −14 LUFS and checked by seven gates before you can download it.
             </p>
             <div className='mt-7 flex flex-col gap-3 sm:flex-row'>
               <button onClick={() => navigate('/studio')} className='flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-7 py-3.5 text-sm font-bold text-white shadow-xl shadow-fuchsia-500/25 transition hover:brightness-110'>
@@ -230,6 +231,30 @@ export default function Landing() {
         </p>
       </section>
 
+      <section className='mx-auto w-full max-w-7xl px-4 py-14 sm:px-6' data-testid='limitations'>
+        <div className='rounded-3xl border border-white/10 bg-white/[0.02] p-7'>
+          <h2 className='font-display text-2xl font-bold text-white'>What this release does not do</h2>
+          <p className='mt-2 max-w-3xl text-sm text-slate-400'>
+            A product page that only lists strengths is a product page you cannot plan with. These are the
+            limitations recorded in the release audit, in the terms a buyer needs.
+          </p>
+          <ul className='mt-5 grid gap-3 text-sm text-slate-300 sm:grid-cols-2'>
+            {[
+              'English (US) is the verified release language. Hindi, Hinglish and Spanish render correctly but their transcription quality is not yet measured against our evaluation set.',
+              'Japanese renders but is slower than real time (1.85–1.89× clip length against a 1.6× threshold), so it is not release quality.',
+              'Multi-speaker audio is a weakness: number recall 0.50 and name recall 0.67 against a 0.80 threshold.',
+              'Dense educational narration fails the word-error threshold (0.676 against 0.60).',
+              'There is no lip-sync or face re-animation, and no self-service voice cloning.',
+              'A full-account data export archive is not implemented; project data and media are individually exportable.',
+            ].map((item) => (
+              <li key={item} className='flex items-start gap-2 rounded-xl border border-white/5 bg-white/[0.02] p-3'>
+                <span className='mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300' /> {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       <section className='border-y border-white/5 bg-white/[0.015]'>
         <div className='mx-auto grid max-w-7xl items-center gap-10 px-4 py-20 sm:px-6 lg:grid-cols-2'>
           <div className='relative overflow-hidden rounded-3xl border border-fuchsia-400/20 bg-gradient-to-br from-violet-600/25 via-[#12102a] to-cyan-600/15 p-8'>
@@ -238,8 +263,8 @@ export default function Landing() {
             <h3 className='relative mt-4 font-display text-2xl font-bold text-white'>Consent, provenance and control</h3>
             <ul className='relative mt-4 space-y-3 text-sm text-slate-300'>
               {[
-                'Personalised cloning requires a recorded consent artefact that names the speaker and can be revoked.',
-                'Generated audio is watermarked and flagged as synthetic in its metadata.',
+                'Cloned voices require a consent record that names the speaker, scopes the use and can be revoked.',
+                'Rendered files carry a synthetic-media disclosure in their metadata (a tag, not a watermark).',
                 'Uploads require an ownership attestation before a job is accepted.',
                 'Payments are handled by a hosted checkout — this app never sees card data.',
                 'Balances are derived from a server-side ledger written only by verified payment events.',

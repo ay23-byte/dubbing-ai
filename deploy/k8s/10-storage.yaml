@@ -1,0 +1,19 @@
+# Model storage (Phase 12).
+#
+# Model weights are large and read-only. They are a PersistentVolumeClaim mounted read-only into the
+# workers, populated by an init step (`scripts/fetch-models.mjs`) or baked into the image, never fetched
+# from the internet at job time: a job that downloads 1 GB of weights mid-render is a job that fails when
+# the network hiccups and charges for the retry.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dubverse-models
+  namespace: dubverse
+spec:
+  accessModes: ['ReadOnlyMany']
+  resources:
+    requests:
+      storage: 50Gi
+  # Replace with the cluster's storage class; `ReadOnlyMany` requires a shared filesystem (NFS, Filestore,
+  # EFS). A single-node cluster can use ReadWriteOnce with one worker replica.
+  storageClassName: standard-rwo

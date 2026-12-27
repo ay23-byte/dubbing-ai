@@ -1,0 +1,50 @@
+# Example Alertmanager routing (Phase 12). Copy, fill in a receiver, and never commit real webhook URLs.
+#
+# The routing is intentionally boring: one critical path that wakes someone, one warning path that
+# waits for business hours, and a catch-all. Alert fatigue is a security problem too — an operator who
+# ignores the pager also ignores the page about the billing webhook failing.
+
+route:
+  receiver: default
+  group_by: ['alertname', 'component']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: ['severity="critical"']
+      receiver: pager
+      repeat_interval: 1h
+      group_wait: 10s
+    - matchers: ['severity="warning"']
+      receiver: email
+      repeat_interval: 12h
+    - matchers: ['severity="info"']
+      receiver: default
+      repeat_interval: 24h
+
+receivers:
+  - name: default
+    # Replace with Slack/Teams/webhook; the placeholder is inert on purpose.
+    webhook_configs:
+      - url: 'http://127.0.0.1:9/unconfigured'
+        send_resolved: true
+
+  - name: pager
+    webhook_configs:
+      - url: 'http://127.0.0.1:9/unconfigured-pager'
+        send_resolved: true
+        max_alerts: 0
+
+  - name: email
+    email_configs:
+      - to: 'ops@example.com'
+        from: 'alerts@example.com'
+        smarthost: 'smtp.example.com:587'
+        require_tls: true
+        send_resolved: true
+
+inhibit_rules:
+  # If nothing can run jobs, the queue-depth warning is noise; keep the critical one.
+  - source_matchers: ['alertname="NoLiveWorkers"']
+    target_matchers: ['alertname="QueueStalled"']
+    equal: ['component']

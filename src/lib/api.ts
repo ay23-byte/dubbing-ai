@@ -741,6 +741,34 @@ export interface CheckoutSession {
   sandbox: boolean;
 }
 
+export interface OpsHealthPayload {
+  as_of: string;
+  jobs: Record<string, number>;
+  queue: { oldest_queued_seconds: number; queued_stuck: number; healthy: boolean };
+  failures: { failed_last_24h: number; dead_lettered: number; dead_letters_open: number };
+  throughput: { succeeded_last_24h: number; mean_job_seconds: number; worst_job_seconds: number };
+  workers: { registered: number; live: number; stale: number; by_pool: Record<string, number>; detail: Array<Record<string, unknown>> };
+  spend: { last_24h_usd: number; total_usd: number };
+  storage: { bytes: number; objects: number; media_bytes: number; artefacts_bytes: number };
+  providers: Record<string, unknown>;
+}
+
+export interface OpsUsageRow {
+  kind: string;
+  provider: string | null;
+  events: number;
+  cost_usd: number | string;
+}
+
+/**
+ * Platform-administrator operations endpoints (P12). A non-administrator gets a 403 from the same
+ * handler, so the UI treats `FORBIDDEN` as "this account does not have the role", not as an outage.
+ */
+export const opsApi = {
+  getHealth: () => request<OpsHealthPayload>('/api/admin/health'),
+  getUsage: () => request<{ window: string; rows: OpsUsageRow[] }>('/api/admin/usage'),
+};
+
 export const billingApi = {
   getCatalogue: () => request<{ plans: BillingPlan[]; packs: BillingPack[] }>('/api/billing/catalogue'),
   getSubscription: (workspaceId: string) =>

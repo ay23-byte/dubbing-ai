@@ -331,3 +331,41 @@ Last updated: 2026-12-27 (Phase 11: independent QA pass — thresholds registere
 | QA-015 | Mark un-runnable tests BLOCKED, never PASSED | P11 | `VERIFIED` | every `BLOCKED` cell carries a sentence; `BLOCKED` is never counted as a pass in the verdict logic |
 | QA-016 | Security audit with critical/high issues fixed | P11 | `VERIFIED` | 2 npm high + 14 Python advisories → 0; contract hole in `translationHistoryRoute` closed; secret scan in CI |
 | QA-017 | Human listening and translation review | P11 | `BLOCKED` | no human reviewer and no MT provider in this environment; protocol written down |
+
+## OPS — Phase 12 deployment, observability and release readiness
+
+| ID | Requirement | Phase | Status | Evidence |
+|---|---|---|---|---|
+| OPS-001 | Production frontend and API deployment defined and validated | P12 | `IMPLEMENTED` (not deployed) | `deploy/k8s/*.yaml`, `deploy/production/docker-compose.production.yml`, `Dockerfile.api.prod`, `scripts/serve-api.mjs`; `node scripts/validate-deploy.mjs` → 126 checks, 0 problems |
+| OPS-002 | Dedicated long-running media workers, CPU and optional GPU profiles | P12 | `IMPLEMENTED` (not deployed) | compose `worker-cpu` / `worker-gpu` (profile `gpu`), k8s `dubverse-worker-cpu` / `-gpu`; no render path exists in a request handler (`tests/qa/route-contracts.test.ts`, `docs/ARCHITECTURE.md`) |
+| OPS-003 | Production Supabase configuration | P12 | `IMPLEMENTED` (no project attached) | `docs/SUPABASE_SETUP.md`; migrations 0001–0013 apply to a real Postgres in CI (PGlite) |
+| OPS-004 | Private object storage | P12 | `VERIFIED` (policy) | bucket privacy asserted in `tests/storage.test.ts`; signed URLs only; workspace-prefixed keys enforced by a check constraint |
+| OPS-005 | Durable queue | P12 | `VERIFIED` | migration `0012`; `worker/tests/` queue suite (leases, reaper, backoff, dead letters, redrive) |
+| OPS-006 | Secure environment-variable management, dev/staging/prod separation | P12 | `IMPLEMENTED` | `deploy/production/.env.production.example`, GitHub *environment* secrets in `deploy.yml`, `tests/config.test.ts` (live billing needs two keys) |
+| OPS-007 | HTTPS | P12 | `IMPLEMENTED` (no certificate) | `deploy/nginx-tls.conf` (TLS 1.2+, HSTS, CSP), Ingress with `ssl-redirect` + cert-manager; validated by `validate-deploy.mjs` |
+| OPS-008 | Database backups and recovery | P12 | `VERIFIED` (logical path) / `IMPLEMENTED` (PITR) | `scripts/db-backup.mjs`, `db-restore.mjs`, `tests/backup-restore.test.ts` (dump → restore → verify, tamper refused, rollback on conflict); provider PITR documented, not exercised |
+| OPS-009 | Automated deployment workflows | P12 | `IMPLEMENTED` (never executed) | `.github/workflows/deploy.yml`: gate → build → migrate → deploy → smoke, serialised, fail-closed, rollback path |
+| OPS-010 | Health and readiness checks | P12 | `VERIFIED` | API `/api/health` + `/api/ready`, worker `/health` + `/ready` (names the missing capability), compose/k8s probes, `tests/api-server.test.ts` |
+| OPS-011 | Rollback procedure | P12 | `IMPLEMENTED` | `docs/DEPLOYMENT.md` §8, workflow `rollout undo` job; additive-migration policy is what makes it honest |
+| OBS-001 | Structured application logs | P12 | `VERIFIED` | `server/log.js`, `dubverse_worker/log.py`; request/correlation ids; JSON one object per line |
+| OBS-002 | Job failure monitoring | P12 | `VERIFIED` | `dubverse_jobs{status}`, `dubverse_jobs_failed_24h`, dead-letter gauge; `JobFailureRate` / `DeadLettersOpen` rules |
+| OBS-003 | Provider availability monitoring | P12 | `VERIFIED` | `dubverse_readiness{check,required}` exported from the worker's own readiness report; `ProviderUnavailable` rule |
+| OBS-004 | Queue depth and processing latency metrics | P12 | `VERIFIED` | `dubverse_queue_oldest_seconds`, `dubverse_job_duration_seconds{quantile}`; `worker/tests/test_observability.py` |
+| OBS-005 | Resource utilisation | P12 | `VERIFIED` | `dubverse_process_resident_memory_bytes`, `dubverse_process_cpu_seconds_total` (from `getrusage`) |
+| OBS-006 | Storage consumption | P12 | `VERIFIED` | `dubverse_storage_bytes` / `_objects`, split by bucket in the API payload |
+| OBS-007 | Cost monitoring | P12 | `VERIFIED` | `dubverse_spend_usd{window}`, `/api/admin/usage`, `ProviderSpendSurge` rule, `MONTHLY_SPEND_CAP_USD` |
+| OBS-008 | Configurable alerts | P12 | `VERIFIED` (structure) / `BLOCKED` (delivery) | 9 rules in `deploy/alerts/dubverse.rules.yml` with severities, `for:` and runbook links; no Alertmanager receiver is configured here |
+| OBS-009 | Administrative health dashboard | P12 | `VERIFIED` | `GET /api/admin/health` + `/api/admin/usage` (admin-only, read-only) and `/admin/health` UI; `tests/admin-health.test.ts` (10), `tests/frontend/ops-health.test.ts` (11) |
+| COM-001 | Accurate landing-page feature descriptions | P12 | `VERIFIED` | claims corrected (verified-language wording, metadata tag vs watermark, limitations section with measured numbers); `tests/qa/marketing-claims.test.ts` |
+| COM-002 | Genuine product demonstration | P12 | `IMPLEMENTED` | real rendered artefacts in `docs/phase11/artifacts/` (sha256-verified), three-run acceptance evidence; no hosted demo instance |
+| COM-003 | Verified pricing and cost assumptions | P12 | `PARTIAL` | prices verified against the catalogue the API serves; compute cost derived from measured RTF; infrastructure prices are labelled assumptions (`docs/PRICING_MODEL.md` §5) |
+| COM-004 | Limitations and supported-language matrix | P12 | `VERIFIED` | `docs/SUPPORTED_LANGUAGES.md`, landing-page limitations section |
+| COM-005 | Customer onboarding | P12 | `IMPLEMENTED` | `docs/USER_GUIDE.md` (§1–3), in-product empty states |
+| COM-006 | Support and feedback workflows | P12 | `IMPLEMENTED` | `docs/SUPPORT_AND_FEEDBACK.md`; in-app feedback entry point |
+| COM-007 | Data export and deletion | P12 | `PARTIAL` | deletion verified end to end (`DELETE /api/account` → purge flow); project-level export exists; a single full-account archive is **not** implemented and is documented as missing |
+| COM-008 | Release changelog | P12 | `VERIFIED` | `CHANGELOG.md`, with the unverified items marked |
+| COM-009 | Buyer-ready technical documentation | P12 | `VERIFIED` | `docs/BUYER_DOCUMENTATION.md` |
+| REL-001 | Audit every requirement from Phases 01–12 | P12 | `VERIFIED` | `docs/PHASE_12_RELEASE_REPORT.md` §2 (verified) and §3 (failed/partial) against this ledger |
+| REL-002 | Final report with the ten mandated sections | P12 | `VERIFIED` | `docs/PHASE_12_RELEASE_REPORT.md` |
+| REL-003 | Release candidate only when mandatory gates pass | P12 | `VERIFIED` | `node scripts/release-gate.mjs` → 42/42 mandatory gates pass; tag `v0.12.0-rc.1` |
+| REL-004 | Do not equate "it builds" with production readiness | P12 | `VERIFIED` | deployment status reported as *prepared and validated, not live*; six items listed as unverifiable in every environment available here |

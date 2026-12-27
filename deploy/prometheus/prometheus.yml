@@ -1,0 +1,63 @@
+# Prometheus scrape configuration for a self-hosted deployment (Phase 12).
+#
+# Two targets, deliberately separate:
+#   * workers expose `/metrics` (queue depth, failures, readiness per capability, process footprint);
+#   * the API is probed on `/api/health` and `/api/ready` with the blackbox exporter, because the API
+#     is stateless and its own process metrics say nothing about whether it can serve traffic.
+#
+# On a managed platform, replace the static targets with service discovery; the metric names do not
+# change, which is why the dashboard and the alert rules can be reused as-is.
+
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+  external_labels:
+    deployment: production
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  - job_name: dubverse-worker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['worker-cpu:8081']
+        labels:
+          pool: cpu
+      # Uncomment when the GPU profile is deployed.
+      # - targets: ['worker-gpu:8081']
+      #   labels:
+      #     pool: gpu
+
+  - job_name: dubverse-worker-health
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ['worker-cpu:8081/ready']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  - job_name: dubverse-api
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ['api:8787/api/health', 'api:8787/api/ready']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115

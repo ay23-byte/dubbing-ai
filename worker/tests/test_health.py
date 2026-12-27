@@ -55,8 +55,12 @@ def test_a_crashing_readiness_probe_never_looks_healthy():
 
 
 def test_version_is_reported():
+    from dubverse_worker import __version__
+
     body = TestClient(ready_app()).get("/version").json()
-    assert body == {"service": "dubbing-ai-worker", "version": "0.1.0"}
+    # The version is asserted against the package, not a literal, so a release bump does not require
+    # editing this test (the release gate checks the version strings agree across the repo).
+    assert body == {"service": "dubbing-ai-worker", "version": __version__}
 
 
 def test_openapi_and_docs_are_disabled():

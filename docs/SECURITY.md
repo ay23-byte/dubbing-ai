@@ -97,8 +97,11 @@ treated as compromised-by-design and never persisted (it currently is not persis
    consent text version, timestamp, IP/user agent, and a checksum of the reference audio.
 2. **Revocation is real** (`CON-002`): revoking deletes the cloned voice artefacts and blocks future
    synthesis; existing outputs are flagged.
-3. **Watermarking** (`CON-003`): Chatterbox embeds PerTh watermarks by default — must remain enabled;
-   additionally write `synthetic: true, voice_id, consent_id` into output metadata.
+3. **Marking** (`CON-003`): the Chatterbox provider embeds a PerTh watermark and it must remain enabled;
+   every rendered file additionally carries a synthetic-media disclosure in its container metadata
+   (`render/commands.py`). The default Kokoro path has no watermark — a tag, not an inaudible signal — so
+   the publisher-facing disclosure in `docs/VOICE_CONSENT_AND_AUP.md` is the control that always applies.
+   The product copy says "tag, not watermark" for exactly this reason.
 4. **Attestation** (`CON-004`): the uploader must affirm they own or are authorized to dub the
    source content and voices.
 5. **Transparency** (`CON-005`): user-facing disclosure that output is AI-generated; keep records to
