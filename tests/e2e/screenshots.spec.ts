@@ -10,6 +10,7 @@ import { SEEDED_PROJECT, register, seed, seededAccount, signIn, uniqueEmail } fr
  * the empty state). They are captured on a fixed viewport so the layout can be compared between runs.
  */
 const DIR = 'docs/phase09/screenshots';
+const SEEDED_EMAIL_FALLBACK = /a@example\.com/;
 
 async function shot(page: import('@playwright/test').Page, name: string) {
   await mkdir(DIR, { recursive: true });
@@ -49,7 +50,7 @@ test('capture the product surface', async ({ page, request }) => {
   await shot(page, '05-timeline-editor');
 
   await page.goto('/settings');
-  await expect(page.getByTestId('usage-cards').or(page.getByText(SEEDED_EMAIL_FALLBACK))).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(SEEDED_EMAIL_FALLBACK).first()).toBeVisible({ timeout: 20_000 });
   await shot(page, '06-settings-account');
 
   await page.getByRole('tab', { name: 'Team' }).click();
