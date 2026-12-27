@@ -222,3 +222,27 @@ def test_dataset_refuses_a_root_that_does_not_hold_the_recordings(tmp_path: Path
     path = _mounted_dataset(tmp_path)
     with pytest.raises(ValueError, match="missing audio directory"):
         load_dataset(path, root=tmp_path / "elsewhere")
+
+
+def test_the_fixture_video_can_be_built_without_an_ffmpeg_binary(tmp_path: Path) -> None:
+    """CI has no ffmpeg CLI, and the fallback has to produce a real video, not an empty file.
+
+    This is the path that runs there, so it is exercised here even when the sandbox that runs the suite *does* have
+    the binary: the last defect on this path (a band value of 256 written into a uint8 frame) only appeared in CI.
+    """
+    import numpy as np
+    from dubverse_worker.media.extract import write_wav
+    from dubverse_worker.media.probe import probe_media
+    from dubverse_worker.qa.fixtures import _pyav_source_video
+
+    audio = tmp_path / "source.wav"
+    samples = (np.zeros(16_000 * 2, dtype=np.float32) + 0.1)
+    write_wav(audio, samples, 16_000)
+    destination = tmp_path / "fixture.mp4"
+    built = _pyav_source_video(audio, destination, 2.0)
+
+    probe = probe_media(destination)
+    assert destination.exists() and destination.stat().st_size > 1000
+    assert probe.video_streams == 1 and probe.audio_streams == 1
+    assert abs(probe.duration_seconds - 2.0) < 0.25
+    assert built["sha256"]

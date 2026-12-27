@@ -403,10 +403,11 @@ def _pyav_source_video(audio_path: Path, destination: Path, seconds: float) -> d
 
         for index in range(frames):
             picture = np.zeros((height, width, 3), dtype=np.uint8)
-            bar = (index * 4) % width
             picture[:, :, 0] = (np.arange(width) * 255 // width).astype(np.uint8)[None, :]
-            picture[:, :, 1] = bar
-            picture[:, :, 2] = 64
+            # A moving band, kept inside the uint8 range: numpy 2 raises instead of wrapping, which is how this
+            # off-by-256 was found the first time the fallback ran in CI.
+            picture[:, :, 1] = np.uint8((index * 4) % 256)
+            picture[:, :, 2] = np.uint8(64)
             for frame in video.encode(av.VideoFrame.from_ndarray(picture, format="rgb24")):
                 container.mux(frame)
         for frame in video.encode():
