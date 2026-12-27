@@ -375,13 +375,69 @@ def _synthesise_script(script: str, destination: Path, seconds: float) -> tuple[
     return samples[: int(seconds * SOURCE_RATE_HZ)], repeats
 
 
+def _pyav_source_video(audio_path: Path, destination: Path, seconds: float) -> dict:
+    """Build the fixture with PyAV when there is no ffmpeg binary.
+
+    The acceptance fixture is a test pattern over real speech, and it exists so the *pipeline* can be exercised —
+    not so that a container image without the ffmpeg CLI cannot run the tests at all. PyAV ships the same encoders
+    as a library, so the fixture is built from numpy frames and the recording is muxed under them.
+    """
+    import av
+    import numpy as np
+
+    rate, width, height = 12, 640, 360
+    frames = max(1, int(round(seconds * rate)))
+    container = av.open(str(destination), mode="w")
+    try:
+        try:
+            video = container.add_stream("libx264", rate=rate)
+        except Exception:
+            video = container.add_stream("mpeg4", rate=rate)
+        video.width, video.height = width, height
+        video.pix_fmt = "yuv420p"
+
+        source = av.open(str(audio_path))
+        audio_in = source.streams.audio[0]
+        audio_rate = audio_in.rate or 16_000
+        audio_out = container.add_stream("aac", rate=audio_rate)
+
+        for index in range(frames):
+            picture = np.zeros((height, width, 3), dtype=np.uint8)
+            bar = (index * 4) % width
+            picture[:, :, 0] = (np.arange(width) * 255 // width).astype(np.uint8)[None, :]
+            picture[:, :, 1] = bar
+            picture[:, :, 2] = 64
+            for frame in video.encode(av.VideoFrame.from_ndarray(picture, format="rgb24")):
+                container.mux(frame)
+        for frame in video.encode():
+            container.mux(frame)
+
+        resampler = av.AudioResampler(format="fltp", layout="mono", rate=audio_rate)
+        for frame in source.decode(audio_in):
+            for resampled in resampler.resample(frame):
+                for packet in audio_out.encode(resampled):
+                    container.mux(packet)
+        for packet in audio_out.encode():
+            container.mux(packet)
+        source.close()
+    finally:
+        container.close()
+    return {
+        "path": str(destination),
+        "sha256": digest(destination),
+        "seconds": seconds,
+        "video": f"numpy pattern {width}x{height}@{rate}fps, pyav",
+        "audio": f"aac {audio_rate} from the authorised source, pyav",
+    }
+
+
 def build_source_video(audio_path: Path, destination: Path, seconds: float) -> dict:
     """Mux the source audio under a deterministic test pattern, using the worker's own FFmpeg."""
     from ..render import bin as bin_module
 
     tools = bin_module.resolve()
     if not tools.available:
-        raise RuntimeError("no ffmpeg binary is available to build the acceptance fixture")
+        return _pyav_source_video(audio_path, destination, seconds)
     command = [
         tools.ffmpeg,
         "-hide_banner",
