@@ -2,11 +2,13 @@
 
 Ten phases. Each phase has **entry criteria**, a **scope**, and **exit criteria** that must be met
 and evidenced before the next phase starts. Requirement IDs refer to `docs/IMPLEMENTATION_LEDGER.md`.
-Status of the roadmap itself: **P01–P03 done**, P04 and P05 partially delivered (media ingest, validation, speech
-recognition, the translation stage and the voice engine have shipped; remote-URL ingestion, quotas, separation,
-mux and length-aware lip-sync have not), P06–P10 `NOT_STARTED`. Per-requirement status is in
+Status of the roadmap itself: **P01–P03 done**, P04, P05 and P06 partially delivered (media ingest, validation, speech
+recognition, the translation stage, the voice engine and the audio timing/separation/mastering engine have
+shipped; remote-URL ingestion, quotas, mux, length-aware lip-sync and the HTTP surface for mastering have not),
+P07–P10 `NOT_STARTED`. Per-requirement status is in
 `docs/IMPLEMENTATION_LEDGER.md`; the Phase 03 evidence is `docs/PHASE_03_REPORT.md`, the Phase 04 evidence is
-`docs/PHASE_04_MT_EVALUATION.md` and the Phase 05 (voice) evidence is `docs/PHASE_05_VOICE_EVALUATION.md`.
+`docs/PHASE_04_MT_EVALUATION.md` the Phase 05 (voice) evidence is `docs/PHASE_05_VOICE_EVALUATION.md` and the Phase 06 (audio) evidence is
+`docs/PHASE_06_AUDIO_REPORT.md` with its artefacts in `docs/phase06/`.
 
 Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a decision or external access
 
@@ -93,9 +95,17 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
   exists, and a timeline renderer. **Real audio in five languages** with measured QA — see
   `docs/PHASE_05_VOICE_EVALUATION.md` and `docs/phase05/quality.json`. Hosted vendors, Piper and Chatterbox
   are recorded `not_executable` with the command that would run them, never scored.
-* **Not delivered:** separation, mux, subtitle generation from real timings, length-aware lip-sync, loudness
-  normalisation, background preservation, and an end-to-end dubbed artefact — exit criteria above are
-  therefore still unmet.
+* **Delivered (audio half of P06):** an in-repo separation mask (centre × harmonic × burstiness) with a
+  licence-verified provider registry that refuses Demucs' research-only weights, artifact detection
+  (leakage, spectral holes, pumping), a timing planner (fit ladder with a translation character budget, bounded
+  WSOLA stretch, silence insertion, crosstalk preservation, overlap prevention, 60 s drift anchors), ducking,
+  conservative noise reduction, BS.1770-4 loudness and 4x true-peak measurement, a lookahead limiter, four
+  mastering profiles, and WAV/FLAC/M4A exports. Measured: 20 s and 240 s fixtures pass all six gates
+  (−14.03 / −23.00 LUFS, −1.00 dBTP, 0 clipped samples, 0 ms drift, 9 preserved crosstalks) and a hostile case
+  fails the drift gate at 270 ms — see `docs/PHASE_06_AUDIO_REPORT.md`.
+* **Not delivered:** video mux, subtitle generation from real timings, length-aware lip-sync, background
+  preservation at broadcast quality, an HTTP surface for mastering, and an end-to-end dubbed artefact — exit
+  criteria above are therefore still unmet.
 
 ## P06 · Voices, consent & provenance — ⬜
 

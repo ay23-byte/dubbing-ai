@@ -1,0 +1,1790 @@
+{
+  "phase": "06",
+  "engine": "phase06-mastering",
+  "generated_at": "2026-12-26T19:19:20Z",
+  "language": "en-US",
+  "separation_providers": {
+    "spectral-mask-v1": {
+      "licence": "same-as-repository",
+      "commercial_use": true,
+      "executable": true,
+      "reason": null
+    },
+    "demucs": {
+      "licence": "MIT code / weights research-only",
+      "commercial_use": false,
+      "executable": false,
+      "reason": "the pretrained weights are licensed for scientific purposes only; a commercial dub cannot ship output derived from them"
+    },
+    "spleeter": {
+      "licence": "MIT",
+      "commercial_use": true,
+      "executable": false,
+      "reason": "needs TensorFlow and model archives from GitHub releases, which this environment cannot download; no weights are vendored in the repository"
+    },
+    "passthrough": {
+      "licence": "same-as-repository",
+      "commercial_use": true,
+      "executable": true,
+      "reason": null
+    }
+  },
+  "profiles": {
+    "youtube": {
+      "name": "youtube",
+      "target_lufs": -14.0,
+      "true_peak_dbtp": -1.0,
+      "loudness_tolerance_lu": 1.0,
+      "peak_tolerance_db": 0.5,
+      "duck_depth_db": -9.0,
+      "dialogue_gain_db": 2.0,
+      "noise_reduction": 0.25,
+      "description": "Streaming/YouTube deliverable: -14 LUFS integrated, -1 dBTP ceiling",
+      "source": "YouTube loudness normalisation (public documentation), 2026-12-26"
+    },
+    "broadcast_ebu": {
+      "name": "broadcast_ebu",
+      "target_lufs": -23.0,
+      "true_peak_dbtp": -1.0,
+      "loudness_tolerance_lu": 0.5,
+      "peak_tolerance_db": 0.3,
+      "duck_depth_db": -7.0,
+      "dialogue_gain_db": 1.0,
+      "noise_reduction": 0.2,
+      "description": "EBU R128 broadcast master: -23 LUFS, -1 dBTP, \u00b10.5 LU",
+      "source": "EBU R128-2023 programme loudness and true-peak level"
+    },
+    "podcast": {
+      "name": "podcast",
+      "target_lufs": -16.0,
+      "true_peak_dbtp": -1.0,
+      "loudness_tolerance_lu": 1.0,
+      "peak_tolerance_db": 0.5,
+      "duck_depth_db": -12.0,
+      "dialogue_gain_db": 2.5,
+      "noise_reduction": 0.3,
+      "description": "Podcast/spoken-word deliverable: -16 LUFS, -1 dBTP",
+      "source": "Apple Podcasts / common spoken-word deliverable, 2026-12-26"
+    },
+    "cinema": {
+      "name": "cinema",
+      "target_lufs": -27.0,
+      "true_peak_dbtp": -2.0,
+      "loudness_tolerance_lu": 2.0,
+      "peak_tolerance_db": 0.5,
+      "duck_depth_db": -6.0,
+      "dialogue_gain_db": 3.0,
+      "noise_reduction": 0.15,
+      "description": "Dialogue-norm theatrical master: -27 LUFS, -2 dBTP, wider tolerance",
+      "source": "ATSC A/85 dialogue norm (-27 LKFS) carried as LUFS"
+    }
+  },
+  "cases": [
+    {
+      "case": "short",
+      "fixture": {
+        "sample_rate": 48000,
+        "duration_ms": 20000.0,
+        "segments": 5,
+        "speakers": [
+          "SPK_1",
+          "SPK_2"
+        ],
+        "seed": 11,
+        "notes": [
+          "dialogue is real Kokoro speech from the Phase 05 renders; music and ambience are synthesised",
+          "ground truth is exact, so separation SDR is a real measurement \u2014 of a fixture, not of a film"
+        ]
+      },
+      "runs_in_seconds": 13.27,
+      "realtime_factor": 0.664,
+      "request": {
+        "profile": "youtube",
+        "original_mode": "duck",
+        "sample_rate": 48000,
+        "overlap_injected_ms": 700.0,
+        "take_stretch": 1.06
+      },
+      "separation": {
+        "provider": "spectral-mask-v1",
+        "bed_sdr_db": 11.63,
+        "voice_sdr_db": 9.53,
+        "artifacts": {
+          "executed": true,
+          "leakage_db": 3.21,
+          "leakage_metric": "bed level while dialogue is active minus while it is silent",
+          "spectral_hole_ratio": 0.0014,
+          "pumping_db": 4.54,
+          "bed_level_dbfs": -35.33,
+          "voice_level_dbfs": -18.37,
+          "residual_correlation": 0.3964,
+          "flags": []
+        },
+        "chunks": 1
+      },
+      "alignment": {
+        "stats": {
+          "segments": 5,
+          "placed": 5,
+          "stretched": 0,
+          "stretch_bounded": 0,
+          "regenerate_requested": 0,
+          "overlaps_preserved": 0,
+          "overlaps_prevented": 0,
+          "max_drift_ms": 0.0,
+          "drift_budget_ms": 40.0,
+          "drift_within_budget": true,
+          "timeline_end_ms": 20000.0,
+          "duration_preserved": true,
+          "sample_rate_ratio": 1.0
+        },
+        "overlaps_preserved": 0,
+        "overlaps_prevented": 0,
+        "regenerate_requested": 0,
+        "anchors": [],
+        "worst_placements": [
+          {
+            "at_ms": 400.0,
+            "segment_id": 1,
+            "drift_ms": 0.0
+          },
+          {
+            "at_ms": 4029.4,
+            "segment_id": 2,
+            "drift_ms": 0.0
+          },
+          {
+            "at_ms": 9490.5,
+            "segment_id": 3,
+            "drift_ms": 0.0
+          },
+          {
+            "at_ms": 13142.5,
+            "segment_id": 4,
+            "drift_ms": 0.0
+          },
+          {
+            "at_ms": 16771.9,
+            "segment_id": 5,
+            "drift_ms": 0.0
+          }
+        ]
+      },
+      "mastering": {
+        "profile": "youtube",
+        "normalisation": {
+          "applied_gain_db": -0.814,
+          "integrated_lufs": -14.028,
+          "true_peak_dbtp": -1.0,
+          "loudness_error_lu": -0.028,
+          "peak_error_db": -0.0,
+          "limiter": {
+            "reduction_db": -0.0,
+            "limited_samples": 0,
+            "limited_ratio": 0.0,
+            "ceiling_dbtp": -1.0
+          }
+        },
+        "measured": {
+          "integrated_lufs": -14.028,
+          "true_peak_dbtp": -1.0,
+          "sample_peak_dbfs": -0.913,
+          "loudness_range_lu": 2.161,
+          "short_term_max_lufs": -13.209,
+          "gated_blocks": 179,
+          "total_blocks": 197
+        },
+        "loudness_error_lu": -0.028,
+        "peak_error_db": -0.0,
+        "within_profile": true
+      },
+      "mix": {
+        "profile": {
+          "name": "youtube",
+          "target_lufs": -14.0,
+          "true_peak_dbtp": -1.0,
+          "loudness_tolerance_lu": 1.0,
+          "peak_tolerance_db": 0.5,
+          "duck_depth_db": -9.0,
+          "dialogue_gain_db": 2.0,
+          "noise_reduction": 0.25,
+          "description": "Streaming/YouTube deliverable: -14 LUFS integrated, -1 dBTP ceiling",
+          "source": "YouTube loudness normalisation (public documentation), 2026-12-26"
+        },
+        "original_mode": "duck",
+        "ducking": {
+          "ducking": true,
+          "depth_db": -9.0,
+          "active_ratio": 0.979,
+          "min_gain_db": -9.0
+        },
+        "noise_reduction": {
+          "requested": 0.25,
+          "applied": true,
+          "energy_change_db": -0.21
+        },
+        "dialogue_gain_db": 2.0,
+        "length_ms": 20000.0,
+        "stems": {
+          "dialogue": {
+            "integrated_lufs": -18.391,
+            "true_peak_dbtp": -1.401,
+            "sample_peak_dbfs": -1.401,
+            "loudness_range_lu": 2.362,
+            "short_term_max_lufs": -17.377,
+            "gated_blocks": 179,
+            "total_blocks": 197
+          },
+          "background": {
+            "integrated_lufs": -33.03,
+            "true_peak_dbtp": -21.375,
+            "sample_peak_dbfs": -18.481,
+            "loudness_range_lu": 2.492,
+            "short_term_max_lufs": -31.712,
+            "gated_blocks": 197,
+            "total_blocks": 197
+          },
+          "mixed_pre_master": {
+            "integrated_lufs": -13.186,
+            "true_peak_dbtp": 0.92,
+            "sample_peak_dbfs": 0.907,
+            "loudness_range_lu": 2.241,
+            "short_term_max_lufs": -12.259,
+            "gated_blocks": 179,
+            "total_blocks": 197
+          }
+        },
+        "stem_limiters": {
+          "dubbed_only": {
+            "reduction_db": 1.599,
+            "limited_samples": 216580,
+            "limited_ratio": 0.2256,
+            "ceiling_dbtp": -1.0
+          },
+          "background_only": {
+            "reduction_db": -0.0,
+            "limited_samples": 0,
+            "limited_ratio": 0.0,
+            "ceiling_dbtp": -1.0
+          }
+        }
+      },
+      "level_consistency": {
+        "spread_lu": 2.01,
+        "measured": 5,
+        "detail": [
+          {
+            "label": "segment:1",
+            "lufs": -18.54
+          },
+          {
+            "label": "segment:2",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:3",
+            "lufs": -17.09
+          },
+          {
+            "label": "segment:4",
+            "lufs": -18.54
+          },
+          {
+            "label": "segment:5",
+            "lufs": -18.82
+          }
+        ],
+        "consistent": true,
+        "note": "spread of integrated loudness across stems; >3 LU means one speaker is audibly hotter"
+      },
+      "gates": {
+        "no_missing_audio": {
+          "passed": true
+        },
+        "no_unintended_overlap": {
+          "passed": true
+        },
+        "no_cumulative_drift": {
+          "passed": true
+        },
+        "no_clipping": {
+          "passed": true
+        },
+        "loudness_in_profile": {
+          "passed": true
+        },
+        "duration_preserved": {
+          "passed": true
+        }
+      },
+      "gate_detail": {
+        "no_missing_audio": {
+          "passed": true,
+          "placed": 5,
+          "expected": 5,
+          "missing": [],
+          "silent_segments": [],
+          "finite": true
+        },
+        "no_unintended_overlap": {
+          "passed": true,
+          "detail": {
+            "unintended_overlaps": [],
+            "count": 0,
+            "passed": true,
+            "preserved": []
+          }
+        },
+        "no_cumulative_drift": {
+          "passed": true,
+          "detail": {
+            "max_drift_ms": 0.0,
+            "worst_segment_id": 1,
+            "budget_ms": 40.0,
+            "passed": true,
+            "anchors": 0,
+            "points": 5
+          }
+        },
+        "no_clipping": {
+          "passed": true,
+          "detail": {
+            "delivered": {
+              "dubbed_only": {
+                "samples_at_full_scale": 0,
+                "samples_near_full_scale": 0,
+                "sample_peak_dbfs": -1.0,
+                "true_peak_dbtp": -1.0,
+                "passed": true
+              },
+              "background_only": {
+                "samples_at_full_scale": 0,
+                "samples_near_full_scale": 0,
+                "sample_peak_dbfs": -18.481,
+                "true_peak_dbtp": -21.375,
+                "passed": true
+              },
+              "mastered": {
+                "samples_at_full_scale": 0,
+                "samples_near_full_scale": 0,
+                "sample_peak_dbfs": -0.913,
+                "true_peak_dbtp": -1.0,
+                "passed": true
+              }
+            },
+            "pre_master_sum": {
+              "samples_at_full_scale": 54,
+              "samples_near_full_scale": 54,
+              "sample_peak_dbfs": 0.907,
+              "true_peak_dbtp": 0.92,
+              "passed": false,
+              "note": "intermediate sum before mastering; allowed to exceed full scale"
+            }
+          }
+        },
+        "loudness_in_profile": {
+          "passed": true,
+          "detail": {
+            "profile": "youtube",
+            "measured": {
+              "integrated_lufs": -14.028,
+              "true_peak_dbtp": -1.0,
+              "sample_peak_dbfs": -0.913,
+              "loudness_range_lu": 2.161,
+              "short_term_max_lufs": -13.209,
+              "gated_blocks": 179,
+              "total_blocks": 197
+            },
+            "target_lufs": -14.0,
+            "true_peak_ceiling": -1.0,
+            "loudness_error_lu": -0.028,
+            "peak_error_db": -0.0
+          }
+        },
+        "duration_preserved": {
+          "passed": true,
+          "expected_samples": 960000,
+          "actual_samples": 960000
+        }
+      },
+      "exports": [
+        {
+          "format": "wav",
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/short/dubbed_only.wav",
+          "sample_rate": 48000,
+          "channels": 1,
+          "frames": 960000,
+          "duration_ms": 20000.0,
+          "bytes": 1920044,
+          "clamped_samples": 0,
+          "bit_depth": 16
+        },
+        {
+          "format": "wav",
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/short/background_only.wav",
+          "sample_rate": 48000,
+          "channels": 2,
+          "frames": 960000,
+          "duration_ms": 20000.0,
+          "bytes": 3840044,
+          "clamped_samples": 0,
+          "bit_depth": 16
+        },
+        {
+          "format": "wav",
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/short/mixed_mastered.wav",
+          "sample_rate": 48000,
+          "channels": 2,
+          "frames": 960000,
+          "duration_ms": 20000.0,
+          "bytes": 3840044,
+          "clamped_samples": 0,
+          "bit_depth": 16
+        },
+        {
+          "format": "flac",
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/short/dubbed_only.flac",
+          "sample_rate": 48000,
+          "channels": 1,
+          "frames": 960000,
+          "duration_ms": 20000.0,
+          "bytes": 1038023,
+          "clamped_samples": 0,
+          "bit_depth": null
+        },
+        {
+          "format": "flac",
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/short/background_only.flac",
+          "sample_rate": 48000,
+          "channels": 2,
+          "frames": 960000,
+          "duration_ms": 20000.0,
+          "bytes": 1059077,
+          "clamped_samples": 0,
+          "bit_depth": null
+        },
+        {
+          "format": "flac",
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/short/mixed_mastered.flac",
+          "sample_rate": 48000,
+          "channels": 2,
+          "frames": 960000,
+          "duration_ms": 20000.0,
+          "bytes": 1558977,
+          "clamped_samples": 0,
+          "bit_depth": null
+        },
+        {
+          "format": "m4a",
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/short/mixed_mastered.m4a",
+          "sample_rate": 48000,
+          "channels": 2,
+          "frames": 960000,
+          "duration_ms": 20000.0,
+          "bytes": 487846,
+          "clamped_samples": 0,
+          "bit_depth": null
+        }
+      ],
+      "waveforms": [
+        {
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/short/waveform_mixed.png",
+          "width": 1200,
+          "height": 260,
+          "duration_ms": 20000.0,
+          "peak": 0.9002,
+          "bytes": 23015,
+          "regions": 5
+        },
+        {
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/short/waveform_dubbed_only.png",
+          "width": 1200,
+          "height": 260,
+          "duration_ms": 20000.0,
+          "peak": 0.8912,
+          "bytes": 21434,
+          "regions": 0
+        },
+        {
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/short/waveform_background.png",
+          "width": 1200,
+          "height": 260,
+          "duration_ms": 20000.0,
+          "peak": 0.2596,
+          "bytes": 9919,
+          "regions": 5
+        },
+        {
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/short/waveform_original.png",
+          "width": 1200,
+          "height": 260,
+          "duration_ms": 20000.0,
+          "peak": 0.9215,
+          "bytes": 21831,
+          "regions": 0
+        }
+      ],
+      "limitations": [
+        "separation uses the in-repo spectral mask, not Demucs: Demucs weights are research-only and Spleeter's are unreachable here (see SEPARATION_PROVIDERS)"
+      ],
+      "passed": true,
+      "expected_to_pass": true,
+      "gate_expectation_met": true
+    },
+    {
+      "case": "long",
+      "fixture": {
+        "sample_rate": 24000,
+        "duration_ms": 240000.0,
+        "segments": 56,
+        "speakers": [
+          "SPK_1",
+          "SPK_2"
+        ],
+        "seed": 11,
+        "notes": [
+          "dialogue is real Kokoro speech from the Phase 05 renders; music and ambience are synthesised",
+          "ground truth is exact, so separation SDR is a real measurement \u2014 of a fixture, not of a film"
+        ]
+      },
+      "runs_in_seconds": 120.44,
+      "realtime_factor": 0.502,
+      "request": {
+        "profile": "broadcast_ebu",
+        "original_mode": "duck",
+        "sample_rate": 24000,
+        "overlap_injected_ms": 500.0,
+        "take_stretch": 1.1
+      },
+      "separation": {
+        "provider": "spectral-mask-v1",
+        "bed_sdr_db": 12.01,
+        "voice_sdr_db": 9.49,
+        "artifacts": {
+          "executed": true,
+          "leakage_db": 3.09,
+          "leakage_metric": "bed level while dialogue is active minus while it is silent",
+          "spectral_hole_ratio": 0.0014,
+          "pumping_db": 4.97,
+          "bed_level_dbfs": -35.72,
+          "voice_level_dbfs": -18.15,
+          "residual_correlation": 0.3667,
+          "flags": []
+        },
+        "chunks": 9
+      },
+      "alignment": {
+        "stats": {
+          "segments": 56,
+          "placed": 56,
+          "stretched": 0,
+          "stretch_bounded": 0,
+          "regenerate_requested": 0,
+          "overlaps_preserved": 9,
+          "overlaps_prevented": 0,
+          "max_drift_ms": 0.0,
+          "drift_budget_ms": 40.0,
+          "drift_within_budget": true,
+          "timeline_end_ms": 240000.0,
+          "duration_preserved": true,
+          "sample_rate_ratio": 1.0
+        },
+        "overlaps_preserved": 9,
+        "overlaps_prevented": 0,
+        "regenerate_requested": 0,
+        "anchors": [
+          {
+            "at_ms": 61589.4,
+            "drift_ms": 0.0,
+            "within_budget": true,
+            "correction_applied_ms": -0.0
+          },
+          {
+            "at_ms": 120901.4,
+            "drift_ms": 0.0,
+            "within_budget": true,
+            "correction_applied_ms": -0.0
+          },
+          {
+            "at_ms": 181114.2,
+            "drift_ms": 0.0,
+            "within_budget": true,
+            "correction_applied_ms": -0.0
+          }
+        ],
+        "worst_placements": [
+          {
+            "at_ms": 400.0,
+            "segment_id": 1,
+            "drift_ms": 0.0
+          },
+          {
+            "at_ms": 4156.5,
+            "segment_id": 2,
+            "drift_ms": 0.0
+          },
+          {
+            "at_ms": 9813.9,
+            "segment_id": 3,
+            "drift_ms": 0.0
+          },
+          {
+            "at_ms": 13593.9,
+            "segment_id": 4,
+            "drift_ms": 0.0
+          },
+          {
+            "at_ms": 17350.4,
+            "segment_id": 5,
+            "drift_ms": 0.0
+          }
+        ]
+      },
+      "mastering": {
+        "profile": "broadcast_ebu",
+        "normalisation": {
+          "applied_gain_db": -9.13,
+          "integrated_lufs": -23.0,
+          "true_peak_dbtp": -5.808,
+          "loudness_error_lu": 0.0,
+          "peak_error_db": -4.808,
+          "limiter": {
+            "reduction_db": -0.0,
+            "limited_samples": 0,
+            "limited_ratio": 0.0,
+            "ceiling_dbtp": -1.0
+          }
+        },
+        "measured": {
+          "integrated_lufs": -23.0,
+          "true_peak_dbtp": -5.808,
+          "sample_peak_dbfs": -5.7,
+          "loudness_range_lu": 3.781,
+          "short_term_max_lufs": -20.455,
+          "gated_blocks": 2216,
+          "total_blocks": 2397
+        },
+        "loudness_error_lu": 0.0,
+        "peak_error_db": -4.808,
+        "within_profile": true
+      },
+      "mix": {
+        "profile": {
+          "name": "broadcast_ebu",
+          "target_lufs": -23.0,
+          "true_peak_dbtp": -1.0,
+          "loudness_tolerance_lu": 0.5,
+          "peak_tolerance_db": 0.3,
+          "duck_depth_db": -7.0,
+          "dialogue_gain_db": 1.0,
+          "noise_reduction": 0.2,
+          "description": "EBU R128 broadcast master: -23 LUFS, -1 dBTP, \u00b10.5 LU",
+          "source": "EBU R128-2023 programme loudness and true-peak level"
+        },
+        "original_mode": "duck",
+        "ducking": {
+          "ducking": true,
+          "depth_db": -7.0,
+          "active_ratio": 0.9982,
+          "min_gain_db": -7.0
+        },
+        "noise_reduction": {
+          "requested": 0.2,
+          "applied": true,
+          "energy_change_db": -0.13
+        },
+        "dialogue_gain_db": 1.0,
+        "length_ms": 240000.0,
+        "stems": {
+          "dialogue": {
+            "integrated_lufs": -18.092,
+            "true_peak_dbtp": 2.215,
+            "sample_peak_dbfs": 2.199,
+            "loudness_range_lu": 3.907,
+            "short_term_max_lufs": -15.442,
+            "gated_blocks": 2203,
+            "total_blocks": 2397
+          },
+          "background": {
+            "integrated_lufs": -32.054,
+            "true_peak_dbtp": -18.204,
+            "sample_peak_dbfs": -16.263,
+            "loudness_range_lu": 2.04,
+            "short_term_max_lufs": -30.721,
+            "gated_blocks": 2397,
+            "total_blocks": 2397
+          },
+          "mixed_pre_master": {
+            "integrated_lufs": -13.87,
+            "true_peak_dbtp": 3.321,
+            "sample_peak_dbfs": 3.43,
+            "loudness_range_lu": 3.781,
+            "short_term_max_lufs": -11.325,
+            "gated_blocks": 2216,
+            "total_blocks": 2397
+          }
+        },
+        "stem_limiters": {
+          "dubbed_only": {
+            "reduction_db": 4.215,
+            "limited_samples": 1490472,
+            "limited_ratio": 0.25876,
+            "ceiling_dbtp": -1.0
+          },
+          "background_only": {
+            "reduction_db": -0.0,
+            "limited_samples": 0,
+            "limited_ratio": 0.0,
+            "ceiling_dbtp": -1.0
+          }
+        }
+      },
+      "level_consistency": {
+        "spread_lu": 2.05,
+        "measured": 56,
+        "detail": [
+          {
+            "label": "segment:1",
+            "lufs": -18.56
+          },
+          {
+            "label": "segment:2",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:3",
+            "lufs": -17.22
+          },
+          {
+            "label": "segment:4",
+            "lufs": -18.56
+          },
+          {
+            "label": "segment:5",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:6",
+            "lufs": -17.05
+          },
+          {
+            "label": "segment:7",
+            "lufs": -18.55
+          },
+          {
+            "label": "segment:8",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:9",
+            "lufs": -17.22
+          },
+          {
+            "label": "segment:10",
+            "lufs": -18.56
+          },
+          {
+            "label": "segment:11",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:12",
+            "lufs": -17.05
+          },
+          {
+            "label": "segment:13",
+            "lufs": -18.55
+          },
+          {
+            "label": "segment:14",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:15",
+            "lufs": -17.05
+          },
+          {
+            "label": "segment:16",
+            "lufs": -18.55
+          },
+          {
+            "label": "segment:17",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:18",
+            "lufs": -17.05
+          },
+          {
+            "label": "segment:19",
+            "lufs": -18.55
+          },
+          {
+            "label": "segment:20",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:21",
+            "lufs": -17.22
+          },
+          {
+            "label": "segment:22",
+            "lufs": -18.56
+          },
+          {
+            "label": "segment:23",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:24",
+            "lufs": -17.22
+          },
+          {
+            "label": "segment:25",
+            "lufs": -18.56
+          },
+          {
+            "label": "segment:26",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:27",
+            "lufs": -17.22
+          },
+          {
+            "label": "segment:28",
+            "lufs": -18.56
+          },
+          {
+            "label": "segment:29",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:30",
+            "lufs": -17.05
+          },
+          {
+            "label": "segment:31",
+            "lufs": -18.55
+          },
+          {
+            "label": "segment:32",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:33",
+            "lufs": -17.22
+          },
+          {
+            "label": "segment:34",
+            "lufs": -18.56
+          },
+          {
+            "label": "segment:35",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:36",
+            "lufs": -17.05
+          },
+          {
+            "label": "segment:37",
+            "lufs": -18.55
+          },
+          {
+            "label": "segment:38",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:39",
+            "lufs": -17.05
+          },
+          {
+            "label": "segment:40",
+            "lufs": -18.55
+          },
+          {
+            "label": "segment:41",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:42",
+            "lufs": -17.05
+          },
+          {
+            "label": "segment:43",
+            "lufs": -18.55
+          },
+          {
+            "label": "segment:44",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:45",
+            "lufs": -17.22
+          },
+          {
+            "label": "segment:46",
+            "lufs": -18.56
+          },
+          {
+            "label": "segment:47",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:48",
+            "lufs": -17.22
+          },
+          {
+            "label": "segment:49",
+            "lufs": -18.56
+          },
+          {
+            "label": "segment:50",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:51",
+            "lufs": -17.22
+          },
+          {
+            "label": "segment:52",
+            "lufs": -18.56
+          },
+          {
+            "label": "segment:53",
+            "lufs": -19.1
+          },
+          {
+            "label": "segment:54",
+            "lufs": -17.05
+          },
+          {
+            "label": "segment:55",
+            "lufs": -18.55
+          },
+          {
+            "label": "segment:56",
+            "lufs": -18.98
+          }
+        ],
+        "consistent": true,
+        "note": "spread of integrated loudness across stems; >3 LU means one speaker is audibly hotter"
+      },
+      "gates": {
+        "no_missing_audio": {
+          "passed": true
+        },
+        "no_unintended_overlap": {
+          "passed": true
+        },
+        "no_cumulative_drift": {
+          "passed": true
+        },
+        "no_clipping": {
+          "passed": true
+        },
+        "loudness_in_profile": {
+          "passed": true
+        },
+        "duration_preserved": {
+          "passed": true
+        }
+      },
+      "gate_detail": {
+        "no_missing_audio": {
+          "passed": true,
+          "placed": 56,
+          "expected": 56,
+          "missing": [],
+          "silent_segments": [],
+          "finite": true
+        },
+        "no_unintended_overlap": {
+          "passed": true,
+          "detail": {
+            "unintended_overlaps": [],
+            "count": 0,
+            "passed": true,
+            "preserved": [
+              {
+                "first": 6,
+                "second": 7,
+                "overlap_ms": 240.0,
+                "reason": "genuine_simultaneous_speech"
+              },
+              {
+                "first": 12,
+                "second": 13,
+                "overlap_ms": 240.0,
+                "reason": "genuine_simultaneous_speech"
+              },
+              {
+                "first": 15,
+                "second": 16,
+                "overlap_ms": 240.0,
+                "reason": "genuine_simultaneous_speech"
+              },
+              {
+                "first": 18,
+                "second": 19,
+                "overlap_ms": 240.0,
+                "reason": "genuine_simultaneous_speech"
+              },
+              {
+                "first": 30,
+                "second": 31,
+                "overlap_ms": 240.0,
+                "reason": "genuine_simultaneous_speech"
+              },
+              {
+                "first": 36,
+                "second": 37,
+                "overlap_ms": 240.0,
+                "reason": "genuine_simultaneous_speech"
+              },
+              {
+                "first": 39,
+                "second": 40,
+                "overlap_ms": 240.0,
+                "reason": "genuine_simultaneous_speech"
+              },
+              {
+                "first": 42,
+                "second": 43,
+                "overlap_ms": 240.0,
+                "reason": "genuine_simultaneous_speech"
+              },
+              {
+                "first": 54,
+                "second": 55,
+                "overlap_ms": 240.0,
+                "reason": "genuine_simultaneous_speech"
+              }
+            ]
+          }
+        },
+        "no_cumulative_drift": {
+          "passed": true,
+          "detail": {
+            "max_drift_ms": 0.0,
+            "worst_segment_id": 1,
+            "budget_ms": 40.0,
+            "passed": true,
+            "anchors": 3,
+            "points": 56
+          }
+        },
+        "no_clipping": {
+          "passed": true,
+          "detail": {
+            "delivered": {
+              "dubbed_only": {
+                "samples_at_full_scale": 0,
+                "samples_near_full_scale": 0,
+                "sample_peak_dbfs": -1.0,
+                "true_peak_dbtp": -1.0,
+                "passed": true
+              },
+              "background_only": {
+                "samples_at_full_scale": 0,
+                "samples_near_full_scale": 0,
+                "sample_peak_dbfs": -16.263,
+                "true_peak_dbtp": -18.204,
+                "passed": true
+              },
+              "mastered": {
+                "samples_at_full_scale": 0,
+                "samples_near_full_scale": 0,
+                "sample_peak_dbfs": -5.7,
+                "true_peak_dbtp": -5.808,
+                "passed": true
+              }
+            },
+            "pre_master_sum": {
+              "samples_at_full_scale": 2583,
+              "samples_near_full_scale": 2611,
+              "sample_peak_dbfs": 3.43,
+              "true_peak_dbtp": 3.321,
+              "passed": false,
+              "note": "intermediate sum before mastering; allowed to exceed full scale"
+            }
+          }
+        },
+        "loudness_in_profile": {
+          "passed": true,
+          "detail": {
+            "profile": "broadcast_ebu",
+            "measured": {
+              "integrated_lufs": -23.0,
+              "true_peak_dbtp": -5.808,
+              "sample_peak_dbfs": -5.7,
+              "loudness_range_lu": 3.781,
+              "short_term_max_lufs": -20.455,
+              "gated_blocks": 2216,
+              "total_blocks": 2397
+            },
+            "target_lufs": -23.0,
+            "true_peak_ceiling": -1.0,
+            "loudness_error_lu": 0.0,
+            "peak_error_db": -4.808
+          }
+        },
+        "duration_preserved": {
+          "passed": true,
+          "expected_samples": 5760000,
+          "actual_samples": 5760000
+        }
+      },
+      "exports": [
+        {
+          "format": "flac",
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long/dubbed_only.flac",
+          "sample_rate": 24000,
+          "channels": 1,
+          "frames": 5760000,
+          "duration_ms": 240000.0,
+          "bytes": 7041964,
+          "clamped_samples": 0,
+          "bit_depth": null
+        },
+        {
+          "format": "flac",
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long/background_only.flac",
+          "sample_rate": 24000,
+          "channels": 2,
+          "frames": 5760000,
+          "duration_ms": 240000.0,
+          "bytes": 7708206,
+          "clamped_samples": 0,
+          "bit_depth": null
+        },
+        {
+          "format": "flac",
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long/mixed_mastered.flac",
+          "sample_rate": 24000,
+          "channels": 2,
+          "frames": 5760000,
+          "duration_ms": 240000.0,
+          "bytes": 8678285,
+          "clamped_samples": 0,
+          "bit_depth": null
+        },
+        {
+          "format": "m4a",
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long/mixed_mastered.m4a",
+          "sample_rate": 24000,
+          "channels": 2,
+          "frames": 5760000,
+          "duration_ms": 240000.0,
+          "bytes": 4162099,
+          "clamped_samples": 0,
+          "bit_depth": null
+        }
+      ],
+      "waveforms": [
+        {
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long/waveform_mixed.png",
+          "width": 1200,
+          "height": 260,
+          "duration_ms": 240000.0,
+          "peak": 0.5188,
+          "bytes": 14299,
+          "regions": 56
+        },
+        {
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long/waveform_dubbed_only.png",
+          "width": 1200,
+          "height": 260,
+          "duration_ms": 240000.0,
+          "peak": 0.8912,
+          "bytes": 19145,
+          "regions": 0
+        },
+        {
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long/waveform_background.png",
+          "width": 1200,
+          "height": 260,
+          "duration_ms": 240000.0,
+          "peak": 0.3113,
+          "bytes": 12226,
+          "regions": 56
+        },
+        {
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long/waveform_original.png",
+          "width": 1200,
+          "height": 260,
+          "duration_ms": 240000.0,
+          "peak": 0.9629,
+          "bytes": 26113,
+          "regions": 0
+        }
+      ],
+      "limitations": [
+        "separation uses the in-repo spectral mask, not Demucs: Demucs weights are research-only and Spleeter's are unreachable here (see SEPARATION_PROVIDERS)"
+      ],
+      "passed": true,
+      "expected_to_pass": true,
+      "gate_expectation_met": true
+    },
+    {
+      "case": "long_stressed",
+      "fixture": {
+        "sample_rate": 24000,
+        "duration_ms": 120000.0,
+        "segments": 31,
+        "speakers": [
+          "SPK_1"
+        ],
+        "seed": 11,
+        "notes": [
+          "dialogue is real Kokoro speech from the Phase 05 renders; music and ambience are synthesised",
+          "ground truth is exact, so separation SDR is a real measurement \u2014 of a fixture, not of a film"
+        ]
+      },
+      "runs_in_seconds": 56.86,
+      "realtime_factor": 0.474,
+      "request": {
+        "profile": "podcast",
+        "original_mode": "duck",
+        "sample_rate": 24000,
+        "overlap_injected_ms": 350.0,
+        "take_stretch": 1.0
+      },
+      "separation": {
+        "provider": "spectral-mask-v1",
+        "bed_sdr_db": 11.81,
+        "voice_sdr_db": 9.49,
+        "artifacts": {
+          "executed": true,
+          "leakage_db": 3.01,
+          "leakage_metric": "bed level while dialogue is active minus while it is silent",
+          "spectral_hole_ratio": 0.0014,
+          "pumping_db": 4.94,
+          "bed_level_dbfs": -35.63,
+          "voice_level_dbfs": -18.15,
+          "residual_correlation": 0.3837,
+          "flags": []
+        },
+        "chunks": 5
+      },
+      "alignment": {
+        "stats": {
+          "segments": 31,
+          "placed": 31,
+          "stretched": 0,
+          "stretch_bounded": 0,
+          "regenerate_requested": 0,
+          "overlaps_preserved": 0,
+          "overlaps_prevented": 3,
+          "max_drift_ms": 270.0,
+          "drift_budget_ms": 40.0,
+          "drift_within_budget": false,
+          "timeline_end_ms": 120120.0,
+          "duration_preserved": false,
+          "sample_rate_ratio": 1.0
+        },
+        "overlaps_preserved": 0,
+        "overlaps_prevented": 3,
+        "regenerate_requested": 0,
+        "anchors": [
+          {
+            "at_ms": 62995.3,
+            "drift_ms": -120.0,
+            "within_budget": false,
+            "correction_applied_ms": 120.0
+          }
+        ],
+        "worst_placements": [
+          {
+            "at_ms": 59946.7,
+            "segment_id": 16,
+            "drift_ms": 270.0
+          },
+          {
+            "at_ms": 71662.0,
+            "segment_id": 19,
+            "drift_ms": 270.0
+          },
+          {
+            "at_ms": 24330.7,
+            "segment_id": 7,
+            "drift_ms": 150.0
+          },
+          {
+            "at_ms": 27499.3,
+            "segment_id": 8,
+            "drift_ms": -120.0
+          },
+          {
+            "at_ms": 32906.0,
+            "segment_id": 9,
+            "drift_ms": 120.0
+          }
+        ]
+      },
+      "mastering": {
+        "profile": "podcast",
+        "normalisation": {
+          "applied_gain_db": -3.191,
+          "integrated_lufs": -16.0,
+          "true_peak_dbtp": -1.834,
+          "loudness_error_lu": 0.0,
+          "peak_error_db": -0.834,
+          "limiter": {
+            "reduction_db": -0.0,
+            "limited_samples": 0,
+            "limited_ratio": 0.0,
+            "ceiling_dbtp": -1.0
+          }
+        },
+        "measured": {
+          "integrated_lufs": -16.0,
+          "true_peak_dbtp": -1.834,
+          "sample_peak_dbfs": -1.877,
+          "loudness_range_lu": 2.701,
+          "short_term_max_lufs": -14.657,
+          "gated_blocks": 1117,
+          "total_blocks": 1197
+        },
+        "loudness_error_lu": 0.0,
+        "peak_error_db": -0.834,
+        "within_profile": true
+      },
+      "mix": {
+        "profile": {
+          "name": "podcast",
+          "target_lufs": -16.0,
+          "true_peak_dbtp": -1.0,
+          "loudness_tolerance_lu": 1.0,
+          "peak_tolerance_db": 0.5,
+          "duck_depth_db": -12.0,
+          "dialogue_gain_db": 2.5,
+          "noise_reduction": 0.3,
+          "description": "Podcast/spoken-word deliverable: -16 LUFS, -1 dBTP",
+          "source": "Apple Podcasts / common spoken-word deliverable, 2026-12-26"
+        },
+        "original_mode": "duck",
+        "ducking": {
+          "ducking": true,
+          "depth_db": -12.0,
+          "active_ratio": 0.9965,
+          "min_gain_db": -12.0
+        },
+        "noise_reduction": {
+          "requested": 0.3,
+          "applied": true,
+          "energy_change_db": -0.13
+        },
+        "dialogue_gain_db": 2.5,
+        "length_ms": 120000.0,
+        "stems": {
+          "dialogue": {
+            "integrated_lufs": -18.342,
+            "true_peak_dbtp": -1.322,
+            "sample_peak_dbfs": -1.406,
+            "loudness_range_lu": 2.744,
+            "short_term_max_lufs": -16.991,
+            "gated_blocks": 1111,
+            "total_blocks": 1197
+          },
+          "background": {
+            "integrated_lufs": -34.634,
+            "true_peak_dbtp": -15.08,
+            "sample_peak_dbfs": -14.83,
+            "loudness_range_lu": 5.104,
+            "short_term_max_lufs": -31.298,
+            "gated_blocks": 1193,
+            "total_blocks": 1197
+          },
+          "mixed_pre_master": {
+            "integrated_lufs": -12.809,
+            "true_peak_dbtp": 1.357,
+            "sample_peak_dbfs": 1.314,
+            "loudness_range_lu": 2.701,
+            "short_term_max_lufs": -11.466,
+            "gated_blocks": 1117,
+            "total_blocks": 1197
+          }
+        },
+        "stem_limiters": {
+          "dubbed_only": {
+            "reduction_db": 2.178,
+            "limited_samples": 1152001,
+            "limited_ratio": 0.4,
+            "ceiling_dbtp": -1.0
+          },
+          "background_only": {
+            "reduction_db": -0.0,
+            "limited_samples": 0,
+            "limited_ratio": 0.0,
+            "ceiling_dbtp": -1.0
+          }
+        }
+      },
+      "level_consistency": {
+        "spread_lu": 4.45,
+        "measured": 31,
+        "detail": [
+          {
+            "label": "segment:1",
+            "lufs": -18.42
+          },
+          {
+            "label": "segment:2",
+            "lufs": -19.08
+          },
+          {
+            "label": "segment:3",
+            "lufs": -17.18
+          },
+          {
+            "label": "segment:4",
+            "lufs": -18.42
+          },
+          {
+            "label": "segment:5",
+            "lufs": -19.08
+          },
+          {
+            "label": "segment:6",
+            "lufs": -17.15
+          },
+          {
+            "label": "segment:7",
+            "lufs": -18.42
+          },
+          {
+            "label": "segment:8",
+            "lufs": -19.08
+          },
+          {
+            "label": "segment:9",
+            "lufs": -17.18
+          },
+          {
+            "label": "segment:10",
+            "lufs": -18.42
+          },
+          {
+            "label": "segment:11",
+            "lufs": -19.08
+          },
+          {
+            "label": "segment:12",
+            "lufs": -17.15
+          },
+          {
+            "label": "segment:13",
+            "lufs": -18.42
+          },
+          {
+            "label": "segment:14",
+            "lufs": -19.08
+          },
+          {
+            "label": "segment:15",
+            "lufs": -17.15
+          },
+          {
+            "label": "segment:16",
+            "lufs": -18.42
+          },
+          {
+            "label": "segment:17",
+            "lufs": -19.08
+          },
+          {
+            "label": "segment:18",
+            "lufs": -17.15
+          },
+          {
+            "label": "segment:19",
+            "lufs": -18.42
+          },
+          {
+            "label": "segment:20",
+            "lufs": -19.08
+          },
+          {
+            "label": "segment:21",
+            "lufs": -17.18
+          },
+          {
+            "label": "segment:22",
+            "lufs": -18.42
+          },
+          {
+            "label": "segment:23",
+            "lufs": -19.08
+          },
+          {
+            "label": "segment:24",
+            "lufs": -17.18
+          },
+          {
+            "label": "segment:25",
+            "lufs": -18.42
+          },
+          {
+            "label": "segment:26",
+            "lufs": -19.08
+          },
+          {
+            "label": "segment:27",
+            "lufs": -17.18
+          },
+          {
+            "label": "segment:28",
+            "lufs": -18.42
+          },
+          {
+            "label": "segment:29",
+            "lufs": -19.08
+          },
+          {
+            "label": "segment:30",
+            "lufs": -17.15
+          },
+          {
+            "label": "segment:31",
+            "lufs": -14.63
+          }
+        ],
+        "consistent": false,
+        "note": "spread of integrated loudness across stems; >3 LU means one speaker is audibly hotter"
+      },
+      "gates": {
+        "no_missing_audio": {
+          "passed": true
+        },
+        "no_unintended_overlap": {
+          "passed": true
+        },
+        "no_cumulative_drift": {
+          "passed": false
+        },
+        "no_clipping": {
+          "passed": true
+        },
+        "loudness_in_profile": {
+          "passed": true
+        },
+        "duration_preserved": {
+          "passed": true
+        }
+      },
+      "gate_detail": {
+        "no_missing_audio": {
+          "passed": true,
+          "placed": 31,
+          "expected": 31,
+          "missing": [],
+          "silent_segments": [],
+          "finite": true
+        },
+        "no_unintended_overlap": {
+          "passed": true,
+          "detail": {
+            "unintended_overlaps": [],
+            "count": 0,
+            "passed": true,
+            "preserved": []
+          }
+        },
+        "no_cumulative_drift": {
+          "passed": false,
+          "detail": {
+            "max_drift_ms": 270.0,
+            "worst_segment_id": 16,
+            "budget_ms": 40.0,
+            "passed": false,
+            "anchors": 1,
+            "points": 31
+          }
+        },
+        "no_clipping": {
+          "passed": true,
+          "detail": {
+            "delivered": {
+              "dubbed_only": {
+                "samples_at_full_scale": 0,
+                "samples_near_full_scale": 0,
+                "sample_peak_dbfs": -0.999,
+                "true_peak_dbtp": -1.0,
+                "passed": true
+              },
+              "background_only": {
+                "samples_at_full_scale": 0,
+                "samples_near_full_scale": 0,
+                "sample_peak_dbfs": -14.83,
+                "true_peak_dbtp": -15.08,
+                "passed": true
+              },
+              "mastered": {
+                "samples_at_full_scale": 0,
+                "samples_near_full_scale": 0,
+                "sample_peak_dbfs": -1.877,
+                "true_peak_dbtp": -1.834,
+                "passed": true
+              }
+            },
+            "pre_master_sum": {
+              "samples_at_full_scale": 332,
+              "samples_near_full_scale": 338,
+              "sample_peak_dbfs": 1.314,
+              "true_peak_dbtp": 1.357,
+              "passed": false,
+              "note": "intermediate sum before mastering; allowed to exceed full scale"
+            }
+          }
+        },
+        "loudness_in_profile": {
+          "passed": true,
+          "detail": {
+            "profile": "podcast",
+            "measured": {
+              "integrated_lufs": -16.0,
+              "true_peak_dbtp": -1.834,
+              "sample_peak_dbfs": -1.877,
+              "loudness_range_lu": 2.701,
+              "short_term_max_lufs": -14.657,
+              "gated_blocks": 1117,
+              "total_blocks": 1197
+            },
+            "target_lufs": -16.0,
+            "true_peak_ceiling": -1.0,
+            "loudness_error_lu": 0.0,
+            "peak_error_db": -0.834
+          }
+        },
+        "duration_preserved": {
+          "passed": true,
+          "expected_samples": 2880000,
+          "actual_samples": 2880000
+        }
+      },
+      "exports": [
+        {
+          "format": "m4a",
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long_stressed/mixed_mastered.m4a",
+          "sample_rate": 24000,
+          "channels": 2,
+          "frames": 2880000,
+          "duration_ms": 120000.0,
+          "bytes": 2116481,
+          "clamped_samples": 0,
+          "bit_depth": null
+        }
+      ],
+      "waveforms": [
+        {
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long_stressed/waveform_mixed.png",
+          "width": 1200,
+          "height": 260,
+          "duration_ms": 120000.0,
+          "peak": 0.8057,
+          "bytes": 23289,
+          "regions": 31
+        },
+        {
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long_stressed/waveform_dubbed_only.png",
+          "width": 1200,
+          "height": 260,
+          "duration_ms": 120000.0,
+          "peak": 0.8913,
+          "bytes": 25678,
+          "regions": 0
+        },
+        {
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long_stressed/waveform_background.png",
+          "width": 1200,
+          "height": 260,
+          "duration_ms": 120000.0,
+          "peak": 0.2694,
+          "bytes": 11448,
+          "regions": 31
+        },
+        {
+          "path": "/home/user/dubbing-ai/docs/phase06/audio/long_stressed/waveform_original.png",
+          "width": 1200,
+          "height": 260,
+          "duration_ms": 120000.0,
+          "peak": 0.9556,
+          "bytes": 26921,
+          "regions": 0
+        }
+      ],
+      "limitations": [
+        "separation uses the in-repo spectral mask, not Demucs: Demucs weights are research-only and Spleeter's are unreachable here (see SEPARATION_PROVIDERS)",
+        "level spread across segments is 4.45 LU (over 3 LU is audible)"
+      ],
+      "passed": false,
+      "expected_to_pass": false,
+      "gate_expectation_met": true
+    }
+  ],
+  "gates": {
+    "short": {
+      "no_missing_audio": {
+        "passed": true
+      },
+      "no_unintended_overlap": {
+        "passed": true
+      },
+      "no_cumulative_drift": {
+        "passed": true
+      },
+      "no_clipping": {
+        "passed": true
+      },
+      "loudness_in_profile": {
+        "passed": true
+      },
+      "duration_preserved": {
+        "passed": true
+      }
+    },
+    "long": {
+      "no_missing_audio": {
+        "passed": true
+      },
+      "no_unintended_overlap": {
+        "passed": true
+      },
+      "no_cumulative_drift": {
+        "passed": true
+      },
+      "no_clipping": {
+        "passed": true
+      },
+      "loudness_in_profile": {
+        "passed": true
+      },
+      "duration_preserved": {
+        "passed": true
+      }
+    },
+    "long_stressed": {
+      "no_missing_audio": {
+        "passed": true
+      },
+      "no_unintended_overlap": {
+        "passed": true
+      },
+      "no_cumulative_drift": {
+        "passed": false
+      },
+      "no_clipping": {
+        "passed": true
+      },
+      "loudness_in_profile": {
+        "passed": true
+      },
+      "duration_preserved": {
+        "passed": true
+      }
+    }
+  },
+  "passed": true
+}
