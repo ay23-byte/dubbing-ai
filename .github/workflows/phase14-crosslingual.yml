@@ -254,6 +254,13 @@ jobs:
             --entrypoint python dubverse-worker:cpu-phase14 \
             -m dubverse_worker.mt.probe --pair en-hi --root /models/mt --notices \
             2>&1 | tee "$RUNNER_TEMP/probe.log"
+          # en-ja is a language-*group* checkpoint ("en-jap"): try the target tokens that group models expect.
+          docker run --rm -v "$RUNNER_TEMP/mt:/models/mt:ro" \
+            -e MT_NMT_MODEL_DIR=/models/mt \
+            --entrypoint python dubverse-worker:cpu-phase14 \
+            -m dubverse_worker.mt.probe --pair en-ja --root /models/mt --notices \
+              --prefixes "none,>>jpn<<,>>jap<<" --text "Your order 48213 was shipped on 12 March." \
+            2>&1 | tee -a "$RUNNER_TEMP/probe.log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             # The container writes its findings as notices; a crash still has to become readable.

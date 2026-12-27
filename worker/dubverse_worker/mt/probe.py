@@ -65,7 +65,34 @@ def _decode(translator: Any, target_spm: Any, tokens: list[str], **options: Any)
     return output, " ".join(text.split())
 
 
-def probe(pair: str, text: str, *, root: str | None = None, device: str = "cpu") -> int:
+def _prefix_probe(translator: Any, source_spm: Any, target_spm: Any, tokens: list[str], prefixes: list[str]) -> None:
+    """Does the checkpoint want a target-language token in front of the source?
+
+    Some OPUS-MT checkpoints cover a language *group* rather than one language ("en-jap") and only know which
+    language to write when the source sentence starts with a token like `>>jpn<<`. A direction that reads as
+    nonsense while every other direction reads fine is exactly that symptom, and this says whether the token
+    fixes it instead of assuming.
+    """
+    for prefix in prefixes:
+        prefixed = ([prefix] if prefix != "none" else []) + tokens
+        try:
+            output, rendered = _decode(
+                translator, target_spm, prefixed, beam_size=1, max_decoding_length=96, end_token="</s>"
+            )
+        except Exception as error:  # pragma: no cover - depends on the wheel
+            _notice(f"probe prefix {prefix}", f"failed: {error}")
+            continue
+        _notice(f"probe prefix {prefix}", f"{len(output)} tokens | {rendered[:300]}")
+
+
+def probe(
+    pair: str,
+    text: str,
+    *,
+    root: str | None = None,
+    device: str = "cpu",
+    prefixes: list[str] | None = None,
+) -> int:
     """Print what the checkpoint does with one sentence under several settings."""
     _notice("probe start", f"pair={pair} root={root} device={device} notices={NOTICES}")
     from .providers.local_nmt import LocalNmtProvider
@@ -144,6 +171,13 @@ def probe(pair: str, text: str, *, root: str | None = None, device: str = "cpu")
     except Exception as error:
         _fail("probe pipeline", error)
 
+    if prefixes:
+        try:
+            greedy = ctranslate2.Translator(str(model_dir), device=device, compute_type="int8")
+            _prefix_probe(greedy, source_spm, target_spm, tokens, prefixes)
+        except Exception as error:  # pragma: no cover - depends on the wheel
+            _fail("probe prefixes", error)
+
     for compute_type in ("int8", "float32"):
         try:
             translator = ctranslate2.Translator(str(model_dir), device=device, compute_type=compute_type)
@@ -181,12 +215,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", default=None)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--notices", action="store_true", help="emit GitHub workflow notices")
+    parser.add_argument(
+        "--prefixes",
+        default="",
+        help='comma separated target tokens to try in front of the source, or "none", e.g. >>jpn<<,>>jap<<',
+    )
     args = parser.parse_args(argv)
 
     global NOTICES
     NOTICES = NOTICES or args.notices
     try:
-        return probe(args.pair, args.text, root=args.root, device=args.device)
+        prefixes = [item.strip() for item in args.prefixes.split(",") if item.strip()]
+        return probe(args.pair, args.text, root=args.root, device=args.device, prefixes=prefixes)
     except BaseException as error:
         _fail(f"probe {args.pair}", error)
         raise
