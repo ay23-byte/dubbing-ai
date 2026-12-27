@@ -220,6 +220,38 @@ executed in every environment available here, the row says which environment it 
 | ENG-019 | Whisper checkpoint digests are pinned, or the manifest says `unpinned` | CLI | `--emit-pins` resolves revisions in the evidence job; the manifest is applied with `--apply-pins` and says `unpinned` until then | PARTIAL |
 | ENG-020 | Release gate passes for the candidate | CI | `node scripts/release-gate.mjs` | VERIFIED |
 
+## Phase 14 — real cross-language dubbing
+
+The Phase 14 rule: a same-language synthesis test is not cross-language dubbing. Every row below is satisfied by a
+run in which a recogniser, a translation engine and a voice engine all executed, or it says which environment ran it.
+
+| ID | Pass condition | Method | Evidence | Status |
+|---|---|---|---|---|
+| MTX-01 | A translation engine executes locally with no vendor key and no network | UNIT + E2E | `mt/providers/local_nmt.py`; `test_phase14_nmt.py`; six directions converted and verified in `phase14-crosslingual.yml` | VERIFIED |
+| MTX-02 | Weights are pinned, verified and mounted, never fetched at request time | CLI + CI | `mt/fetch_nmt.py` (`--convert`, `--check --require`), `PROVENANCE.json` per direction, `evidence/mt-check.txt` produced inside the image, tamper test in `test_phase14_nmt.py` | VERIFIED |
+| MTX-03 | The serving image contains no torch | UNIT | `test_phase14_locks.py`: serving lock is ctranslate2 + sentencepiece; the conversion closure never enters the Dockerfile | VERIFIED |
+| MTX-04 | Unsupported pairs, missing checkpoints, missing tokenizers and empty outputs are refused by code | UNIT | `MT_UNSUPPORTED_PAIR`, `MT_MODEL_MISSING`, `MT_TOKENIZER_MISSING`, `MT_MODEL_UNLOADABLE`, `MT_EMPTY_OUTPUT`, `MT_UNSUPPORTED_TONE`; `hi→es` is refused, not pivoted | VERIFIED |
+| MTX-05 | Real transcription in every direction | E2E (CI) | per-direction WER/CER against the known script in `docs/evidence/phase14/<pair>.json` | VERIFIED (CI) |
+| MTX-06 | Source language detected with an explicit confidence | UNIT | `mt/language_id.detect` returns code, confidence, method and evidence; decisive script mismatch; scored in `test_phase14_codeswitch.py` | VERIFIED |
+| MTX-07 | Code-switched speech handled, with measured accuracy | UNIT | `mt/codeswitch.py`; labelled-sample recall 0.67 / precision 1.00, misses named in the report | PARTIAL (lexical detection cannot see English content words inside romanised Hindi) |
+| MTX-08 | Context of neighbouring dialogue available to providers that take it | CODE | `plan_batches` context window; `TranslationAdapter.translate(..., context_segments=n)`; `nmt` declares 0 and refuses the override rather than ignoring it | IMPLEMENTED |
+| MTX-09 | Names, numbers, dates and terminology preserved and measured | E2E | `metrics.translation.entities` and `metrics.preservation` per direction; dataset lines all carry an entity | VERIFIED |
+| MTX-10 | Glossary applied and verified | E2E | `mt.glossary` mask/verify; `metrics.glossary.missing/unexpected` per direction | VERIFIED |
+| MTX-11 | Translation fits the speaking interval, or says it does not | CODE + E2E | `mt.length` budget and tighten pass; `metrics.timeline` reports overruns and regenerate decisions | VERIFIED |
+| MTX-12 | Styles are honoured or refused, never approximated | UNIT | capability `tones`; `nmt` refuses `formal` with `MT_UNSUPPORTED_TONE` | PARTIAL (no style-capable provider was exercised; no key, spend cap 1 USD) |
+| MTX-13 | Punctuation and sentence segmentation restored correctly per language | UNIT | `asr/punctuate.py`; 21 tests including the no-word-changed split test | VERIFIED |
+| MTX-14 | Speaker identity survives ASR → MT → TTS | E2E + UNIT | `audio/speakers.py` (2-means pitch, refuses to split one voice), per-speaker voices in `production.synthesize`, `metrics.speakers` per direction | VERIFIED (two speakers) |
+| MTX-15 | The original timeline is preserved | E2E | `metrics.timeline` (placements, drift, regenerate) per direction | VERIFIED |
+| MTX-16 | Translation quality is measured, not asserted | E2E | chrF, TER, BLEU, entity recall, output-language identification, glossary verification, engine flags | VERIFIED |
+| MTX-17 | A human can edit a segment and the edit reaches the deliverables | UNIT + API | `mt.editor` + translation store + `POST /api/translations/:id/segments/:index`; synthesis/alignment/subtitles read the stored segments | VERIFIED |
+| MTX-18 | Provider failures are recoverable without fabricating output | CODE + UNIT | `FallbackChain`, `RetryPolicy`, recorded `Attempt`s, one tighten pass, provider code on final failure | VERIFIED |
+| MTX-19 | Seven directions actually run end to end | E2E (CI) | `phase14-crosslingual.yml` — en→hi, hi→en, en→hi-Latn, en→es, es→en, en→ja, ja→en, each uploading JSON + MP4 + two subtitle tracks | VERIFIED (CI) |
+| MTX-20 | Only original / licensed media is used | DOC + E2E | `docs/phase14/dataset.json` — five sources rendered by this repository in Phase 05 (Kokoro-82M Apache-2.0), digests quoted | VERIFIED |
+| MTX-21 | Independent bilingual review is reported honestly | DOC | `provenance.bilingual_review: NOT_PERFORMED` with the reason, in the dataset and every evidence file | VERIFIED (as an absent claim) |
+| MTX-22 | No scripted transcript, no hand-written translate stage, no simulated translation | UNIT | `test_phase14_crosslingual.py`: source assert + provider-less run is `BLOCKED` with empty metrics | VERIFIED |
+| MTX-23 | The full production path is what ran | E2E | `qa.crosslingual.run_pair` calls the `production.*` stages in order; no parallel implementation | VERIFIED |
+| MTX-24 | Existing suites and the release gate still pass | CI | 762 worker tests, ruff, 422 Vitest, gate 42/42, deploy plan 126/0 | VERIFIED |
+
 ## Release gate
 
 A release is acceptable only when **every** row above is `VERIFIED`, or when an explicitly approved

@@ -110,9 +110,17 @@ jobs:
           if ! "$RUNNER_TEMP/convert/bin/python" -m dubverse_worker.mt.fetch_nmt \
               --convert --root "$RUNNER_TEMP/mt" --pairs "$MT_PAIRS" \
               > "$RUNNER_TEMP/convert.json" 2> "$RUNNER_TEMP/convert.err"; then
-            cat "$RUNNER_TEMP/convert.err" | tail -15 | while IFS= read -r line; do
-              printf '::error::%s\n' "${line//\%/%25}"
-            done
+            # A conversion failure is a real finding (a pin that moved, a hub rename, an API change), so the whole
+            # traceback goes where it can be read: the step summary for the record, one annotation for the reader.
+            {
+              echo '### conversion failed'
+              echo '```'
+              tail -80 "$RUNNER_TEMP/convert.err"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            headline=$(grep -m1 -E '^(TypeError|ValueError|RuntimeError|ImportError|OSError|KeyError|ModuleNotFoundError|AttributeError|HTTPError|Exception)' "$RUNNER_TEMP/convert.err" || true)
+            if [ -z "$headline" ]; then headline=$(tail -1 "$RUNNER_TEMP/convert.err"); fi
+            printf '::error::%s\n' "${headline//\%/%25}"
             exit 1
           fi
           cat "$RUNNER_TEMP/convert.json"

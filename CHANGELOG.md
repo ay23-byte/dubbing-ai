@@ -1,10 +1,79 @@
 # Changelog
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/); the release
-candidate in this file is `v0.13.0-rc.1`, produced by Phase 13.
+candidate in this file is `v0.14.0-rc.1`, produced by Phase 14.
 
 The rule for this file: **a version is only listed as released when the release gate passed for it**, and a
 number that was measured is written as a number. Where something is unverified, it says so.
+
+---
+
+## [v0.14.0-rc.1] — 2026-12-27 — release candidate (cross-language dubbing actually runs)
+
+Phase 13 proved the engines run; its own evidence showed the *pipeline* never translated anything. The acceptance
+harness fed the fixture's own script forward as a transcript when ASR was unavailable, labelled it
+`scripted_reference`, and reported an end-to-end pass; every case in the matrix was monolingual; and the only
+translation engine the build could execute without a vendor key moved Hindi between two scripts. This candidate
+adds a real local translation engine, pins its weights, and deletes the shortcut. `docs/PHASE_14_REPORT.md` is the
+long form.
+
+### Added — a translation engine that runs on our own hardware
+
+- **OPUS-MT checkpoints executed by CTranslate2** (`mt/providers/local_nmt.py`): six directions (en↔hi, en↔es,
+  en↔ja) as int8 bilingual Marian models, SentencePiece tokenisation, no torch at inference time, no network at
+  request time. It refuses a pair it has no checkpoint for (`MT_UNSUPPORTED_PAIR`) instead of pivoting through
+  English; `hi→es` is not translation and is not offered as one.
+- **`requirements.mt.lock.txt`** (ctranslate2 4.9.5, sentencepiece 0.2.3, shared numpy/pyyaml/packaging) installed
+  by the image, and **`requirements-mt-convert.txt`** (torch 2.16.0, transformers 4.57.6, huggingface-hub 0.36.2,
+  tokenizers 0.22.2) used only by the provisioning script. `test_phase14_locks.py` fails if torch enters the
+  serving closure.
+- **`mt/fetch_nmt.py`** — convert, pin and verify: `PROVENANCE.json` per direction records the hub id, resolved
+  revision, CC-BY-4.0 licence and attribution, and a SHA-256 per file; `--check --require` re-verifies the mounted
+  bytes, so a truncated volume fails before a job is claimed.
+- **`nmt` capability** in the registry, declared honestly: explicit pair allow-list, `tones={"neutral"}`,
+  `supports_glossary=False`, `context_segments=0`, `metered=False` — and `config.UNMETERED_MT_PROVIDERS` learns the
+  name, so a local-only worker no longer needs a fake spend cap to boot.
+
+### Added — the evidence path
+
+- **`qa/crosslingual.py` + `docs/phase14/dataset.json`** — the seven-direction matrix (en→hi, hi→en, en→hi-Latn,
+  en→es, es→en, en→ja, ja→en) over five recordings this repository rendered itself in Phase 05. Per direction: ASR
+  WER/CER against the known script, chrF/TER/BLEU and entity recall against written references, output-language
+  identification, glossary verification, speaker attribution, both subtitle tracks, digests of the source media,
+  the mastered audio and the MP4.
+- **`en→hi-Latn` is translation plus transliteration**, recorded as such (`transliteration.engine =
+  script_variant`) rather than presented as a model direction.
+- **`.github/workflows/phase14-crosslingual.yml`** — converts and pins the checkpoints, verifies them *inside* the
+  production image, runs all seven directions with `--require`, and uploads the MP4s, subtitles and evidence. A
+  BLOCKED direction fails the job.
+
+### Added — language handling
+
+- **`mt/codeswitch.py`** — per-token language tagging, name preservation (an unknown Latin token is absorbed into
+  the run around it so it is translated in context, and a name-like run is copied verbatim), an exact-offset plan
+  and `apply_plan`. Scored against a labelled 15-segment sample: recall 0.67, precision 1.00, with the misses named.
+- **`asr/punctuate.py`** — language-correct terminators (danda for Hindi, CJK forms for Japanese), question and
+  exclamation detection from closed-class markers, Latin-only capitalisation, and splitting that preserves the
+  segment envelope and every word.
+- **`audio/speakers.py`** — deterministic pitch-based attribution with 2-means, which refuses to split one voice;
+  `production.synthesize` now speaks each speaker with its own voice.
+
+### Fixed
+
+- **`production.translate` returned dataclasses into `segment.get(...)`.** The first real cross-language job would
+  have failed after paying a provider. It now emits the same row shape the ASR stage emits, and carries the
+  engine's per-segment quality findings and cost report instead of discarding them.
+- **`qa/runner.py` no longer invents a transcript.** `_segments_from_spans` and the hand-written translate block
+  are deleted; a missing recogniser makes ASR *and* translate BLOCKED, and a case can no longer reach COMPLETE
+  without a real transcript and a real translation. `test_phase14_crosslingual.py` fails if either comes back.
+- **A single voice for two speakers** — see `audio/speakers.py`.
+- **`translation-capabilities.json`** regenerated with the `nmt` provider, so the API validates against what the
+  worker can actually do.
+
+### Verified
+
+- Worker suite: 762 passed, 4 skipped. `ruff` clean. Release gate 42/42. Cross-language runs and their measured
+  numbers: `docs/PHASE_14_REPORT.md` §4 and §6, `docs/evidence/phase14/`.
 
 ---
 
