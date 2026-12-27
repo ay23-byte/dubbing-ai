@@ -14,12 +14,12 @@ Model weights, datasets and media binaries are inventoried separately in
 * CI runs `node scripts/license-inventory.mjs --check` and fails on any violation or any
   Python dependency missing from the inventory map.
 
-## Summary — 239 npm packages, 31 Python packages
+## Summary — 242 npm packages, 31 Python packages
 
 | Licence | npm |
 |---|---|
 | MIT | 193 |
-| Apache-2.0 | 16 |
+| Apache-2.0 | 19 |
 | ISC | 14 |
 | BSD-2-Clause | 6 |
 | MPL-2.0 | 3 |
@@ -38,7 +38,7 @@ Model weights, datasets and media binaries are inventoried separately in
 * **PSF-2.0** — permissive (typing_extensions)
 * **BlueOak-1.0.0** — permissive; no attribution requirement (graceful-fs, glob matchers) (2 package(s))
 * **Python-2.0** — permissive; attribution required if redistributed (argparse) (1 package(s))
-* **Apache-2.0** — permissive; includes patent grant (16 package(s))
+* **Apache-2.0** — permissive; includes patent grant (19 package(s))
 * **Apache-2.0 OR BSD-2-Clause** — permissive (packaging)
 * **MIT OR Apache-2.0** — permissive (sniffio)
 * **0BSD** — public-domain equivalent (tslib) (1 package(s))
@@ -125,6 +125,7 @@ Model weights, datasets and media binaries are inventoried separately in
 | @jridgewell/resolve-uri | 3.1.3 | MIT |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
 | @jridgewell/trace-mapping | 0.3.31 | MIT |
+| @playwright/test | 1.49.1 | Apache-2.0 |
 | @rolldown/pluginutils | 1.0.0-rc.3 | MIT |
 | @rollup/rollup-linux-x64-gnu | 4.71.1 | MIT |
 | @rollup/rollup-linux-x64-musl | 4.71.1 | MIT |
@@ -275,6 +276,8 @@ Model weights, datasets and media binaries are inventoried separately in
 | pgpass | 1.0.6 | MIT |
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
+| playwright | 1.49.1 | Apache-2.0 |
+| playwright-core | 1.49.1 | Apache-2.0 |
 | postcss | 8.5.35 | MIT |
 | postgres-array | 2.0.0 | MIT |
 | postgres-bytea | 1.0.1 | MIT |
