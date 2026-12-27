@@ -84,9 +84,20 @@ def probe(pair: str, text: str, *, root: str | None = None, device: str = "cpu")
     import ctranslate2
     import sentencepiece
 
+    from .providers.local_nmt import SOURCE_SPM, TARGET_SPM
+
+    # The conversion copies the SentencePiece models beside the CTranslate2 model, so they can be in the pair
+    # folder or in its `model/` directory. Resolve them the way the provider does instead of assuming a layout:
+    # the first probe run died on `/models/mt/en-hi/source.spm`, which is not where they are.
     model_dir = folder / "model" if (folder / "model").is_dir() else folder
-    source_spm = sentencepiece.SentencePieceProcessor(model_file=str(folder / "source.spm"))
-    target_spm = sentencepiece.SentencePieceProcessor(model_file=str(folder / "target.spm"))
+    source_spm_path = provider._first(folder, SOURCE_SPM) or provider._first(model_dir, SOURCE_SPM)
+    target_spm_path = provider._first(folder, TARGET_SPM) or provider._first(model_dir, TARGET_SPM)
+    _notice("probe files", f"model={model_dir} source.spm={source_spm_path} target.spm={target_spm_path}")
+    if source_spm_path is None or target_spm_path is None:
+        print("the checkpoint has no SentencePiece models", file=sys.stderr)
+        return 4
+    source_spm = sentencepiece.SentencePieceProcessor(model_file=str(source_spm_path))
+    target_spm = sentencepiece.SentencePieceProcessor(model_file=str(target_spm_path))
     tokens = list(source_spm.encode(text, out_type=str))
     _notice("probe source", f"{len(tokens)} pieces: {' '.join(tokens)}")
     _notice("probe target pieces", str(target_spm.encode("Good morning", out_type=str)))

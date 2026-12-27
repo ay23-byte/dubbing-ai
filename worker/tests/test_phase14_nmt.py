@@ -310,3 +310,20 @@ def test_a_stuck_decoder_is_retried_once_then_refused() -> None:
     assert caught.value.details["code"] == "MT_DEGENERATE_OUTPUT"
     assert len(translator.calls) == 2
     assert translator.calls[1]["repetition_penalty"] == 1.2
+
+
+def test_the_probe_resolves_the_spm_files_where_the_conversion_puts_them(tmp_path: Path) -> None:
+    """The first probe run looked for `en-hi/source.spm` and the conversion had written it elsewhere.
+
+    The probe now resolves the pair the way the provider does; this pins the resolution so a conversion layout
+    change cannot quietly make the diagnostic useless again.
+    """
+    from dubverse_worker.mt.providers.local_nmt import SOURCE_SPM, TARGET_SPM
+
+    build_tree(tmp_path, "en-hi")
+    provider = make_provider(tmp_path)
+    folder = provider.pair_directory("en", "hi")
+    assert folder is not None
+    model_dir = folder / "model" if (folder / "model").is_dir() else folder
+    assert provider._first(folder, SOURCE_SPM) or provider._first(model_dir, SOURCE_SPM) is not None
+    assert provider._first(folder, TARGET_SPM) or provider._first(model_dir, TARGET_SPM) is not None
