@@ -82,6 +82,10 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/convert"
           "$RUNNER_TEMP/convert/bin/pip" install --upgrade pip
+          # torch's default wheel drags ~3 GB of CUDA libraries that conversion never touches. Installing the
+          # CPU build first satisfies the pin in the closure, so pip does not fetch the CUDA variant.
+          "$RUNNER_TEMP/convert/bin/pip" install --no-cache-dir \
+            --index-url https://download.pytorch.org/whl/cpu torch==2.16.0
           "$RUNNER_TEMP/convert/bin/pip" install --no-cache-dir -r requirements-mt-convert.txt
           "$RUNNER_TEMP/convert/bin/pip" check
           "$RUNNER_TEMP/convert/bin/python" -c "import torch, transformers, ctranslate2, sentencepiece; \

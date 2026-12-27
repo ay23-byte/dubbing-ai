@@ -13,13 +13,17 @@
 #           tokenizers Apache-2.0 · sentencepiece Apache-2.0 · ctranslate2 MIT. The converted *weights* remain
 #           OPUS-MT CC-BY-4.0 with attribution, recorded in each checkpoint's PROVENANCE.json.
 #
+# tokenizers and huggingface-hub are pinned to what transformers 4.57.6 accepts (`tokenizers<=0.23.0`,
+# `huggingface-hub<1.0`); the serving locks carry newer pins of both, which is safe precisely because this
+# closure is installed into its own throw-away virtualenv.
+#
 # transformers is pinned to the 4.x line on purpose: the 5.x line renamed model-loading entry points that
 # CTranslate2 4.9.5's converter calls by name, and a provisioning script that breaks on a minor bump is a worse
 # trade than a pin we re-verify when we regenerate.
 ctranslate2==4.9.5
-huggingface-hub==2.8.0
+huggingface-hub==0.36.2
 safetensors==0.8.0
 sentencepiece==0.2.3
-tokenizers==0.23.3
+tokenizers==0.22.2
 torch==2.16.0
 transformers==4.57.6
