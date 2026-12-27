@@ -168,7 +168,9 @@ def test_extraction_produces_sixteen_kilohertz_mono_and_normalises(tmp_path: Pat
 
     assert extracted.sample_rate == 16_000
     assert extracted.channels == 1
-    assert extracted.backend == "pyav"  # no ffmpeg binary in this environment
+    # Which of the two extractors ran depends on whether the ffmpeg binary exists (CI installs it, the sandbox
+    # that wrote this test did not), and that is not what the test is about: the produced audio is.
+    assert extracted.backend in {"pyav", "ffmpeg"}
     assert extracted.normalization == "rms-peak"
     assert -22.0 < extracted.rms_dbfs < -18.0
     assert extracted.peak_dbfs <= -0.9
