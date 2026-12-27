@@ -104,8 +104,10 @@ jobs:
       - name: 'Report browser-test failures as annotations'
         if: failure()
         run: |
-          grep -E '✘|✗|Error:|Expected|Received|expect\(|waiting for|at .*spec\.ts' /tmp/playwright.log \
-            | head -40 | sed 's/%/%25/g; s/\r/%0D/g; s/^/::error::/' || true
+          # One annotation carrying the summary: the API caps annotations at ten per step.
+          SUMMARY=$(grep -E '✘|Error:|Expected|Received|TypeError|at .*spec\.ts' /tmp/playwright.log \
+            | head -60 | tr '\n' '|' | cut -c1-6000)
+          echo "::error::$SUMMARY" 
 
       - name: 'Upload the evidence (screenshots, traces, report)'
         if: always()

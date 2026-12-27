@@ -33,6 +33,11 @@ test('the seeded project lists, opens and can be deleted', async ({ page, reques
   const confirm = page.getByRole('button', { name: /delete|confirm|remove/i }).last();
   if (await confirm.isVisible().catch(() => false)) await confirm.click();
   await expect
-    .poll(async () => (await (await request.get('/api/projects')).json()).length, { timeout: 20_000 })
+    .poll(
+      async () =>
+        (await (await request.get('/api/projects', { headers: { authorization: `Bearer ${account.token}` } })).json())
+          .length,
+      { timeout: 20_000 },
+    )
     .toBe(0);
 });

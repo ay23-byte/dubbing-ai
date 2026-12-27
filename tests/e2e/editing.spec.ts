@@ -26,7 +26,8 @@ test('segment edits autosave, survive a reload and undo through the API', async 
   await expect(page.getByTestId('autosave-state')).toHaveAttribute('data-state', 'saved', { timeout: 20_000 });
 
   // The database really holds the edit: read it back over HTTP.
-  const stored = await request.get(`/api/workspace/translations?project_id=${SEEDED_PROJECT}&language=hi`);
+  const auth = { authorization: `Bearer ${account.token}` };
+  const stored = await request.get(`/api/workspace/translations?project_id=${SEEDED_PROJECT}&language=hi`, { headers: auth });
   const body = await stored.json();
   expect(body.segments[0].text).toBe(edited);
   expect(body.segments[0].status).toBe('edited');
@@ -41,7 +42,9 @@ test('segment edits autosave, survive a reload and undo through the API', async 
   await expect(page.getByTestId('segment-input').first()).toHaveValue(original, { timeout: 20_000 });
   await expect
     .poll(async () => {
-      const response = await request.get(`/api/workspace/translations?project_id=${SEEDED_PROJECT}&language=hi`);
+      const response = await request.get(`/api/workspace/translations?project_id=${SEEDED_PROJECT}&language=hi`, {
+        headers: auth,
+      });
       return (await response.json()).segments[0].text;
     }, { timeout: 20_000 })
     .toBe(original);
