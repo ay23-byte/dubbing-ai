@@ -37,8 +37,11 @@ on:
     paths:
       - 'worker/**'
       - '.github/workflows/phase13-inference.yml'
+  # A push to `main` re-proves the image after a merge; a push to an `arena/**` release-candidate branch proves it
+  # *before* the merge, which is the whole point of an evidence job (a workflow added in a pull request is not
+  # dispatchable until it exists on the default branch, so the branch pattern is what makes it runnable at all).
   push:
-    branches: [main]
+    branches: [main, 'arena/**']
     paths:
       - 'worker/**'
       - '.github/workflows/phase13-inference.yml'
