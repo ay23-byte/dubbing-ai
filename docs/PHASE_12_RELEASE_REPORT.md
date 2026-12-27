@@ -227,6 +227,8 @@ prepared and validated, never "deployed".
 | 52115588797 | `b1723fb` | **failure** | the studio deletion browser spec timed out at its "confirm if visible" click (the flake, fixed in `f2a124a`) |
 | 52115881506 | `f2a124a` | **success** | all four jobs on `rc.2`: 420 tests, the fixed browser spec, worker suite, docker validation |
 | 52116390219 | tag `v0.12.0-rc.2` | **failure (useful)** | the `Deploy` workflow ran on a tag push: release gate passed, **API image built and pushed**, worker image failed at `pip install -r requirements.lock.txt` — see §12 |
+| 52117472317 | `af8e73d` | **success** | CI on `rc.3`: 420 Vitest, 511 pytest, licences, deploy validation, build |
+| 52117642923 | tag `v0.12.0-rc.3` | **success (gate + build)** | **all three images built and pushed** (API, worker, web); `migrate`, `deploy` and `smoke` **skipped by design** — a tag builds, a person deploys |
 
 The pipeline jobs are: **Typecheck, lint ratchet, tests, licence inventory, build**, **Browser tests (Playwright against the real API
 handlers)**, **Docker configuration is valid**, **Worker lint, tests and startup (Python)**. The database schema is installed from zero
@@ -311,13 +313,13 @@ privileged one-shot rather than a long-lived service.
 
 ## 8. Deployment status
 
-**Status: PREPARED AND STRUCTURALLY VALIDATED. NOT DEPLOYED. NO NEVER-BUILT IMAGE.**
+**Status: IMAGES BUILD AND PUSH IN CI; NOTHING IS DEPLOYED.**
 
 | Stage | State | Evidence |
 | --- | --- | --- |
 | Production API image definition | written | `Dockerfile.api.prod`; structural checks pass |
-| API image built and pushed | **done in CI** | run `52116390219`, job "Build and push images": `docker/build-push-action` pushed to GHCR |
-| Worker image built | **fixed, awaiting first green build** | the same run failed at `pip install`; `rc.3` replaces the dev lock with a runtime lock on a Python that has wheels (§12) |
+| Images built and pushed (API, worker, web) | **done in CI** | run `52117642923` on tag `v0.12.0-rc.3`: job "Build and push images" pushed all three to GHCR. The `rc.2` run had built the API image and failed the worker (§12) |
+| Compose/k8s manifests exercised against those images | **not done** | no cluster or daemon here; `migrate`, `deploy` and `smoke` were correctly skipped on the tag |
 | Compose stack brought up | **not done** | no container daemon in this environment |
 | Kubernetes manifests | written, 126 checks pass | `deploy/k8s/*` parsed with `parseAllDocuments` |
 | Applied to a cluster | **not done** | no cluster, no `kubectl` |
@@ -327,8 +329,9 @@ privileged one-shot rather than a long-lived service.
 | Alert reached a pager | **not done** | no receiver |
 
 The release gate prints exactly this list under `unverifiable`, and this report repeats it verbatim so no reader can miss it:
-**container image builds, live deployment, Supabase behaviour under real JWTs, TLS issuance, alert delivery to a pager, GPU worker
-execution.**
+**live deployment, Supabase behaviour under real JWTs, TLS issuance, alert delivery to a pager, GPU worker execution.**
+
+*(Container image builds used to be on that list. As of `rc.3` they are not: run `52117642923` built and pushed all three images.)*
 
 What *is* provided is a path a competent operator can follow: `docs/DEPLOYMENT.md` (pre-flight, migrate, up, verify, roll back),
 `docs/DOCKER_DEPLOYMENT.md` (single-host), `docs/OPERATIONS.md` (ten runbook sections, one per alert), and
@@ -384,7 +387,7 @@ marketing.
    the landing page no longer implies one.
 6. **The export is a document, not an archive.** `GET /api/account/export` covers your account's records, but media bytes are listed by storage key rather than bundled, co-members' identities are excluded by design, and large studios can hit a per-collection cap (`manifest.truncated` says so).
 7. **Retention purge is not scheduled.** Soft delete plus a 30-day window that a human must execute.
-8. **No live deployment has been performed.** Section 8.
+8. **No live deployment has been performed.** The images build and push in CI; nothing has run them. Section 8.
 9. **Nothing has been reviewed by counsel.** Privacy policy and terms are drafts with a banner the release gate enforces.
 10. **The previously flaky browser spec is fixed, and that is all the evidence there is for it**: it has passed once since the fix (Section 5).
 11. **No external security audit**, no penetration test, no CVE process beyond dependency licences.
@@ -475,6 +478,9 @@ gains a dev tool, if the two locks disagree about a version, if a declared runti
 Dockerfile installs the wrong lock or moves to an interpreter without wheels, or if the synthesis extras appear
 silently. The development lock also gained `opentelemetry-api==1.46.2`, a `fastapi==0.168.5` dependency its old
 freeze predated.
+
+The fix is proven, not asserted: run `52117642923` on tag `v0.12.0-rc.3` built and pushed **all three images** (API, worker,
+web), and skipped `migrate`, `deploy` and `smoke` — which is the next paragraph working as intended.
 
 **A safety defect surfaced at the same time.** The deploy workflow triggered on `push: tags`, so with environment
 secrets configured, tagging a release would have migrated and deployed production with nobody deciding to. `migrate`,

@@ -41,8 +41,8 @@ the failure exposed.
   newest published version is 0.1.3b1). The synthesis extras are therefore not baked into the worker image, and a
   local-speech deployment needs either a corrected, lock-verified extras set or a hosted TTS provider. Recorded
   as `P-11` in `docs/PHASE_12_RELEASE_REPORT.md`.
-- The API image built and pushed successfully in CI run `52116390219`; the worker image has not yet completed a
-  build with these fixes.
+- ~~The worker image has not yet completed a build.~~ Fixed and proven: run `52117642923` built and pushed
+  API, worker and web images.
 
 ### Verified
 
@@ -51,7 +51,7 @@ the failure exposed.
 | `npm run verify` | PASS |
 | Vitest | 420 passed in 35 files |
 | Worker pytest | **511 passed, 1 skipped** (505 + 6 container-lock tests) |
-| `worker/Dockerfile` build | pending CI run for this tag; the API image already builds |
+| `worker/Dockerfile` build | **PASS** — run [52117642923](https://github.com/ay23-byte/dubbing-ai/actions/runs/52117642923) built and pushed all three images; `migrate`/`deploy`/`smoke` skipped by design |
 | `node scripts/release-gate.mjs` | 42/42 gates, READY for `0.12.0-rc.3` |
 
 ## [v0.12.0-rc.2] — 2026-12-27 — release candidate (follow-up)
