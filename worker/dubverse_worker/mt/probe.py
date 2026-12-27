@@ -1,0 +1,114 @@
+"""Ask the engine, inside the image, why a direction reads the way it does.
+
+Phase 14's first real runs produced text that looked plausible in every automated check and was nonsense: forty
+repetitions of the first word of each line, then — once the decoder was no longer prefixed — a wandering list of
+synonyms of "morning". A score cannot say which part of the recipe is wrong, so this probe prints the whole
+recipe for one sentence: the source pieces, the hypothesis tokens, and the text under several decoding settings
+and compute types.
+
+It is deliberately a *module* rather than a heredoc in the workflow: it can be read, reviewed and run by hand, and
+the workflow only has to name it.
+
+    python -m dubverse_worker.mt.probe --pair en-hi
+    python -m dubverse_worker.mt.probe --pair en-hi --text "Your order 48213 was shipped on 12 March."
+
+Output is printed as GitHub workflow notices when `GITHUB_ACTIONS` is set, so the result is readable from the
+check-runs API; otherwise as plain lines.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from typing import Any
+
+SAMPLE = "Good morning, this is Priya calling from Aurora Support."
+
+
+def _notice(title: str, body: str) -> None:
+    text = " ".join(str(body).split())[:900]
+    if os.environ.get("GITHUB_ACTIONS"):
+        escaped = text.replace("%", "%25")
+        print(f"::notice title={title}::{escaped}", flush=True)
+    else:
+        print(f"[{title}] {text}", flush=True)
+
+
+def _decode(translator: Any, target_spm: Any, tokens: list[str], **options: Any) -> tuple[list[str], str]:
+    results = translator.translate_batch([tokens], **options)
+    hypotheses = getattr(results[0], "hypotheses", None) or [results[0]]
+    output = list(hypotheses[0])
+    if output and output[0] == "</s>":
+        output = output[1:]
+    text = target_spm.decode(output) if output else ""
+    return output, " ".join(text.split())
+
+
+def probe(pair: str, text: str, *, root: str | None = None, device: str = "cpu") -> int:
+    """Print what the checkpoint does with one sentence under several settings."""
+    from .providers.local_nmt import LocalNmtProvider
+
+    source, _, target = pair.partition("-")
+    if not source or not target:
+        print(f"pair must look like en-hi, got {pair!r}", file=sys.stderr)
+        return 2
+    provider = LocalNmtProvider(model_root=root, device=device, compute_type="int8")
+    folder = provider.pair_directory(source, target)
+    if folder is None:
+        print(f"no {pair} checkpoint under {provider.model_root}", file=sys.stderr)
+        return 3
+    _notice("probe model", f"{pair} at {folder}")
+
+    import ctranslate2
+    import sentencepiece
+
+    model_dir = folder / "model" if (folder / "model").is_dir() else folder
+    source_spm = sentencepiece.SentencePieceProcessor(model_file=str(folder / "source.spm"))
+    target_spm = sentencepiece.SentencePieceProcessor(model_file=str(folder / "target.spm"))
+    tokens = list(source_spm.encode(text, out_type=str))
+    _notice("probe source", f"{len(tokens)} pieces: {' '.join(tokens)}")
+    _notice("probe target pieces", str(target_spm.encode("Good morning", out_type=str)))
+
+    for compute_type in ("int8", "float32"):
+        try:
+            translator = ctranslate2.Translator(str(model_dir), device=device, compute_type=compute_type)
+        except Exception as error:  # pragma: no cover - depends on the wheel
+            _notice(f"probe {compute_type}", f"unavailable: {error}")
+            continue
+        settings = {
+            "greedy+end": dict(beam_size=1, max_decoding_length=96, end_token="</s>"),
+            "beam4+end": dict(beam_size=4, max_decoding_length=96, end_token="</s>"),
+            "beam4+end+prefix": dict(
+                beam_size=4, max_decoding_length=96, end_token="</s>", target_prefix=[["</s>"]]
+            ),
+            "beam4+norepeat": dict(
+                beam_size=4, max_decoding_length=96, end_token="</s>", no_repeat_ngram_size=3
+            ),
+        }
+        for label, options in settings.items():
+            try:
+                output, rendered = _decode(translator, target_spm, tokens, **options)
+            except Exception as error:  # pragma: no cover - depends on the wheel
+                _notice(f"probe {compute_type} {label}", f"failed: {error}")
+                continue
+            _notice(
+                f"probe {compute_type} {label}",
+                f"{len(output)} tokens | {rendered[:300]}",
+            )
+        del translator
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Probe one MT direction inside the image")
+    parser.add_argument("--pair", default="en-hi")
+    parser.add_argument("--text", default=SAMPLE)
+    parser.add_argument("--root", default=None)
+    parser.add_argument("--device", default="cpu")
+    args = parser.parse_args(argv)
+    return probe(args.pair, args.text, root=args.root, device=args.device)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

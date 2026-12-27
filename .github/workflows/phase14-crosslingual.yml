@@ -241,6 +241,16 @@ jobs:
           print('capability pairs:', sorted(f'{a}->{b}' for a, b in provider.capability.pairs))
           " | tee evidence/mt-provider.txt
 
+      - name: Probe the engine on one sentence
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          # Four decoding settings times two compute types, printed as notices: the numbers in the matrix cannot
+          # say whether a bad line is the model, the recipe or the quantisation.
+          docker run --rm -v "$RUNNER_TEMP/mt:/models/mt:ro" \
+            -e MT_NMT_MODEL_DIR=/models/mt \
+            --entrypoint python dubverse-worker:cpu-phase14 \
+            -m dubverse_worker.mt.probe --pair en-hi --root /models/mt
+
       - name: Run the seven directions
         run: |
           chmod 0777 evidence
