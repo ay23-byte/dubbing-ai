@@ -266,9 +266,9 @@ overall verdict, and each of the 13 metric verdicts) is identical across the thr
 a reviewer can diff the JSON. Wall-clock metrics differ by up to ~10% (RTF), which is the honest
 precision of a shared 2-core sandbox.
 
-CI at this commit: workflow run `52107223212` — *Typecheck, lint ratchet, tests, licence inventory,
-build* (48 s), *Worker lint, tests and startup (Python)* (30 s), *Browser tests (Playwright against the
-real API handlers)* (45 s) and *Docker configuration is valid* (17 s) all passed.
+CI at this commit: workflow run `52107649353` — *Typecheck, lint ratchet, tests, licence inventory,
+build*, *Worker lint, tests and startup (Python)*, *Browser tests (Playwright against the real API
+handlers)* and *Docker configuration is valid* all pass, in 18 s – 1 m 10 s each.
 
 Fixture digests across the three runs: `run-1` fixture digest `acab040bfad33522…`, thresholds `c043d5c509312e80…`, commit `b59e360`; `run-2` fixture digest `acab040bfad33522…`, thresholds `c043d5c509312e80…`, commit `b59e360`; `run-3` fixture digest `acab040bfad33522…`, thresholds `c043d5c509312e80…`, commit `b59e360`; all three `git_dirty: true`, because documentation was being written during the runs and no code changed.
 
