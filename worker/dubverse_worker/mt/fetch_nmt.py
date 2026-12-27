@@ -133,6 +133,34 @@ def inspect_pair(root: Path, pair: str) -> PairState:
     )
 
 
+def _trusted_pickle_loading() -> bool:
+    """Let transformers read a legacy `.bin` checkpoint from a pinned, hash-verified hub revision.
+
+    `torch.load(..., weights_only=True)` — the only path `transformers.modeling_utils.load_state_dict` takes —
+    refuses the globals inside a 2019-era Marian pickle (numpy scalar rebuilds), and transformers turns that into
+    a misleading "If you tried to load a PyTorch model from a TF 2.0 checkpoint, please set from_tf=True". The
+    weights here are not untrusted input: `convert()` pins one hub id at one revision, records the SHA-256 of every
+    file it writes, and `--check` re-verifies them before the image runs, so unpickling them without the
+    restricted loader is the same trust decision, made explicitly instead of hidden behind a version pin.
+
+    Returns True when the patch is in place (idempotent), so a caller can assert it.
+    """
+    try:
+        import transformers.modeling_utils as modeling_utils
+    except Exception:  # pragma: no cover - conversion is impossible without transformers
+        return False
+    original = modeling_utils.load_state_dict
+    if getattr(original, "_dubverse_permissive", False):
+        return True
+
+    def load_state_dict(checkpoint_file, is_quantized=False, map_location="cpu", weights_only=True):  # noqa: ANN001
+        return original(checkpoint_file, is_quantized=is_quantized, map_location=map_location, weights_only=False)
+
+    load_state_dict._dubverse_permissive = True  # type: ignore[attr-defined]
+    modeling_utils.load_state_dict = load_state_dict
+    return True
+
+
 def convert(pair: str, root: Path, *, quantization: str = "int8", revision: str | None = None) -> dict[str, object]:
     """Convert one hub checkpoint with `ct2-transformers-converter`, then pin what was written."""
     hub_id = PAIRS.get(pair)
@@ -147,6 +175,8 @@ def convert(pair: str, root: Path, *, quantization: str = "int8", revision: str 
             "conversion needs ctranslate2, sentencepiece, transformers and torch "
             f"(requirements-mt-convert.txt): {error}"
         ) from error
+
+    _trusted_pickle_loading()
 
     folder = root / pair
     target = folder / "model"

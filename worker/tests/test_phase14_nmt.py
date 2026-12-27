@@ -246,3 +246,19 @@ def test_registry_env_configures_the_local_provider(tmp_path: Path, monkeypatch:
     assert list(provider.installed_pairs()) == ["en-hi"]
     # Local inference costs compute, not money: a zero spend cap must not block it (rule R7).
     assert provider.model_spec.priced is False
+
+
+def test_legacy_pickle_patch_is_applied_and_idempotent() -> None:
+    """Conversion must be able to read a Marian `.bin`; the patch has to be in place and safe to repeat.
+
+    transformers only ever calls `torch.load(..., weights_only=True)`, which refuses the numpy rebuilds inside a
+    2019-era Marian pickle and reports it as "set from_tf=True". The checkpoint is pinned and hash-verified, so
+    `_trusted_pickle_loading` drops the restricted loader for that call. Without transformers installed there is
+    nothing to patch and conversion is impossible anyway, which is what the False return says.
+    """
+    modeling_utils = pytest.importorskip("transformers.modeling_utils")
+    assert fetch_nmt._trusted_pickle_loading() is True
+    patched = modeling_utils.load_state_dict
+    assert getattr(patched, "_dubverse_permissive", False) is True
+    assert fetch_nmt._trusted_pickle_loading() is True
+    assert modeling_utils.load_state_dict is patched, "a second call must not wrap the wrapper again"
