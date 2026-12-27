@@ -289,7 +289,7 @@ def test_a_stuck_decoder_is_retried_once_then_refused() -> None:
         def __init__(self) -> None:
             self.calls: list[dict] = []
 
-        def translate_batch(self, *args, **kwargs):  # noqa: ANN002, ANN003
+        def translate_batch(self, *args, **kwargs):
             self.calls.append(kwargs)
             return [_Hypothesis(["सुप्रभात,"] * 40)]
 
