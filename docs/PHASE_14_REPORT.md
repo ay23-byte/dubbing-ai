@@ -163,32 +163,37 @@ translates it, Kokoro speaks the target with one voice per speaker, and the rend
 tracks. `summary.json` and one `<pair>.json` per direction carry every number below; `docs/evidence/phase14/README.md`
 says how to read them.
 
-| Direction | ASR WER | chrF | TER | BLEU | Entity recall | Output language | Numbers | Names | Status |
+| Direction | ASR WER | chrF | TER | BLEU | Entity recall | Language verdict | Numbers | Names | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| `en → hi` | 0.0323 | 0.298 | 1.000 | 0.014 | 1.00 | correct | 1.00 | 0.00 | COMPLETE |
-| `hi → en` | 1.2692 | 0.086 | 1.000 | 0.003 | 0.00 | **not English** | 0.00 | — | COMPLETE |
-| `en → hi-Latn` | 0.0323 | 0.279 | 1.000 | 0.006 | 1.00 | correct | 1.00 | 0.11 | COMPLETE |
-| `en → es` | 0.0323 | 0.385 | 1.000 | 0.033 | 0.00 | correct | 0.50 | 0.22 | COMPLETE |
-| `es → en` | 0.1429 | 0.489 | 1.000 | 0.076 | 0.50 | correct | 0.00 | 0.20 | COMPLETE |
-| `en → ja` | 0.0323 | 0.057 | 1.000 | 0.032 | 0.00 | correct | 0.00 | 0.00 | COMPLETE |
-| `ja → en` | 0.1286 | 0.257 | 1.000 | 0.010 | 0.50 | correct | 0.00 | — | COMPLETE |
+| `en → hi` | 0.0323 | 0.317 | 1.000 | 0.080 | 1.00 | matches | 1.00 | 0.00 | COMPLETE |
+| `hi → en` | **1.3846** | 0.118 | 1.000 | 0.006 | 0.00 | matches | 0.00 | — | COMPLETE |
+| `en → hi-Latn` | 0.0323 | 0.289 | 1.000 | 0.006 | 1.00 | matches | 1.00 | 0.11 | COMPLETE |
+| `en → es` | 0.0323 | 0.405 | 1.000 | 0.052 | 1.00 | matches | 1.00 | 0.22 | COMPLETE |
+| `es → en` | 0.1429 | 0.437 | 1.000 | 0.060 | 0.50 | matches | 0.00 | 0.20 | COMPLETE |
+| `en → ja` | 0.0323 | 0.042 | 1.000 | 0.006 | 0.00 | matches | 0.00 | 0.00 | COMPLETE |
+| `ja → en` | 0.1571 | 0.267 | 1.000 | 0.006 | 0.50 | matches | 0.00 | — | COMPLETE |
 
-Run `52177467693` on commit `431b129`, inside `dubverse-worker:cpu-phase14`, `asr=faster_whisper`,
+Run `52184080193` on commit `631406e`, inside `dubverse-worker:cpu-phase14`, `asr=faster_whisper`,
 `mt=nmt` (CTranslate2 int8, greedy), `tts=kokoro`, `MT_NMT_MODEL_DIR=/models/mt`, `MONTHLY_SPEND_CAP_USD=0`.
 
 Read the table this way:
 
-* **`hi → en` is the honest failure of the run.** The recogniser scores WER 1.27 on the Hindi recording — worse than
-  producing nothing — so the translator was handed nonsense and the output is not English. Both facts are reported by
-  the run's own metrics (`language.matches = false`), which is the behaviour this phase wanted: it failed visibly.
-* **`en → ja` is the weakest translation** (chrF 0.057): a language-group checkpoint on a direction it handles badly.
+* **`hi → en` is the honest failure of the run, and it is a recognition failure.** WER 1.38 on the Hindi recording is
+  worse than producing nothing, so the translator was handed nonsense: chrF 0.118 there measures the recogniser, not
+  the translator, and it should not be read as translation quality. An earlier run of the same code put the
+  recogniser at WER 1.27 and the language check failed outright; recognition is not deterministic across runs, which
+  is itself part of the result.
+* **`en → ja` is the weakest translation** (chrF 0.042): a language-group checkpoint on a direction it handles badly.
+* **The language column says only "not obviously wrong".** `matches` is true when the detected language is the
+  requested one *or* when detection cannot decide (`und`) — a three-sentence line in a second script is often
+  undecidable, and `language.method` in each evidence file records which case it was. It is a guard against a
+  provider answering in the wrong language, not a quality score.
 * **TER is 1.000 everywhere** because the cap is 1.0 and these hypotheses need more edits than the reference has
   words. It says "a translator would rewrite this", which is true, and nothing more.
 * **Entity recall 0.00 does not mean the number vanished** in every case; it means the comparison found the reference
-  entity absent or altered in the hypothesis — for `en-es` the order number survived in a stuttered form
-  (`4822113`), which is exactly the kind of corruption the check exists to catch.
+  entity absent or altered in the hypothesis — for `en → es` in an earlier run the order number survived in a
+  stuttered form (`4822113`), which is the corruption the check exists to catch.
 * **Names stay poor** (0.00–0.22): a Latin-script name is out-of-vocabulary for these checkpoints.
-
 
 ### 4.1 What the run proved
 
