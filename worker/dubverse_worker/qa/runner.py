@@ -90,23 +90,6 @@ def _segments_from_asr(output: dict) -> list[dict]:
     return segments
 
 
-def _segments_from_spans(spans: list[tuple[float, float, str]]) -> list[dict]:
-    """A scripted case: the fixture's own spoken spans, used because no recogniser exists here."""
-    segments = []
-    for index, (start, end, text) in enumerate(spans):
-        segments.append(
-            {
-                "index": index,
-                "start_ms": int(round(start * 1000)),
-                "end_ms": int(round(end * 1000)),
-                "source_text": text,
-                "translated_text": text,
-                "speaker": "SPK_1",
-            }
-        )
-    return segments
-
-
 def run_case(
     *,
     language: str,
@@ -114,8 +97,20 @@ def run_case(
     work_root: Path,
     keep_media: bool = True,
     condition: str | None = None,
+    target_language: str | None = None,
 ) -> CaseResult:
+    """Run one acceptance case end to end.
+
+    `language` is the language the fixture is *spoken* in, and therefore the ASR source language. `target_language`
+    defaults to it (a monolingual case); when it differs, the translate stage really runs a translation provider
+    and the case is a cross-language case. Nothing here substitutes the fixture's script for a transcript: if the
+    recogniser cannot decode the language, ASR is BLOCKED and translation is BLOCKED with it, so the case can
+    never reach COMPLETE (Phase 14.22).
+    """
+    target = target_language or language
     case_id = f"{language.replace('-', '').lower()}-{int(duration_seconds)}s"
+    if target != language:
+        case_id = f"{case_id}-to-{target.replace('-', '').lower()}"
     if condition:
         case_id = f"{case_id}-{condition}"
     work_dir = work_root / case_id
@@ -143,7 +138,7 @@ def run_case(
 
     payload = {
         "source_language": language.split("-")[0],
-        "target_language": language,
+        "target_language": target,
         "voice_id": "default",
         "render_spec": {"profile": "source", "subtitle_mode": "soft", "audio_exports": ()},
     }
@@ -233,33 +228,75 @@ def run_case(
             ),
         }
 
-    # Translation: no metered MT provider is authorised in this environment, so the executed cases are
-    # monolingual. The segments carry the text the pipeline will speak, with the mode stated.
-    if asr_output:
+    # ---------------------------------------------------------------- translation
+    #
+    # Phase 14.22: this used to be written by hand. When ASR was unavailable the fixture's own script
+    # (`spoken_spans`) was fed forward as the transcript, labelled `scripted_reference`, and the case was
+    # reported as an executed end-to-end pass. That is exactly the substitution this phase removes: the
+    # acceptance harness must run `production.translate`, or say that it could not.
+    if asr_output is None:
+        segments = []
+        result.stages["translate"] = {
+            "status": "BLOCKED",
+            "mode": "not_run",
+            "stage_executed": False,
+            "reason": "the translate stage needs a real transcript: ASR is BLOCKED for this language",
+        }
+    elif target != language:
+        def build_translate(output: dict) -> dict:
+            rows = output.get("segments", [])
+            return {
+                "target_language": output.get("target_language"),
+                "segment_count": output.get("segment_count"),
+                "first_segments": [
+                    {
+                        "index": row.get("index"),
+                        "start_ms": row.get("start_ms"),
+                        "end_ms": row.get("end_ms"),
+                        "source_text": row.get("source_text"),
+                        "translated_text": row.get("translated_text"),
+                    }
+                    for row in rows[:3]
+                ],
+            }
+
+        translated = stage("translate", production.translate, build_translate)
+        rows = (translated or {}).get("segments", [])
+        segments = [dict(row, translated_text=row.get("translated_text") or "") for row in rows]
+        if translated is not None:
+            result.stages["translate"].update(
+                {"mode": "machine", "stage_executed": True, "source_language": language, "target_language": target}
+            )
+    else:
+        # Same-language case: there is genuinely nothing to translate, and the record says so rather than
+        # pretending a provider ran.
         segments = _segments_from_asr(asr_output)
-        translation = {
+        context.outputs["translate"] = {
+            "target_language": target,
+            "segment_count": len(segments),
+            "segments": segments,
+        }
+        result.stages["translate"] = {
+            "status": "OK",
             "mode": "identity",
             "stage_executed": False,
-            "reason": "monolingual case (source == target); no MT provider is authorised here",
+            "reason": "source language equals target language; nothing was translated",
+            "segment_count": len(segments),
         }
-    else:
-        segments = _segments_from_spans(audio_meta["spoken_spans"])
-        translation = {
-            "mode": "scripted_reference",
-            "stage_executed": False,
-            "reason": (
-                "ASR is unavailable for this language, so the fixture's own script is used instead of a "
-                "transcript; ASR and translation metrics are BLOCKED, not measured"
-            ),
-        }
-    context.outputs["translate"] = {
-        "target_language": language,
-        "segment_count": len(segments),
-        "segments": segments,
-    }
-    result.stages["translate"] = {"status": "OK", **translation, "segment_count": len(segments)}
 
     # ---------------------------------------------------------------- synthesis
+    # Synthesis speaks what the translate stage produced. If that stage is BLOCKED there is nothing to speak, and
+    # speaking the source text instead would be the same substitution in a different place.
+    if not segments:
+        result.stages["synthesize"] = {
+            "status": "BLOCKED",
+            "reason": "synthesis needs translated segments; the translate stage produced none",
+        }
+        for name in ("align", "mix", "render", "verify"):
+            result.stages[name] = {"status": "BLOCKED", "reason": "no synthesised audio to place"}
+        result.status = _status(result)
+        return result
+
     os.environ.setdefault("TTS_PROVIDER", "kokoro")
 
     def build_synth(output):
@@ -370,6 +407,20 @@ def _measure(
         measured["translation"] = {
             "status": "NOT_APPLICABLE",
             "reason": "source language equals target language; nothing was translated",
+        }
+    elif translate.get("mode") == "machine" and translate.get("status") == "OK":
+        rows = context.output("translate").get("segments", [])
+        measured["translation"] = {
+            "status": "EXECUTED",
+            "engine": translate.get("engine") or _translation_engine(context),
+            "source_language": translate.get("source_language"),
+            "target_language": translate.get("target_language"),
+            "segments": len(rows),
+            "characters_in": sum(len(str(row.get("source_text") or "")) for row in rows),
+            "characters_out": sum(len(str(row.get("translated_text") or "")) for row in rows),
+            "empty_translations": sum(1 for row in rows if not str(row.get("translated_text") or "").strip()),
+            # Reference-free quality signals from the Phase 04 engine, carried through unchanged.
+            "quality": _translation_quality(context, rows),
         }
     else:
         measured["translation"] = {"status": "BLOCKED", "reason": translate.get("reason")}
@@ -502,6 +553,44 @@ def _measure(
         "dubbed_minutes": round(sourced, 3),
     }
     return measured
+
+
+def _translation_engine(context: StageContext) -> str:
+    """The name the provider actually reports, not the one the environment asked for."""
+    from ..config import load_config
+
+    return load_config().providers.get("mt", "") or "unconfigured"
+
+
+def _translation_quality(context: StageContext, rows: list[dict]) -> dict:
+    """Carry the engine's own flags into the case record.
+
+    `TranslationAdapter.last_outcome` holds the per-segment `qa` findings (language, entities, length, glossary)
+    from `mt.pipeline`. Reporting them is the difference between "a provider returned text" and "the text passed
+    the checks this repository says it runs".
+    """
+    from ..adapters import TranslationAdapter, resolve_adapters
+    from ..config import load_config
+
+    try:
+        adapters = resolve_adapters(load_config())
+    except Exception as error:  # pragma: no cover - configuration errors are reported, not raised
+        return {"status": "UNKNOWN", "reason": f"{type(error).__name__}: {error}"}
+    adapter = adapters.mt
+    outcome = getattr(adapter, "last_outcome", None)
+    if outcome is None or not isinstance(adapter, TranslationAdapter):
+        return {"status": "NOT_REPORTED", "reason": "the adapter exposed no quality outcome for this run"}
+    segments = getattr(outcome, "segments", [])
+    flagged = [item for item in segments if getattr(item, "status", "") == "flagged"]
+    return {
+        "status": "REPORTED",
+        "provider": getattr(adapter, "name", None),
+        "model": getattr(adapter, "model", None),
+        "segments": len(segments),
+        "flagged": len(flagged),
+        "flags": sorted({flag for item in flagged for flag in getattr(item, "flags", []) or []}),
+        "candidates": len(rows),
+    }
 
 
 def _status(result: CaseResult) -> str:

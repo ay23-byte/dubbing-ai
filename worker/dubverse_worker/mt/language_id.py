@@ -79,8 +79,12 @@ FUNCTION_WORDS: dict[str, frozenset[str]] = {
     # not use; they are what makes Hinglish detectable at all.
     "hi-Latn": frozenset(
         "hai hain nahi nahin kya kaise kyon kyun aap hum tum mera meri mere tera teri yaar bhai "
-        "kar karo karna kiya raha rahi rahe theek thik acha achha bahut kuch log abhi kal bhi toh "
-        "phir yeh ye woh vo kaisa kitna matlab samajh batao chalo".split()
+        "kar karo karna karnaa kiya raha rahi rahe theek thik acha achha bahut kuch log abhi kal bhi toh "
+        "phir yeh ye woh vo kaisa kitna matlab samajh batao chalo "
+        # Case markers and the auxiliary/verb forms Hinglish actually writes in Latin script. Without these a
+        # romanised Hindi clause looks like "words we do not know" and gets treated as a name.
+        "ka ki ke ko se mein hoga hogi honge gaya gayi diya liya aayega aayegi jayega jayegi "
+        "karne karte karta dijiye bataiye suniye dekhiye chahiye sakta sakti sakte wala wali wale".split()
     ),
 }
 

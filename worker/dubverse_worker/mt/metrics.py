@@ -11,9 +11,16 @@ These are real, published metrics with real implementations — not a "quality s
     the target. Unlike chrF it is a *hard* check: 18:30 must not become 6:30 PM unless the reference did
     that, and ₹500 must not become $6.
 
-chrF and TER need a reference translation, which is why they live in the evaluation harness
-(`evaluate.py`) and not in the per-run pipeline: a production run has no reference. The per-run checks in
-`qa.py` are the reference-free ones (language, entities, duplicates, length, glossary).
+  * **BLEU** (Papineni et al. 2002) — clipped n-gram precision with a brevity penalty, orders 1-4 and a
+    smoothed effective order, computed on word tokens for spaced scripts and on character bigrams for
+    Japanese, Chinese and Korean, where "words" are not whitespace-delimited. It is reported because it is
+    what a buyer will ask for; it is *not* the headline number, because for Hindi and Japanese it measures
+    tokenisation as much as translation.
+
+chrF, TER and BLEU need a reference translation, which is why they live in the evaluation harness
+(`evaluate.py`, and the Phase 14 cross-language matrix) and not in the per-run pipeline: a production run
+has no reference. The per-run checks in `qa.py` are the reference-free ones (language, entities,
+duplicates, length, glossary).
 """
 
 from __future__ import annotations
@@ -226,3 +233,90 @@ def entity_recall(scores: list[PairScore]) -> float:
     if not scores:
         return 0.0
     return sum(score.entities.recall for score in scores) / len(scores)
+
+
+# --------------------------------------------------------------------------- BLEU
+
+
+#: Scripts written without spaces. BLEU's word tokens are meaningless there, so n-grams are taken over
+#: characters instead — the same choice sacrebleu's `ja`/`zh` tokenisers make.
+UNSEGMENTED = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]")
+
+
+def _ngrams(tokens: list[str], order: int) -> Counter[tuple[str, ...]]:
+    return Counter(tuple(tokens[index : index + order]) for index in range(len(tokens) - order + 1))
+
+
+def _bleu_tokens(text: str) -> list[str]:
+    """Word tokens for spaced scripts, character unigrams+bigrams for Japanese/Chinese/Korean.
+
+    A mixed sentence (Latin product names inside Japanese) keeps its Latin words as words and its CJK run as
+    characters, which is what a human doing the same count would do.
+    """
+    tokens: list[str] = []
+    buffer: list[str] = []
+
+    def flush() -> None:
+        if buffer:
+            tokens.extend("".join(buffer).split())
+            buffer.clear()
+
+    for character in text:
+        if UNSEGMENTED.match(character):
+            flush()
+            tokens.append(character)
+        elif character.isspace():
+            flush()
+        else:
+            buffer.append(character)
+    flush()
+    return tokens
+
+
+def bleu(hypothesis: str, reference: str, *, max_order: int = 4) -> float:
+    """Sentence BLEU in [0, 1], with Chen & Cherry smoothing (method `exp`) for short segments.
+
+    Smoothing matters here: a three-word Hindi segment has no 4-grams at all, and raw BLEU would report a
+    hard zero for a perfect translation. The effective order is capped at the shorter side, which is the
+    same fix sacrebleu applies, and the brevity penalty still punishes an over-short output.
+    """
+    hypothesis_tokens = _bleu_tokens(normalise_digits(hypothesis.strip().lower()))
+    reference_tokens = _bleu_tokens(normalise_digits(reference.strip().lower()))
+    if not hypothesis_tokens or not reference_tokens:
+        return 1.0 if hypothesis_tokens == reference_tokens else 0.0
+
+    order = min(max_order, len(hypothesis_tokens), len(reference_tokens))
+    precisions: list[float] = []
+    for size in range(1, order + 1):
+        hypothesized = _ngrams(hypothesis_tokens, size)
+        expected = _ngrams(reference_tokens, size)
+        clipped = sum(min(count, expected[gram]) for gram, count in hypothesized.items())
+        total = max(sum(hypothesized.values()), 1)
+        if clipped:
+            precisions.append(clipped / total)
+        else:
+            # exp smoothing: unseen 1-grams are heavily penalised, higher orders are not zeroed out
+            precisions.append(1.0 / (2**size * total))
+    if not precisions:
+        return 0.0
+
+    from math import exp, log
+
+    score = exp(sum(log(value) for value in precisions) / len(precisions))
+    hypothesis_length = len(hypothesis_tokens)
+    reference_length = len(reference_tokens)
+    if hypothesis_length < reference_length:
+        score *= exp(1 - reference_length / hypothesis_length)
+    return max(0.0, min(1.0, score))
+
+
+def corpus_bleu(pairs: list[tuple[int, str, str]]) -> float:
+    """Corpus BLEU as the mean of sentence BLEUs.
+
+    This is *not* sacrebleu's corpus BLEU (which pools n-gram counts). It is deliberate: the mean of
+    sentence scores is the figure a per-segment review can be checked against, and every number in this
+    repository names its method. `docs/PHASE_14_REPORT.md` records the difference.
+    """
+    if not pairs:
+        return 0.0
+    return sum(bleu(hypothesis, reference) for _id, hypothesis, reference in pairs) / len(pairs)

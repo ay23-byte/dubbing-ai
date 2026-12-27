@@ -37,6 +37,7 @@ PROVIDER_DOCS: dict[str, str] = {
     "google_cloud": "https://cloud.google.com/translate/docs/reference/rest/v2/translate",
     "madlad": "https://github.com/google-research/google-research/tree/master/madlad_400",
     "script_variant": "docs/ARCHITECTURE.md §2.3 (in-repo transliteration)",
+    "nmt": "https://github.com/argosopentech/argos-translate (CTranslate2 recipe for OPUS-MT checkpoints)",
 }
 
 PricingMode = Literal["per_token", "per_char", "free", "subscription"]
@@ -321,6 +322,51 @@ SCRIPT_VARIANT = ProviderCapability(
 )
 
 
+#: Local OPUS-MT (Marian) checkpoints executed by CTranslate2 — the engine Phase 14 actually runs.
+#:
+#: One checkpoint per direction, so `pairs` is an explicit allow-list rather than "any ordered pair of
+#: these languages": having `en->hi` and `en->es` does not give `hi->es`, and pivoting through English
+#: would be a different (lossy) operation that this build refuses to call translation.
+#:
+#: `tones` is `neutral` only. Marian has no register parameter, and the glossary is applied by the caller
+#: (`pipeline.GlossaryMasker`, placeholders), not by the model — so `supports_glossary` stays False and
+#: glossary protection is reported as a pipeline feature, exactly as it is for `madlad`.
+NMT = ProviderCapability(
+    name="nmt",
+    kind="local",
+    default_model="opus-mt-ct2",
+    models=_models(
+        ModelSpec(
+            "opus-mt-ct2",
+            notes="Helsinki-NLP OPUS-MT weights (CC-BY-4.0) exported to CTranslate2 int8; "
+            "bilingual, ~100 MB per direction, mounted at MT_NMT_MODEL_DIR",
+        ),
+    ),
+    languages=frozenset({"en", "hi", "es", "ja"}),
+    tones=frozenset({"neutral"}),
+    pairs=frozenset(
+        {
+            ("en", "hi"),
+            ("hi", "en"),
+            ("en", "es"),
+            ("es", "en"),
+            ("en", "ja"),
+            ("ja", "en"),
+        }
+    ),
+    pricing="free",
+    structured="text",
+    supports_glossary=False,
+    # A seq2seq model sees one segment; neighbouring sentences are sent by batching only, not as context.
+    context_segments=0,
+    max_segments_per_request=64,
+    max_chars_per_request=20_000,
+    metered=False,
+    notes="bilingual Marian model: cannot invent a wrong target language, cannot honour a register, "
+    "and refuses pairs it has no checkpoint for instead of pivoting",
+)
+
+
 class CapabilityRegistry:
     """Look-up with refusal. `resolve` never returns a provider that cannot do the job asked."""
 
@@ -426,7 +472,7 @@ def with_extra_models(capability: ProviderCapability, extra: dict[str, float | N
     )
 
 
-DEFAULT_REGISTRY = CapabilityRegistry((GEMINI, OPENAI, DEEPL, GOOGLE_CLOUD, MADLAD, SCRIPT_VARIANT))
+DEFAULT_REGISTRY = CapabilityRegistry((NMT, GEMINI, OPENAI, DEEPL, GOOGLE_CLOUD, MADLAD, SCRIPT_VARIANT))
 
 
 @dataclass

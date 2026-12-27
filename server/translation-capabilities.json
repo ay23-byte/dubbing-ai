@@ -166,6 +166,19 @@
       "max_segments_per_request": 8,
       "supports_glossary": false
     },
+    "nmt": {
+      "languages": [
+        "en",
+        "es",
+        "hi",
+        "ja"
+      ],
+      "tones": [
+        "neutral"
+      ],
+      "max_segments_per_request": 64,
+      "supports_glossary": false
+    },
     "openai": {
       "languages": [
         "ar",

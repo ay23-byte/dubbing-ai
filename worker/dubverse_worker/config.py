@@ -94,8 +94,10 @@ class WorkerConfig:
         return {stage: (self.providers.get(stage) or "unconfigured") for stage in STAGES}
 
 
-#: Translation providers that cost nothing per call: a local checkpoint and the in-repo transliterator.
-UNMETERED_MT_PROVIDERS = frozenset({"madlad", "script_variant", "none", "disabled"})
+#: Translation providers that cost nothing per call: local checkpoints (MADLAD, OPUS-MT via CTranslate2) and
+#: the in-repo transliterator. Naming one of these must not demand a spend cap — an operator who set
+#: MONTHLY_SPEND_CAP_USD=0 has said "no vendor spend", not "no translation".
+UNMETERED_MT_PROVIDERS = frozenset({"madlad", "nmt", "script_variant", "none", "disabled"})
 
 #: Voice engines that run on our own hardware at no per-call cost. Kokoro is an ONNX graph executed by
 #: onnxruntime in this process and Piper is a local binary; naming either of them does not create spend, so

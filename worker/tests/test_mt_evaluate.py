@@ -83,7 +83,7 @@ def test_the_controls_show_the_metrics_can_tell_good_from_wrong(report):
 
 def test_the_report_records_what_each_provider_reports_about_itself(report):
     providers = {entry["name"] for entry in report["providers"]["providers"]}
-    assert providers == {"gemini", "openai", "deepl", "google_cloud", "madlad", "script_variant"}
+    assert providers == {"nmt", "gemini", "openai", "deepl", "google_cloud", "madlad", "script_variant"}
     assert report["providers"]["available"] is False  # nothing is configured here, and it says so
 
 

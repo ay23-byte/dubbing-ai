@@ -1,0 +1,279 @@
+# Phase 14 — real cross-language dubbing evidence.
+#
+# The Phase 14 acceptance rule is that a same-language synthesis test is not cross-language dubbing. So this
+# workflow produces the only thing that can satisfy it: seven language directions, run through the production
+# stages inside the production image, with ASR, translation and synthesis all executing on real audio, and the
+# resulting MP4s, subtitles and metrics published as artefacts.
+#
+#   mt-models      convert the six OPUS-MT directions to CTranslate2 int8 with the provisioning closure, pin each
+#                  file's SHA-256 into PROVENANCE.json, verify the pins, and publish the checkpoints as an
+#                  artefact. Conversion needs torch; serving does not, which is why the weights are mounted into
+#                  the image rather than baked.
+#   crosslingual   build the CPU image (ASR + TTS + MT closures), mount the pinned checkpoints at
+#                  MT_NMT_MODEL_DIR, verify the pins *inside* the image, then run the seven directions:
+#                  en→hi, hi→en, en→hi-Latn, en→es, es→en, en→ja, ja→en. Each pair uploads its JSON record, its
+#                  dubbed MP4, its source and translated subtitle files.
+#
+# Nothing here needs a vendor key or a secret, and a pair that cannot execute fails the job: the run is invoked
+# with `--require` naming every direction, so "BLOCKED" is a red build, never a quiet note.
+
+name: Phase 14 cross-language dubbing
+
+on:
+  workflow_dispatch:
+    inputs:
+      pairs:
+        description: Comma-separated directions to run (empty = all seven)
+        type: string
+        default: ''
+      keep_models:
+        description: Re-run conversion even when the model cache hits
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'worker/**'
+      - 'docs/phase14/**'
+      - '.github/workflows/phase14-crosslingual.yml'
+  push:
+    branches: [main, 'arena/**']
+    paths:
+      - 'worker/**'
+      - 'docs/phase14/**'
+      - '.github/workflows/phase14-crosslingual.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase14-crosslingual-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: '1'
+  # The six directions that need a checkpoint. `hi-Latn` is reached by translating into `hi` and converting the
+  # script, so it is a direction to run but not a model to convert.
+  MT_PAIRS: 'en-hi,hi-en,en-es,es-en,en-ja,ja-en'
+  # Every direction the acceptance criterion names, in run order.
+  ALL_PAIRS: 'en-hi,hi-en,en-hi-Latn,en-es,es-en,en-ja,ja-en'
+
+jobs:
+  mt-models:
+    name: Convert and pin the OPUS-MT checkpoints
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: worker/requirements-mt-convert.txt
+
+      - name: Cache the converted checkpoints
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/mt
+          key: phase14-opus-mt-int8-v1
+
+      - name: Install the conversion closure
+        working-directory: worker
+        run: |
+          python -m venv "$RUNNER_TEMP/convert"
+          "$RUNNER_TEMP/convert/bin/pip" install --upgrade pip
+          "$RUNNER_TEMP/convert/bin/pip" install --no-cache-dir -r requirements-mt-convert.txt
+          "$RUNNER_TEMP/convert/bin/pip" check
+          "$RUNNER_TEMP/convert/bin/python" -c "import torch, transformers, ctranslate2, sentencepiece; \
+            print('torch', torch.__version__, 'transformers', transformers.__version__, \
+                  'ctranslate2', ctranslate2.__version__, 'sentencepiece', sentencepiece.__version__)"
+
+      - name: Convert every direction
+        working-directory: worker
+        run: |
+          mkdir -p "$RUNNER_TEMP/mt"
+          "$RUNNER_TEMP/convert/bin/python" -m dubverse_worker.mt.fetch_nmt \
+            --convert --root "$RUNNER_TEMP/mt" --pairs "$MT_PAIRS" --json | tee "$RUNNER_TEMP/convert.json"
+
+      - name: Verify the pins
+        working-directory: worker
+        run: |
+          "$RUNNER_TEMP/convert/bin/python" -m dubverse_worker.mt.fetch_nmt \
+            --check --root "$RUNNER_TEMP/mt" --require "$MT_PAIRS" | tee "$RUNNER_TEMP/check.txt"
+
+      - name: Record what was built
+        run: |
+          python - <<'PY'
+          import json, os, pathlib
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "mt"
+          summary = {"root": str(root), "pairs": {}}
+          for folder in sorted(root.iterdir()):
+              provenance = folder / "PROVENANCE.json"
+              if not provenance.exists():
+                  continue
+              record = json.loads(provenance.read_text())
+              summary["pairs"][folder.name] = {
+                  "hub_id": record.get("hub_id"),
+                  "revision": record.get("revision"),
+                  "licence": record.get("licence"),
+                  "files": len(record.get("digests") or {}),
+                  "bytes": sum((record.get("sizes") or {}).values()),
+              }
+          out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "mt-summary.json"
+          out.write_text(json.dumps(summary, indent=2, sort_keys=True))
+          print(json.dumps(summary, indent=2, sort_keys=True))
+          if len(summary["pairs"]) != 6:
+              raise SystemExit(f"expected 6 directions, found {len(summary['pairs'])}")
+          PY
+          echo "### OPUS-MT checkpoints" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/mt-summary.json" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase14-mt-models
+          path: |
+            ${{ runner.temp }}/mt
+            ${{ runner.temp }}/mt-summary.json
+            ${{ runner.temp }}/check.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  crosslingual:
+    name: Seven directions through the production image
+    runs-on: ubuntu-latest
+    needs: mt-models
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase14-mt-models
+          path: ${{ runner.temp }}/artefact
+
+      - name: Collect the checkpoints
+        run: |
+          mkdir -p "$RUNNER_TEMP/mt"
+          cp -a "$RUNNER_TEMP"/artefact/mt/. "$RUNNER_TEMP/mt/"
+          # The artefact nests the cache directory; normalise so MT_NMT_MODEL_DIR holds the pair folders directly.
+          if [ ! -d "$RUNNER_TEMP/mt/en-hi" ]; then
+            found=$(find "$RUNNER_TEMP/mt" -maxdepth 3 -type d -name 'en-hi' | head -1)
+            if [ -n "$found" ]; then cp -a "$found/.." "$RUNNER_TEMP/mt2" && rm -rf "$RUNNER_TEMP/mt" \
+              && mv "$RUNNER_TEMP/mt2" "$RUNNER_TEMP/mt"; fi
+          fi
+          ls -1 "$RUNNER_TEMP/mt"
+          du -sh "$RUNNER_TEMP/mt"
+
+      - name: Build the CPU image with ASR, TTS and MT
+        run: |
+          set -o pipefail
+          docker build --progress=plain -f worker/Dockerfile --target cpu \
+            --build-arg FETCH_MODELS=1 \
+            --build-arg INSTALL_MT=1 \
+            -t dubverse-worker:cpu-phase14 . 2>&1 | tee "$RUNNER_TEMP/build-cpu.log"
+
+      - name: Publish a failed build where it can be read
+        if: failure()
+        run: |
+          log="$RUNNER_TEMP/build-cpu.log"
+          if [ ! -f "$log" ]; then echo "::error::no build log was captured"; exit 0; fi
+          echo "::error::docker build failed; last log lines follow"
+          tail -30 "$log" | while IFS= read -r line; do
+            line="${line//\%/%25}"
+            printf '::error::%s\n' "$line"
+          done
+          echo '### docker build — tail' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -80 "$log" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the checkpoints inside the image
+        run: |
+          mkdir -p evidence
+          docker run --rm -v "$RUNNER_TEMP/mt:/models/mt:ro" \
+            -e MT_NMT_MODEL_DIR=/models/mt \
+            --entrypoint python dubverse-worker:cpu-phase14 \
+            -m dubverse_worker.mt.fetch_nmt --check --root /models/mt --require "$MT_PAIRS" \
+            | tee evidence/mt-check.txt
+          docker run --rm -v "$RUNNER_TEMP/mt:/models/mt:ro" \
+            -e MT_PROVIDER=nmt -e MT_NMT_MODEL_DIR=/models/mt -e MONTHLY_SPEND_CAP_USD=0 \
+            --entrypoint python dubverse-worker:cpu-phase14 -c "
+          from dubverse_worker.mt.registry import build_provider
+          from dubverse_worker.config import load_config
+          provider = build_provider(load_config())
+          print('provider:', provider.name, 'model:', provider.model_name)
+          print('installed:', sorted(provider.installed_pairs()))
+          print('capability pairs:', sorted(f'{a}->{b}' for a, b in provider.capability.pairs))
+          " | tee evidence/mt-provider.txt
+
+      - name: Run the seven directions
+        run: |
+          chmod 0777 evidence
+          pairs="${{ github.event.inputs.pairs }}"
+          if [ -z "$pairs" ]; then pairs="$ALL_PAIRS"; fi
+          status=0
+          set -o pipefail
+          docker run --rm \
+            -e ASR_PROVIDER=faster_whisper \
+            -e TTS_PROVIDER=kokoro \
+            -e MT_PROVIDER=nmt \
+            -e MT_NMT_MODEL_DIR=/models/mt \
+            -e MT_NMT_COMPUTE_TYPE=int8 \
+            -e MONTHLY_SPEND_CAP_USD=0 \
+            -e GIT_COMMIT="$GITHUB_SHA" \
+            -e GITHUB_RUN_ID="$GITHUB_RUN_ID" \
+            -v "$RUNNER_TEMP/mt:/models/mt:ro" \
+            -v "$PWD/evidence:/work/evidence" \
+            dubverse-worker:cpu-phase14 \
+            python -m dubverse_worker.qa.crosslingual --out /work/evidence \
+              --pairs "$pairs" --require "$pairs" 2>&1 | tee evidence/crosslingual.log || status=$?
+          { grep -E '^   (BLOCKED|FAILED)' evidence/crosslingual.log || true; } | while IFS= read -r line; do
+            printf '::error::%s\n' "${line//\%/%25}"
+          done
+          if [ "$status" -ne 0 ]; then
+            printf '::error::the cross-language run exited %s\n' "$status"
+            exit "$status"
+          fi
+
+      - name: Summarise the matrix
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          summary = json.loads(pathlib.Path("evidence/summary.json").read_text())
+          rows = ["| pair | status | ASR WER | chrF | TER | BLEU | entity recall | language ok |",
+                  "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+          for pair, metrics in summary["metrics"].items():
+              rows.append(
+                  "| {pair} | {status} | {wer} | {chrf} | {ter} | {bleu} | {entity} | {lang} |".format(
+                      pair=pair,
+                      status=summary["pairs"][pair]["status"],
+                      wer=metrics.get("asr_wer"),
+                      chrf=metrics.get("chrf"),
+                      ter=metrics.get("ter"),
+                      bleu=metrics.get("bleu"),
+                      entity=metrics.get("entity_recall"),
+                      lang=metrics.get("language_matches"),
+                  )
+              )
+          table = "\n".join(rows)
+          print(table)
+          pathlib.Path("evidence/matrix.md").write_text(table + "\n")
+          summary_path = pathlib.Path(__import__("os").environ["GITHUB_STEP_SUMMARY"])
+          summary_path.write_text("## Phase 14 cross-language matrix\n\n" + table + "\n")
+          required = set(summary["complete"])
+          expected = {"en-hi", "hi-en", "en-hi-Latn", "en-es", "es-en", "en-ja", "ja-en"}
+          missing = expected - required
+          if missing:
+              raise SystemExit(f"directions that did not complete: {sorted(missing)}")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase14-evidence
+          path: |
+            evidence
+          if-no-files-found: warn
+          retention-days: 30

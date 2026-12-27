@@ -120,12 +120,37 @@ class TranslationAdapter:
         self.model = chain.providers[0].model_name
         self.last_outcome = None
 
-    def translate(self, segments: list[Segment], *, source: str, target: str) -> list[Segment]:
+    def translate(
+        self,
+        segments: list[Segment],
+        *,
+        source: str,
+        target: str,
+        glossary: dict | None = None,
+        context_segments: int | None = None,
+        tone: str | None = None,
+        tighten_pass: bool | None = None,
+        back_translate: bool | None = None,
+    ) -> list[Segment]:
+        """Translate with the Phase 04 engine, exposing the controls Phase 14 needs.
+
+        `glossary` is the JSON shape `mt.glossary.parse_glossary` validates (a `terms` array of strings or
+        objects), so a job can pin terminology — "Kubernetes" stays "Kubernetes", "क्लस्टर" is accepted for
+        "cluster" — without a code change. `context_segments` overrides the provider's own context window, which
+        is how a caller asks for neighbouring dialogue to be considered. `tone` overrides the adapter default and
+        is refused by capability when the provider has no register control, instead of being silently ignored.
+
+        Everything is optional: the call with only `source`/`target` behaves exactly as before.
+        """
+        from .mt.glossary import parse_glossary
         from .mt.pipeline import TranslationOptions, translate_segments
         from .mt.types import TranslationSegment
 
         if not segments:
             return []
+        parsed_glossary = (
+            parse_glossary(glossary, source_language=source, target_language=target) if glossary else None
+        )
         request = [
             TranslationSegment(
                 segment_id=segment.index,
@@ -142,8 +167,13 @@ class TranslationAdapter:
             TranslationOptions(
                 source_language=source,
                 target_language=target,
-                tone=self.tone,
-                back_translate=self.back_translation_chain is not None,
+                tone=tone or self.tone,
+                glossary=parsed_glossary,
+                context_segments=context_segments,
+                tighten_pass=True if tighten_pass is None else tighten_pass,
+                back_translate=(
+                    self.back_translation_chain is not None if back_translate is None else back_translate
+                ),
             ),
             chain=self.chain,
             back_translation_chain=self.back_translation_chain,

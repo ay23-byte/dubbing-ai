@@ -62,6 +62,7 @@ COPY worker/requirements.txt \
      worker/requirements.runtime.lock.txt \
      worker/requirements.asr.lock.txt \
      worker/requirements.tts.lock.txt \
+     worker/requirements.mt.lock.txt \
      ./
 
 # The three closures are installed into one interpreter. They were frozen independently and agree on every
@@ -69,9 +70,14 @@ COPY worker/requirements.txt \
 # workflow runs `pip check` and imports each engine afterwards, so "they agree" is a tested claim, not a hope.
 ARG INSTALL_ASR=1
 ARG INSTALL_TTS=1
+# Translation needs CTranslate2 (shared with ASR) plus SentencePiece: ~40 MB. The OPUS-MT checkpoints are
+# *not* baked here — they are mounted at MT_NMT_MODEL_DIR and verified by `python -m dubverse_worker.mt.fetch_nmt
+# --check` before a run, so the image stays one image for every language and every direction.
+ARG INSTALL_MT=1
 RUN pip install --no-cache-dir -r requirements.runtime.lock.txt \
  && if [ "$INSTALL_ASR" = "1" ]; then pip install --no-cache-dir -r requirements.asr.lock.txt; fi \
  && if [ "$INSTALL_TTS" = "1" ]; then pip install --no-cache-dir -r requirements.tts.lock.txt; fi \
+ && if [ "$INSTALL_MT" = "1" ]; then pip install --no-cache-dir -r requirements.mt.lock.txt; fi \
  && pip check
 
 COPY worker/dubverse_worker ./dubverse_worker
