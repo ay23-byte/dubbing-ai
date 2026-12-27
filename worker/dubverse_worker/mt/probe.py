@@ -26,13 +26,33 @@ from typing import Any
 SAMPLE = "Good morning, this is Priya calling from Aurora Support."
 
 
+#: Set by `main`: workflow commands only when asked for, because a plain run should not emit them.
+NOTICES = bool(os.environ.get("GITHUB_ACTIONS"))
+
+
+def _escape(text: str) -> str:
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
 def _notice(title: str, body: str) -> None:
+    """One line, published as a workflow notice when the caller asked for it.
+
+    A container started by `docker run` does not inherit `GITHUB_ACTIONS`, so the flag has to be passed
+    explicitly (`--notices`): without it the probe's findings land in a runner log, and this repository cannot
+    download those.
+    """
     text = " ".join(str(body).split())[:900]
-    if os.environ.get("GITHUB_ACTIONS"):
-        escaped = text.replace("%", "%25")
-        print(f"::notice title={title}::{escaped}", flush=True)
-    else:
-        print(f"[{title}] {text}", flush=True)
+    print(f"[{title}] {text}", flush=True)
+    if NOTICES:
+        print(f"::notice title={title}::{_escape(text)}", flush=True)
+
+
+def _fail(title: str, error: BaseException) -> None:
+    import traceback
+
+    tail = "".join(traceback.format_exception_only(type(error), error)).strip()
+    if NOTICES:
+        print(f"::error title={title}::{_escape(tail)}", flush=True)
 
 
 def _decode(translator: Any, target_spm: Any, tokens: list[str], **options: Any) -> tuple[list[str], str]:
@@ -47,6 +67,7 @@ def _decode(translator: Any, target_spm: Any, tokens: list[str], **options: Any)
 
 def probe(pair: str, text: str, *, root: str | None = None, device: str = "cpu") -> int:
     """Print what the checkpoint does with one sentence under several settings."""
+    _notice("probe start", f"pair={pair} root={root} device={device} notices={NOTICES}")
     from .providers.local_nmt import LocalNmtProvider
 
     source, _, target = pair.partition("-")
@@ -106,8 +127,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--text", default=SAMPLE)
     parser.add_argument("--root", default=None)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--notices", action="store_true", help="emit GitHub workflow notices")
     args = parser.parse_args(argv)
-    return probe(args.pair, args.text, root=args.root, device=args.device)
+
+    global NOTICES
+    NOTICES = NOTICES or args.notices
+    try:
+        return probe(args.pair, args.text, root=args.root, device=args.device)
+    except BaseException as error:
+        _fail(f"probe {args.pair}", error)
+        raise
 
 
 if __name__ == "__main__":  # pragma: no cover

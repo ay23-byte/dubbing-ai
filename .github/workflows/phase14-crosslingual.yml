@@ -246,10 +246,25 @@ jobs:
         run: |
           # Four decoding settings times two compute types, printed as notices: the numbers in the matrix cannot
           # say whether a bad line is the model, the recipe or the quantisation.
+          set -o pipefail
           docker run --rm -v "$RUNNER_TEMP/mt:/models/mt:ro" \
             -e MT_NMT_MODEL_DIR=/models/mt \
             --entrypoint python dubverse-worker:cpu-phase14 \
-            -m dubverse_worker.mt.probe --pair en-hi --root /models/mt
+            -m dubverse_worker.mt.probe --pair en-hi --root /models/mt --notices \
+            2>&1 | tee "$RUNNER_TEMP/probe.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # The container writes its findings as notices; a crash still has to become readable.
+            python3 - <<'PY'
+          import os
+          import pathlib
+
+          log = pathlib.Path(os.environ["RUNNER_TEMP"]) / "probe.log"
+          text = "\n".join(log.read_text(errors="replace").splitlines()[-20:])
+          print("::error title=probe log tail::" + text.replace("%", "%25").replace("\n", "%0A")[-2500:])
+          PY
+            exit "$status"
+          fi
 
       - name: Run the seven directions
         run: |
