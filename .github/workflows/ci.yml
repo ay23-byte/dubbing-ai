@@ -153,8 +153,11 @@ jobs:
         # failure publishes its own tail as an annotation instead of only an exit code.
         run: |
           set -o pipefail
+          # `shell: bash` runs with -e, so a failing pipeline would abort before the diagnosis below.
+          set +e
           python -m pytest tests -q 2>&1 | tee "$RUNNER_TEMP/pytest.log"
           status=${PIPESTATUS[0]}
+          set -e
           if [ "$status" -ne 0 ]; then
             python3 - <<'PY'
           import os
