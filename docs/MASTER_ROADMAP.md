@@ -121,6 +121,12 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
   matching, provider rate limits, measured CPU/RSS/IO per stage, temp-file and artefact lifecycle sweeps — and
   8/8 reliability scenarios on a real server (crash at exit 77 resumed with six stages skipped). See
   `docs/PHASE_08_PIPELINE_REPORT.md`.
+* **Delivered (Phase 09 — professional studio):** timeline segment editing with autosave, undo/redo through
+  the same endpoints and server-side version history (`translation_edits`), original/dubbed audio as
+  separate labelled tracks, Web-Audio-decoded waveforms, upload validation before any byte moves, measured
+  completion estimates that return `null` without samples, and a settings surface (account, team and
+  permissions, usage, billing, activity, help) on live endpoints — with nine Playwright tests green in CI
+  against the real API handlers. See `docs/PHASE_09_STUDIO_REPORT.md`.
 * **Not delivered:** FFmpeg (and ffprobe) in the product image rather than the dev virtualenv, HTTP endpoints for
   the new job actions, an SSE stream, a `render` pipeline job in the API, multi-host autoscaling,
   length-aware lip-sync (audited and refused, never simulated), background preservation at

@@ -127,13 +127,16 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
     weights were obtained.
 15. [`docs/PHASE_06_AUDIO_REPORT.md`](docs/PHASE_06_AUDIO_REPORT.md) — separation, timing and mastering as
     measured, with the gates each case passed or failed.
-16. [`docs/PHASE_08_PIPELINE_REPORT.md`](docs/PHASE_08_PIPELINE_REPORT.md) — durable orchestration as measured:
+16. [`docs/PHASE_09_STUDIO_REPORT.md`](docs/PHASE_09_STUDIO_REPORT.md) — the studio as measured: timeline
+    editing with server-side version history, original/dubbed comparison, decoded waveforms, measured
+    completion estimates, and nine browser tests run in CI against the real API handlers.
+17. [`docs/PHASE_08_PIPELINE_REPORT.md`](docs/PHASE_08_PIPELINE_REPORT.md) — durable orchestration as measured:
     twelve stages, checkpoints, leases, backoff, cancel/pause, dead letters, and 8/8 reliability scenarios
     against real PostgreSQL, including a worker crash and a corrupted render that must be refused.
-17. [`docs/PHASE_07_RENDER_REPORT.md`](docs/PHASE_07_RENDER_REPORT.md) — rendering and export as measured:
+18. [`docs/PHASE_07_RENDER_REPORT.md`](docs/PHASE_07_RENDER_REPORT.md) — rendering and export as measured:
     copy-versus-encode decisions, subtitle formats, verification gates, and what is not shipped.
-18. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — versioned API contract, error taxonomy, worker surface.
-19. [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md) — generated dependency licence inventory.
+19. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — versioned API contract, error taxonomy, worker surface.
+20. [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md) — generated dependency licence inventory.
 
 ## Quality gates
 
