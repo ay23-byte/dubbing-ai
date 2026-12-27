@@ -243,30 +243,6 @@ jobs:
           print('health/ready ok')
           "
 
-      - name: Publish the failure where it can be read
-        if: failure()
-        run: |
-          for file in evidence/capabilities.err evidence/models.err evidence/ready.json evidence/container.log; do
-            if [ -s "$file" ]; then
-              echo "::error::--- $file (tail) ---"
-              tail -20 "$file" | while IFS= read -r line; do
-                printf '::error::%s\n' "${line//\%/%25}"
-              done
-            fi
-          done
-          if [ -s evidence/evidence.log ]; then
-            tail -20 evidence/evidence.log | while IFS= read -r line; do
-              printf '::error::%s\n' "${line//\%/%25}"
-            done
-          fi
-          for file in evidence/*.err evidence/*.log; do
-            [ -s "$file" ] || continue
-            echo "### $file" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            tail -40 "$file" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-          done
-
       - name: Summarise the evidence
         if: always()
         run: |
@@ -300,6 +276,43 @@ jobs:
               raise SystemExit("evidence gates failed: " + ", ".join(report["summary"]["failed"]))
           PY
 
+      # When something fails inside the image, say *what*: the gate, its detail, the engine's own error, and what
+      # is actually on disk under /models. Annotations are readable from the check-run API even where runner logs
+      # are not, so this is the job's durable failure report.
+      - name: Diagnose the failure
+        if: failure()
+        run: |
+          set -o pipefail || true
+          {
+            echo "--- /models ---"
+            docker run --rm --entrypoint sh dubverse-worker:cpu-evidence -c 'ls -la /models /models/kokoro /models/whisper 2>&1 | head -30; env | grep -E "KOKORO|WHISPER|TTS_|MODEL_DIR" | sort' || true
+            echo "--- engine view ---"
+            docker run --rm --entrypoint python dubverse-worker:cpu-evidence -m dubverse_worker.capabilities --json || true
+          } > "$RUNNER_TEMP/diagnose.log" 2>&1
+          tail -50 "$RUNNER_TEMP/diagnose.log" | while IFS= read -r line; do
+            printf '::error::%s\n' "${line//\%/%25}"
+          done
+          python - <<'PY' > "$RUNNER_TEMP/gates.log" 2>&1 || true
+          import json, pathlib
+          path = pathlib.Path("evidence/phase13-evidence.json")
+          if not path.exists():
+              raise SystemExit("no evidence record was produced")
+          report = json.loads(path.read_text())
+          for gate in report["gates"]:
+              if not gate["ok"]:
+                  print("FAILED GATE", gate.get("name"), "::", gate.get("detail"))
+          for row in report.get("recognition") or []:
+              if not row.get("ok"):
+                  print("RECOGNITION", row.get("language"), "::", row.get("error"))
+          for row in (report.get("warmup") or {}).get("warmed") or []:
+              print("WARM", row.get("stage"), row.get("ok"), row.get("elapsed_ms"), row.get("detail"))
+          render = report.get("render") or {}
+          print("RENDER gates", json.dumps(render.get("gates")))
+          print("RENDER report", json.dumps(render.get("report"))[:1200])
+          PY
+          tail -50 "$RUNNER_TEMP/gates.log" | while IFS= read -r line; do
+            printf '::error::%s\n' "${line//\%/%25}"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
