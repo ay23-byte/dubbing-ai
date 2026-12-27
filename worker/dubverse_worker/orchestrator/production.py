@@ -353,7 +353,17 @@ def render(context: StageContext) -> dict:
     context.report_progress(95)
     if not outcome.passed:
         failing = sorted(name for name, gate in outcome.verification["gates"].items() if not gate["passed"])
-        raise StageFailed("render", f"the render failed verification: {', '.join(failing)}", code="RENDER_UNVERIFIED")
+        # The gate's own words, not just its name: "subtitle_validity failed" sends an operator to the
+        # checker, while "srt: a cue has a non-positive duration" sends them to the cause (Phase 11).
+        detail: list[str] = []
+        for name in failing:
+            problems = outcome.verification["gates"][name].get("problems") or []
+            for problem in problems[:3]:
+                detail.append(f"{name}: {problem}" if isinstance(problem, str) else f"{name}: {problem}")
+        message = f"the render failed verification: {', '.join(failing)}"
+        if detail:
+            message = f"{message} ({'; '.join(detail)})"
+        raise StageFailed("render", message, code="RENDER_UNVERIFIED")
     return {
         "video": outcome.files["video"],
         "files": {name: entry for name, entry in outcome.files.items()},

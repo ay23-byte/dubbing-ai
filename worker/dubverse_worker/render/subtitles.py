@@ -210,6 +210,11 @@ def build_cues(
             start = max(previous_end, end - MIN_CUE_MS)
             if media_end is None:
                 end = max(end, start + MIN_CUE_MS)
+            elif end - start < MIN_CUE_MS:
+                # Phase 11: when the previous cue already reaches the end of the media there is nowhere to
+                # put this one. Emitting it anyway produced a 00:00:30,000 -> 00:00:30,000 cue, which the
+                # render verifier (correctly) refuses and which no player can display.
+                continue
         translated = str(segment.get("translated_text") or "").strip()
         source = str(segment.get("source_text") or "").strip()
         if not translated:
@@ -263,6 +268,18 @@ def build_cues(
         for position, chunk in enumerate(chunks):
             share = int(round(span * len(chunk) / total_chars))
             chunk_end = end if position == len(chunks) - 1 else min(end, cursor + max(MIN_CUE_MS, share))
+            if media_end is not None and chunk_end - cursor < MIN_CUE_MS:
+                # The split ran out of media before it ran out of text. The audio for those words is not in
+                # the file either (it was trimmed at the same boundary), so the caption for it must not be
+                # written: a 30,000 -> 30,000 cue is unreadable and the render verifier refuses the render
+                # (Phase 11 — this is what failed the Japanese and Spanish acceptance cases).
+                break
+            if chunk_end <= cursor:
+                # No media bound: keep the words and give the cue the minimum duration, which is what the
+                # unbounded path has always done (test_render_engine: splitting must lose no word).
+                chunk_end = min(end, cursor + MIN_CUE_MS)
+                if chunk_end <= cursor:
+                    chunk_end = cursor + MIN_CUE_MS
             cues.append(make(cursor, chunk_end, chunk))
             cursor = chunk_end
     return cues

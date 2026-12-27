@@ -155,7 +155,7 @@ def run(
                 "case_id": result.case_id,
                 "language": language,
                 "duration_seconds": float(duration),
-                "status": result.status,
+                "status": _cell_status(result),
                 "overall": result.metrics.get("overall"),
                 "verdicts": {name: row["verdict"] for name, row in result.metrics.get("verdicts", {}).items()},
                 "latency_seconds": result.metrics.get("operation", {}).get("latency_seconds"),
@@ -178,7 +178,7 @@ def run(
             "language": "en-US",
             "duration_seconds": 30.0,
             "condition": condition,
-            "status": result.status,
+            "status": _cell_status(result),
             "overall": result.metrics.get("overall"),
             "verdicts": {name: row["verdict"] for name, row in result.metrics.get("verdicts", {}).items()},
             "latency_seconds": result.metrics.get("operation", {}).get("latency_seconds"),
@@ -201,6 +201,31 @@ def run(
     }
     fixtures.write_json(run_dir / "SUMMARY.json", summary)
     return summary
+
+
+def _cell_status(result) -> str:
+    """A failure caused by a provider this deployment does not have is BLOCKED, not a quality FAIL.
+
+    The distinction is the whole point of the phase: "the dub was bad" and "no translation provider is
+    configured, so the pipeline could not translate at all" must not look the same in the matrix. The case
+    file keeps every stage record either way, and the reason travels with the cell.
+    """
+    if result.status != "FAILED":
+        return result.status
+    blocked = [
+        name
+        for name in ("asr", "translation", "synthesis")
+        if (result.metrics.get(name) or {}).get("status") == "BLOCKED"
+    ]
+    if blocked:
+        result.metrics["blocked_by"] = blocked
+        result.metrics.setdefault(
+            "reason",
+            f"{', '.join(blocked)} could not run in this deployment, so the render describes a "
+            "source-language dub in a target-language container; recorded as BLOCKED, not PASS",
+        )
+        return "BLOCKED"
+    return result.status
 
 
 def _matrix(cases: dict) -> dict:

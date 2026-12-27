@@ -42,12 +42,18 @@ class SynthesisAdapter:
         else:
             spec = resolve_voice(voice_id)
 
+        # Synthesise in the *voice's* language, not the requested one. They differ only when the requested
+        # language has no native voice (Hinglish is spoken with English voices): the phonemiser must match
+        # the voice, or the engine pronounces the line with the wrong phoneme set and produces noise.
+        spoken_as = spec.language or language
         provider, audio = self.chain.synthesize(
-            text, spec, SynthesisOptions(language=language, voice_id=spec.id)
+            text, spec, SynthesisOptions(language=spoken_as, voice_id=spec.id)
         )
         write_wav(destination, audio.samples, audio.sample_rate)
         self.last = {
             "provider": getattr(provider, "name", "unknown"),
+            "requested_language": language,
+            "spoken_as": spoken_as,
             "model": getattr(provider, "model", ""),
             "voice_id": spec.id,
             "sample_rate": audio.sample_rate,
