@@ -69,11 +69,25 @@ long form.
 - **A single voice for two speakers** — see `audio/speakers.py`.
 - **`translation-capabilities.json`** regenerated with the `nmt` provider, so the API validates against what the
   worker can actually do.
+- **Five defects found only by running the pipeline with real weights**, all fixed here: the conversion closure
+  contradicted `transformers`' own bounds; `torch.load(weights_only=True)` refused a 2019-era Marian pickle and
+  transformers reported it as "set `from_tf=True`"; the image did not carry the evaluation inputs and the QA package
+  read a Phase 11 fixture at import time; the adapter fed `</s>` back as a target prefix and the decoder never
+  stopped; and two pipeline behaviours (a "make this shorter" second pass, and glossary masking) assumed a provider
+  that can be *told* things, which a bilingual seq2seq model cannot be. The last one is now a declared capability
+  (`instruction_channel`) rather than an assumption.
+- **The decoder is bounded by its source** (3n + 8 tokens) and greedy by default: beam search on these checkpoints
+  searched for ways to avoid repeating a trigram and settled on lists of synonyms.
+- **Recognition fragments are joined into sentences** before translation: a two-word fragment is not something a
+  translator can work with, and the model given one keeps writing.
 
 ### Verified
 
-- Worker suite: 762 passed, 4 skipped. `ruff` clean. Release gate 42/42. Cross-language runs and their measured
-  numbers: `docs/PHASE_14_REPORT.md` §4 and §6, `docs/evidence/phase14/`.
+- Worker suite: 819 passed, 3 skipped. `ruff` clean. Release gate 42/42.
+- Seven directions end to end in the production image (run `52177467693`), every one COMPLETE, with the measured
+  numbers and their interpretation in `docs/PHASE_14_REPORT.md` §4 and §6. The run reports its own weakest result:
+  `hi → en` scores WER 1.27 on the Hindi recording, so it translates a bad transcript and says so
+  (`language.matches = false`) instead of passing.
 
 ---
 

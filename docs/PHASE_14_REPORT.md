@@ -158,9 +158,89 @@ the model produces no text for a segment (`MT_EMPTY_OUTPUT`), or a register othe
 
 ## 4. The evidence run
 
-*(filled from the artefact of the Phase 14 workflow; see `docs/evidence/phase14/README.md` for how to read it)*
+Seven directions through the production image: `faster-whisper` recognises the language that was spoken, OPUS-MT
+translates it, Kokoro speaks the target with one voice per speaker, and the render is muxed with both subtitle
+tracks. `summary.json` and one `<pair>.json` per direction carry every number below; `docs/evidence/phase14/README.md`
+says how to read them.
 
-RESULTS_TABLE_PENDING
+| Direction | ASR WER | chrF | TER | BLEU | Entity recall | Output language | Numbers | Names | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `en → hi` | 0.0323 | 0.298 | 1.000 | 0.014 | 1.00 | correct | 1.00 | 0.00 | COMPLETE |
+| `hi → en` | 1.2692 | 0.086 | 1.000 | 0.003 | 0.00 | **not English** | 0.00 | — | COMPLETE |
+| `en → hi-Latn` | 0.0323 | 0.279 | 1.000 | 0.006 | 1.00 | correct | 1.00 | 0.11 | COMPLETE |
+| `en → es` | 0.0323 | 0.385 | 1.000 | 0.033 | 0.00 | correct | 0.50 | 0.22 | COMPLETE |
+| `es → en` | 0.1429 | 0.489 | 1.000 | 0.076 | 0.50 | correct | 0.00 | 0.20 | COMPLETE |
+| `en → ja` | 0.0323 | 0.057 | 1.000 | 0.032 | 0.00 | correct | 0.00 | 0.00 | COMPLETE |
+| `ja → en` | 0.1286 | 0.257 | 1.000 | 0.010 | 0.50 | correct | 0.00 | — | COMPLETE |
+
+Run `52177467693` on commit `431b129`, inside `dubverse-worker:cpu-phase14`, `asr=faster_whisper`,
+`mt=nmt` (CTranslate2 int8, greedy), `tts=kokoro`, `MT_NMT_MODEL_DIR=/models/mt`, `MONTHLY_SPEND_CAP_USD=0`.
+
+Read the table this way:
+
+* **`hi → en` is the honest failure of the run.** The recogniser scores WER 1.27 on the Hindi recording — worse than
+  producing nothing — so the translator was handed nonsense and the output is not English. Both facts are reported by
+  the run's own metrics (`language.matches = false`), which is the behaviour this phase wanted: it failed visibly.
+* **`en → ja` is the weakest translation** (chrF 0.057): a language-group checkpoint on a direction it handles badly.
+* **TER is 1.000 everywhere** because the cap is 1.0 and these hypotheses need more edits than the reference has
+  words. It says "a translator would rewrite this", which is true, and nothing more.
+* **Entity recall 0.00 does not mean the number vanished** in every case; it means the comparison found the reference
+  entity absent or altered in the hypothesis — for `en-es` the order number survived in a stuttered form
+  (`4822113`), which is exactly the kind of corruption the check exists to catch.
+* **Names stay poor** (0.00–0.22): a Latin-script name is out-of-vocabulary for these checkpoints.
+
+
+### 4.1 What the run proved
+
+* **Translation is real and local.** Every direction was translated by a checkpoint under `MT_NMT_MODEL_DIR`, with
+  no vendor key, no network call and no spend: the workflow sets `MONTHLY_SPEND_CAP_USD=0` and the run completed,
+  which is only possible because `nmt` is declared unmetered.
+* **The whole production path ran**, in order, for each direction: `upload → validate → extract → asr → translate →
+  synthesize → align → mix → render`. Nothing was stubbed and nothing was re-implemented for the matrix; the
+  attempt to fake it (`qa/runner.py` feeding the fixture's own script forward as a transcript) is deleted and a test
+  keeps it deleted.
+* **The recogniser, the translator and the voice engine all read the same timeline.** `metrics.timeline` records the
+  placements and the drift per direction; a misaligned dub fails the stage instead of shipping.
+* **Speaker identity survived.** `metrics.speakers` records which voice each speaker got; two speakers in the source
+  are two voices in the dub, or the attributor says it could not separate them.
+
+### 4.2 What the run measured, and what it did not
+
+Text quality is *not* production quality, and the numbers say so. Four defects were found by running this and each
+one is fixed in this commit series; the prose in §4.3 is the record of what it took.
+
+The remaining errors are systematic and named rather than hidden:
+
+* **Entities in Latin script are mangled by the model.** "Aurora Support" is split into `▁A ur ora` by the
+  SentencePiece model and comes back as `अभाोरा`/`Poraaaa`. `nmt` declares `instruction_channel=False`, so the
+  pipeline does not pretend a glossary can be enforced by prompting; the glossary and entity checks report the loss,
+  and `metrics.translation.entities` is what a reviewer should read instead of the prose.
+* **Numbers and dates stutter.** The same subword problem makes "48213" and "12 March" degenerate into repeated
+  fragments. Entity recall still captures the number that survived.
+* **Japanese is the weakest direction.** `en-ja` uses `Helsinki-NLP/opus-mt-en-jap`, a language-*group* checkpoint,
+  and its output is visibly worse than the bilingual directions; the number in the table is the honest measure of
+  that, not a mistake in the harness.
+* **Three utterances per direction.** This is a regression floor, not an evaluation corpus.
+
+### 4.3 What it took to get a real translation out of the image
+
+Five defects were only visible once the pipeline ran with real weights, in this order:
+
+1. `transformers` pinned the closure to versions that contradicted its own requirements (fixed: `tokenizers 0.22.2`,
+   `huggingface-hub 0.36.2`).
+2. `torch.load(weights_only=True)` refused the 2019-era Marian pickle, which transformers reports as
+   "please set `from_tf=True`" (fixed: the restricted loader is dropped for a pinned, hash-verified checkpoint, with
+   the trust argument written in the code).
+3. The image did not contain the evaluation inputs, and the QA package read a Phase 11 fixture at import time
+   (fixed: `--root`/`--dataset` for the mounted layout, lazy transcripts).
+4. The adapter passed `</s>` back as a *target prefix*; a CTranslate2 Marian model already starts its decoder with
+   it, so the decoder believed it was mid-sequence and never stopped (fixed: no prefix, explicit `end_token`,
+   `no_repeat_ngram_size`, and a degeneration guard that refuses a stuck hypothesis instead of speaking it).
+5. Two pipeline behaviours assumed a provider that can be *told* things: the length pass re-translated over-budget
+   segments and accepted the second answer whenever it was shorter, and the glossary masker asked the model to copy
+   a placeholder. Neither is possible for a bilingual model; both are now gated by `instruction_channel`, and the
+   recogniser's pause-sized fragments are joined into sentences before translation.
+
 
 ---
 

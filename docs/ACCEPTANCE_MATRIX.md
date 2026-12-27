@@ -236,7 +236,7 @@ run in which a recogniser, a translation engine and a voice engine all executed,
 | MTX-07 | Code-switched speech handled, with measured accuracy | UNIT | `mt/codeswitch.py`; labelled-sample recall 0.67 / precision 1.00, misses named in the report | PARTIAL (lexical detection cannot see English content words inside romanised Hindi) |
 | MTX-08 | Context of neighbouring dialogue available to providers that take it | CODE | `plan_batches` context window; `TranslationAdapter.translate(..., context_segments=n)`; `nmt` declares 0 and refuses the override rather than ignoring it | IMPLEMENTED |
 | MTX-09 | Names, numbers, dates and terminology preserved and measured | E2E | `metrics.translation.entities` and `metrics.preservation` per direction; dataset lines all carry an entity | VERIFIED |
-| MTX-10 | Glossary applied and verified | E2E | `mt.glossary` mask/verify; `metrics.glossary.missing/unexpected` per direction | VERIFIED |
+| MTX-10 | Glossary applied and verified | E2E | `mt.glossary` mask/verify; `metrics.glossary.missing/unexpected` per direction | PARTIAL (verified and reported for `nmt`, which cannot copy a placeholder; enforced only for providers with an instruction channel) |
 | MTX-11 | Translation fits the speaking interval, or says it does not | CODE + E2E | `mt.length` budget and tighten pass; `metrics.timeline` reports overruns and regenerate decisions | VERIFIED |
 | MTX-12 | Styles are honoured or refused, never approximated | UNIT | capability `tones`; `nmt` refuses `formal` with `MT_UNSUPPORTED_TONE` | PARTIAL (no style-capable provider was exercised; no key, spend cap 1 USD) |
 | MTX-13 | Punctuation and sentence segmentation restored correctly per language | UNIT | `asr/punctuate.py`; 21 tests including the no-word-changed split test | VERIFIED |
@@ -250,7 +250,7 @@ run in which a recogniser, a translation engine and a voice engine all executed,
 | MTX-21 | Independent bilingual review is reported honestly | DOC | `provenance.bilingual_review: NOT_PERFORMED` with the reason, in the dataset and every evidence file | VERIFIED (as an absent claim) |
 | MTX-22 | No scripted transcript, no hand-written translate stage, no simulated translation | UNIT | `test_phase14_crosslingual.py`: source assert + provider-less run is `BLOCKED` with empty metrics | VERIFIED |
 | MTX-23 | The full production path is what ran | E2E | `qa.crosslingual.run_pair` calls the `production.*` stages in order; no parallel implementation | VERIFIED |
-| MTX-24 | Existing suites and the release gate still pass | CI | 762 worker tests, ruff, 422 Vitest, gate 42/42, deploy plan 126/0 | VERIFIED |
+| MTX-24 | Existing suites and the release gate still pass | CI | 819 worker tests, ruff, 422 Vitest, gate 42/42, deploy plan 126/0 | VERIFIED |
 
 ## Release gate
 
