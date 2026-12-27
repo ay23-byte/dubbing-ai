@@ -57,8 +57,12 @@ Contractual Clauses, and we record the transfer in our processing register.
 
 Access, rectification, erasure, restriction, portability and objection. In the product:
 
-* **access / portability** — `GET /api/account` and per-project JSON (a single full-account archive is not yet
-  implemented; ask [PRIVACY EMAIL] and we will assemble one);
+* **access / portability** — `Settings → Account → Download my data` (or `GET /api/account/export`) produces one
+  JSON document containing your profile, the workspaces you belong to, their projects, media listing, transcripts,
+  subtitles, jobs, invoices, credit history and your own audit trail. Media files are listed with their storage
+  keys and are downloadable individually with signed links; other members' names and e-mail addresses are not
+  included, and the document's `manifest` states both facts. Exports are rate limited to three per hour and
+  recorded in the audit log. If you need something this document does not carry, ask [PRIVACY EMAIL];
 * **rectification** — `PATCH /api/account`, and editing in the transcript/translation views;
 * **erasure** — `DELETE /api/account`, which removes content and pseudonymises what must be kept for
   accounting. See `docs/DATA_RETENTION.md` for exactly what survives and why.

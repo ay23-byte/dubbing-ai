@@ -369,3 +369,13 @@ Last updated: 2026-12-27 (Phase 11: independent QA pass — thresholds registere
 | REL-002 | Final report with the ten mandated sections | P12 | `VERIFIED` | `docs/PHASE_12_RELEASE_REPORT.md` |
 | REL-003 | Release candidate only when mandatory gates pass | P12 | `VERIFIED` | `node scripts/release-gate.mjs` → 42/42 mandatory gates pass; tag `v0.12.0-rc.1` |
 | REL-004 | Do not equate "it builds" with production readiness | P12 | `VERIFIED` | deployment status reported as *prepared and validated, not live*; six items listed as unverifiable in every environment available here |
+
+### Phase 12 follow-up (`v0.12.0-rc.2`) — the partials, closed
+
+| ID | Requirement | Phase | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| COM-005 | The account holder can obtain their own data as one document, without an operator assembling it | P12+ | `VERIFIED` | `GET /api/account/export` (`server/handlers/account-export.js`, `server/account-export.js`): membership-scoped SQL, `manifest.rows/limits/truncated/omitted`, `account.exported` audit row, 3/hour rate limit, `no-store` + attachment headers. `tests/account-export.test.ts` (11) proves scope by exporting two users and asserting neither document contains the other's workspace; co-members' e-mails are absent by test, not by convention |
+| COM-006 | No live sale can be attempted against a placeholder price id | P12+ | `VERIFIED` | `server/billing/prices.js`: `STRIPE_PRICE_<CODE>` overrides, `500 PRICE_CONFIG_INVALID` on a malformed value, `503 PRICE_NOT_CONFIGURED` in live mode for a `price_sandbox_*` id. Route-level test proves the refusal creates no checkout session and that an override changes what the provider is asked to sell. `npm run billing:check` audits the committed ids offline; `GET /api/admin/health` reports `billing.live_ready` |
+| COM-007 | The shipped language catalogue equals the engine's capability registry | P12+ | `VERIFIED` | `src/lib/languages.ts` now mirrors `server/translation-capabilities.json` exactly (Dutch/Turkish/Indonesian removed, Hinglish/Bengali/Tamil/Telugu added, Italian labelled voice-only); `tests/language-metadata.test.ts` asserts the equality, the voice-language coverage and the published matrix |
+| REL-004 | The hero's target-language count is derived, never a literal | P12+ | `VERIFIED` | `TARGET_LANGUAGE_COUNT` in `src/lib/languages.ts`; a test fails if `Landing.tsx` reintroduces a numeric fallback |
+| REL-005 | The billing audit runs as part of `npm run verify` | P12+ | `VERIFIED` | `package.json` `verify` includes `billing:check`; the script exits 1 on a committed non-sandbox id, a live mode with placeholders, or an unmatched `STRIPE_PRICE_*` variable |

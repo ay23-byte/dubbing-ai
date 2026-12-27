@@ -648,6 +648,55 @@ export interface WorkspaceSummary {
   role?: string;
 }
 
+/**
+ * Fetch the account export and hand it to the browser as a file.
+ *
+ * The filename comes from `Content-Disposition` when the server sets it (it does, dated), so a person who
+ * exports twice in a month gets two distinguishable files rather than `data (1).json`.
+ */
+export const ACCOUNT_EXPORT_PATH = '/api/account/export';
+
+export async function downloadAccountExport(): Promise<{ filename: string; truncated: boolean }> {
+  const token = await getAccessToken();
+  let response: Response;
+  try {
+    response = await fetch(ACCOUNT_EXPORT_PATH, {
+      headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server. Check your connection and try again.');
+  }
+
+  if (!response.ok) {
+    // Error bodies are the usual envelope; a rate limit or a suspended account lands here.
+    let code = 'EXPORT_FAILED';
+    let message = 'The export could not be produced.';
+    try {
+      const payload = (await response.json()) as { error?: { code?: string; message?: string } };
+      code = payload.error?.code ?? code;
+      message = payload.error?.message ?? message;
+    } catch {
+      // keep the defaults
+    }
+    throw new ApiError(response.status, code, message);
+  }
+
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = /filename="([^"]+)"/.exec(disposition);
+  const filename = match?.[1] ?? `dubverse-account-${new Date().toISOString().slice(0, 10)}.json`;
+  const text = await response.text();
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  return { filename, truncated: response.headers.get('x-export-truncated') === 'true' };
+}
+
 export const workspaceApi = {
   getWorkspaces: () => request<WorkspaceSummary[]>('/api/workspaces'),
   getMembers: (workspaceId?: string) =>
@@ -672,6 +721,11 @@ export const workspaceApi = {
       `/api/workspace/audit-logs?limit=${limit}` + (workspaceId ? `&workspace_id=${encodeURIComponent(workspaceId)}` : ''),
     ),
   getAccount: () => request<{ id: string; email: string | null; display_name: string | null }>('/api/account'),
+  /**
+   * Whole-account data export. This one call cannot go through `request()`: the response is a JSON document
+   * delivered as an attachment, and the browser needs the raw body plus the server's filename.
+   */
+  exportAccountData: () => downloadAccountExport(),
   getExports: (projectId: number | string) =>
     request<ExportRecord[]>(`/api/workspace/exports?project_id=${encodeURIComponent(String(projectId))}`),
 };
@@ -751,6 +805,13 @@ export interface OpsHealthPayload {
   spend: { last_24h_usd: number; total_usd: number };
   storage: { bytes: number; objects: number; media_bytes: number; artefacts_bytes: number };
   providers: Record<string, unknown>;
+  /** Commercial readiness; absent when the billing catalogue could not be read. */
+  billing?: {
+    mode: string;
+    live_ready: boolean;
+    placeholders: Array<{ kind: string; code: string; price_id: string; env: string }>;
+    required_variables: string[];
+  };
 }
 
 export interface OpsUsageRow {

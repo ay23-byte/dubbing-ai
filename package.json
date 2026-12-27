@@ -1,7 +1,7 @@
 {
   "name": "dubbing-ai",
   "private": true,
-  "version": "0.12.0-rc.1",
+  "version": "0.12.0-rc.2",
   "type": "module",
   "description": "AI video dubbing SaaS \u2014 genuine transcription, translation, voice synthesis and video re-rendering.",
   "engines": {
@@ -19,7 +19,7 @@
     "containers:check": "node scripts/validate-containers.mjs",
     "licenses": "node scripts/license-inventory.mjs",
     "licenses:check": "node scripts/license-inventory.mjs --check",
-    "verify": "npm run typecheck && npm run lint:gate && npm test && npm run licenses:check && npm run deploy:check && npm run build",
+    "verify": "npm run typecheck && npm run lint:gate && npm test && npm run licenses:check && npm run deploy:check && npm run billing:check && npm run build",
     "preview": "vite preview",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:migrate:postgres": "node scripts/db-migrate.mjs --target=postgres",
@@ -29,7 +29,8 @@
     "serve:api": "node scripts/serve-api.mjs",
     "db:backup": "node scripts/db-backup.mjs",
     "db:restore": "node scripts/db-restore.mjs",
-    "release:gate": "node scripts/release-gate.mjs"
+    "release:gate": "node scripts/release-gate.mjs",
+    "billing:check": "node scripts/check-billing-config.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.99.1",

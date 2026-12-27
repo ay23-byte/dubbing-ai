@@ -4,12 +4,13 @@ AI video dubbing platform: upload a video, get it spoken in another language whi
 speaker's voice, the timing of the original delivery, and the background audio, with synchronised
 subtitles.
 
-> **Status: release candidate `v0.12.0-rc.1`.** The pipeline is real end to end: uploads validated by
+> **Status: release candidate `v0.12.0-rc.2`.** The pipeline is real end to end: uploads validated by
 > their bytes, a durable queue with leases and dead letters, PocketSphinx/faster-whisper recognition,
 > local NLLB translation, Kokoro synthesis, FFmpeg rendering with seven verification gates, a
 > browser-tested studio, and server-side entitlements over a sandbox billing provider. Phase 11 measured it
 > on real media (30 case-executions, thresholds registered before the runs); Phase 12 prepared and validated
-> the production deployment, added the observability to run it, and audited the whole thing.
+> the production deployment, added the observability to run it, and audited the whole thing; the rc.2 follow-up
+> closed the audit's three partials (account export, configurable Stripe price ids, the language catalogue).
 >
 > **What is verified:** English (US) dubbing passes every pre-registered threshold (WER 0.315, TTS lexical
 > CER 0.019, RTF 1.06–1.32, all render gates). Noisy audio passes (WER 0.382). Multi-speaker (WER 0.538,
@@ -74,7 +75,7 @@ for sign-in. Startup fails closed with `CONFIG_INVALID` rather than serving with
 | Persistence | Supabase Postgres (or any managed Postgres) + private object storage; 13 checksummed migrations with RLS |
 | Pipeline | Long-running Python worker: ingest, ASR, translation, TTS, render, seven gates — claimed from a durable Postgres queue, never run in a request |
 | Observability | Prometheus `/metrics` on the worker, `/api/admin/health` + a console, 9 alert rules, structured JSON logs |
-| Tests | Vitest (380), pytest (505), Playwright (14 specs), an acceptance harness with pre-registered thresholds |
+| Tests | Vitest (420), pytest (505), Playwright (14 specs), an acceptance harness with pre-registered thresholds |
 | CI/CD | GitHub Actions: CI (typecheck, lint ratchet, tests, worker suite, browser suite, docker validation) and a gated deploy pipeline (`gate → build → migrate → deploy → smoke`) |
 
 ## Repository layout

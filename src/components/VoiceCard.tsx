@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, BadgeCheck, Play, ShieldCheck, Square, Star } from 'lucide-react';
 import type { Voice } from '../lib/api';
-import { BCP47, LANGUAGE_META } from '../lib/languages';
+import { BCP47, LANGUAGE_META, VOICE_ONLY_LANGUAGE_META } from '../lib/languages';
 import { speakBrowserPreview, stopBrowserPreview } from '../lib/preview';
 
 interface Props { voice: Voice; onUse?: (v: Voice) => void; }
@@ -13,7 +13,7 @@ function formatUses(n: number): string {
 
 export default function VoiceCard({ voice, onUse }: Props) {
   const [playing, setPlaying] = useState(false);
-  const meta = LANGUAGE_META[voice.language_code];
+  const meta = LANGUAGE_META[voice.language_code] ?? VOICE_ONLY_LANGUAGE_META[voice.language_code];
   const initials = voice.name.split(' ').map((w) => w[0]).slice(0, 2).join('');
 
   useEffect(() => () => { if (playing) stopBrowserPreview(); }, [playing]);

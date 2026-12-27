@@ -459,9 +459,19 @@ implicit admin). `health` returns the operational snapshot the console renders:
   "workers": { "registered": 2, "live": 2, "stale": 0, "by_pool": { "cpu": 1, "gpu": 1 }, "detail": [ … ] },
   "spend": { "last_24h_usd": 0.125, "total_usd": 1.5 },
   "storage": { "bytes": 1048576, "objects": 7, "media_bytes": 1048576, "artefacts_bytes": 0 },
-  "providers": { "configured": { … }, "missing": [], "note": "Configuration only. …", "spend_cap_usd": 25 }
+  "providers": { "configured": { … }, "missing": [], "note": "Configuration only. …", "spend_cap_usd": 25 },
+  "billing": {
+    "mode": "sandbox",
+    "live_ready": false,
+    "placeholders": [{ "kind": "plan", "code": "creator", "price_id": "price_sandbox_creator_monthly", "env": "STRIPE_PRICE_CREATOR" }],
+    "required_variables": ["STRIPE_PRICE_CREATOR", "STRIPE_PRICE_PROFESSIONAL", "STRIPE_PRICE_BUSINESS", "STRIPE_PRICE_PACK_60", "STRIPE_PRICE_PACK_200"]
+  }
 }
 ```
+
+`billing` is the commercial counterpart of the provider block: `live_ready` is false while any sellable item
+still carries a `price_sandbox_*` id, and `required_variables` names the environment variables that would fix
+it. It is omitted when the catalogue cannot be read — absence is reported as absence, not as "fine".
 
 `usage` returns the last 24 hours grouped by `kind` and `provider`. Both are read-only: redriving a job is a
 separate, explicit action. `503 FEATURE_NOT_CONFIGURED` when the API has no database rather than a body full of
@@ -469,6 +479,20 @@ zeros, because a fake zero is a lie an alert will believe.
 
 The worker exposes the same facts for scrapers at `GET :8081/metrics` (Prometheus text, 0.0.4). A scrape that
 cannot read the database answers `503` with `dubverse_metrics_unavailable 1`.
+
+### `GET /api/account/export` (P12 follow-up)
+
+The account holder's whole account as one JSON document: `format: "dubverse-account-export/1"`,
+`generated_at`, `account`, `workspaces`, `projects`, `media_assets`, `jobs`, `transcripts`, `translations`,
+`subtitles`, `voices`, `voice_consents`, `subscriptions`, `invoices`, `credit_ledger`, `usage_events`,
+`audit_trail`, and a `manifest` of `row_counts`, `limits`, `truncated` and `omitted`.
+
+Scope is the caller's workspace membership, taken from the token and from a subquery on
+`workspace_members` — there is no parameter that names another user. Responses carry
+`Content-Disposition: attachment; filename="dubverse-account-YYYY-MM-DD.json"`,
+`Cache-Control: no-store`, `X-Export-Format` and `X-Export-Truncated`. Rate limited to 3 per hour per user
+(`429 RATE_LIMITED`), audited as `account.exported` with the row counts, and `401`/`403` for a token whose
+profile is not `active` (a deletion request stops exports).
 
 ### Quota errors
 

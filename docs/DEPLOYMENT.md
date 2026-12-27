@@ -90,7 +90,8 @@ Copy `deploy/production/.env.production.example` and fill it in. The variables t
 | `PROVIDER_API_KEY_*` | only for hosted providers | the capability probe reports the provider unavailable |
 | `MONTHLY_SPEND_CAP_USD` | recommended | `0` means **no cap**; the console shows which is in force |
 | `PLATFORM_ADMIN_EMAILS` | recommended | `/api/admin/*` answers 403 to everyone |
-| `BILLING_MODE`, `BILLING_LIVE_APPROVED`, `STRIPE_*` | for billing | billing UI shows "not configured"; `live` additionally needs explicit approval |
+| `BILLING_MODE`, `BILLING_LIVE_APPROVED`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | for billing | billing UI shows "not configured"; `live` additionally needs explicit approval |
+| `STRIPE_PRICE_CREATOR`, `STRIPE_PRICE_PROFESSIONAL`, `STRIPE_PRICE_BUSINESS`, `STRIPE_PRICE_PACK_60`, `STRIPE_PRICE_PACK_200` | price ids, one per sellable code | without them the catalogue keeps its `price_sandbox_*` seeds; `live` refuses to sell those (`503 PRICE_NOT_CONFIGURED`) |
 | `DUBVERSE_MODEL_DIR` | for local models | readiness fails with the missing path |
 
 Rules that the code enforces rather than documents:
@@ -198,7 +199,7 @@ Verified in this repository (reproducible commands):
 |---|---|
 | Every deployment file parses and satisfies 126 structural checks | `node scripts/validate-deploy.mjs` — 126 checks, 0 problems; also a CI test (`tests/deploy-plan.test.ts`) |
 | The production API server starts, serves health, refuses a non-production `NODE_ENV`, and shuts down cleanly on SIGTERM | `tests/api-server.test.ts` |
-| All 50 route modules load under production dependencies | `node scripts/serve-api.mjs --check` |
+| All 51 route modules load under production dependencies | `node scripts/serve-api.mjs --check` |
 | Logical backup → restore → verify, including refusal of a tampered dump | `tests/backup-restore.test.ts` (5 cases) |
 | The smoke test fails when jobs are queued with no live worker | `tests/deploy-plan.test.ts` |
 | Worker `/metrics` renders valid Prometheus text and reports 503 rather than a fake zero | `worker/tests/test_observability.py` (9 cases) |
@@ -223,3 +224,16 @@ deployment sizing: the local engines cost **$0 in provider fees** per minute; th
 measured real-time factor of 1.06–1.40 (Phase 11), one dubbed minute consumes 1.1–1.4 minutes of worker
 time. A 2 vCPU / 4 GB worker running at $0.09/hour therefore costs roughly **$0.002 per dubbed minute** plus
 storage. Hosted providers change that entirely — set `MONTHLY_SPEND_CAP_USD` before you enable one.
+
+## Billing price ids
+
+The repository ships sandbox price ids, because a price id belongs to a Stripe account rather than to the code.
+Before flipping `BILLING_MODE=live`, set one variable per sellable code (see `docs/PRICING_MODEL.md` §8) and run:
+
+```bash
+node scripts/check-billing-config.mjs          # what is configured, what is still a placeholder
+BILLING_MODE=live node scripts/check-billing-config.mjs   # fails while any placeholder remains
+```
+
+`GET /api/admin/health` reports the same thing as `billing.live_ready`; the console's providers card shows
+"sandbox price ids remaining" until the last one is replaced.

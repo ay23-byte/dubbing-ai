@@ -16,7 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { api, type Language, type Plan, type Voice } from '../lib/api';
-import { LANGUAGE_META } from '../lib/languages';
+import { LANGUAGE_META, TARGET_LANGUAGE_COUNT } from '../lib/languages';
 import { PIPELINE_STAGES } from '../lib/pipeline';
 import { useSession } from '../contexts/session-context';
 import VoiceCard from '../components/VoiceCard';
@@ -80,7 +80,7 @@ export default function Landing() {
         <div className='relative mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-2 lg:pt-20'>
           <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
             <div className='inline-flex items-center gap-2 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/10 px-3.5 py-1.5 text-xs font-semibold text-fuchsia-200'>
-              <Sparkles className='h-3.5 w-3.5' /> {targetLanguages.length || 12} target languages · English verified end to end
+              <Sparkles className='h-3.5 w-3.5' /> {TARGET_LANGUAGE_COUNT} target languages · English verified end to end
             </div>
             <h1 className='mt-5 font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.4rem]'>
               One English video.<br />
@@ -100,7 +100,7 @@ export default function Landing() {
               </button>
             </div>
             <dl className='mt-8 flex items-center gap-6 text-sm'>
-              <div><dt className='text-xs text-slate-400'>Target languages</dt><dd className='font-display text-xl font-bold text-white'>{targetLanguages.length || 12}</dd></div>
+              <div><dt className='text-xs text-slate-400'>Target languages</dt><dd className='font-display text-xl font-bold text-white'>{TARGET_LANGUAGE_COUNT}</dd></div>
               <div className='h-9 w-px bg-white/10' />
               <div><dt className='text-xs text-slate-400'>Billing unit</dt><dd className='font-display text-xl font-bold text-white'>1 min</dd></div>
               <div className='h-9 w-px bg-white/10' />
@@ -166,7 +166,7 @@ export default function Landing() {
       <section className='mx-auto max-w-7xl px-4 py-20 sm:px-6'>
         <div className='flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end'>
           <div>
-            <p className='flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-cyan-300'><Globe className='h-4 w-4' /> {targetLanguages.length || 12} dubbing targets</p>
+            <p className='flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-cyan-300'><Globe className='h-4 w-4' /> {TARGET_LANGUAGE_COUNT} dubbing targets</p>
             <h2 className='mt-2 font-display text-3xl font-bold text-white sm:text-4xl'>Speak your viewer’s first language</h2>
           </div>
           <button onClick={() => navigate('/studio')} className='flex items-center gap-1.5 text-sm font-semibold text-fuchsia-300 hover:text-fuchsia-200'>Open the studio <ArrowRight className='h-4 w-4' /></button>
@@ -245,7 +245,7 @@ export default function Landing() {
               'Multi-speaker audio is a weakness: number recall 0.50 and name recall 0.67 against a 0.80 threshold.',
               'Dense educational narration fails the word-error threshold (0.676 against 0.60).',
               'There is no lip-sync or face re-animation, and no self-service voice cloning.',
-              'A full-account data export archive is not implemented; project data and media are individually exportable.',
+              'There is no scheduled retention purge: deleting a project flags it immediately, and object storage is emptied by an operator after 30 days.',
             ].map((item) => (
               <li key={item} className='flex items-start gap-2 rounded-xl border border-white/5 bg-white/[0.02] p-3'>
                 <span className='mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300' /> {item}

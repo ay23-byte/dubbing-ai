@@ -183,6 +183,21 @@ export default function AdminHealthPage() {
               <p className='mt-3 text-xs text-slate-400'>
                 Spend cap: {health.providers.spend_cap_configured ? formatUsd(Number(health.providers.spend_cap_usd)) : 'not set (no cap)'}
               </p>
+              {health.billing ? (
+                <div className='mt-3 border-t border-white/5 pt-3 text-xs' data-testid='billing-readiness'>
+                  <p className='flex items-center justify-between text-slate-400'>
+                    <span>Billing ({health.billing.mode})</span>
+                    <span className={health.billing.live_ready ? 'text-emerald-300' : 'text-amber-300'}>
+                      {health.billing.live_ready
+                        ? 'every item has a real price id'
+                        : `${health.billing.placeholders.length} sandbox price id${health.billing.placeholders.length === 1 ? '' : 's'} remaining`}
+                    </span>
+                  </p>
+                  {health.billing.required_variables.length > 0 ? (
+                    <p className='mt-1 font-mono text-[11px] text-slate-500'>{health.billing.required_variables.join(', ')}</p>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           </section>
 

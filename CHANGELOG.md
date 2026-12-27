@@ -1,12 +1,78 @@
 # Changelog
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/); the release
-candidate in this file is `v0.12.0-rc.1`, produced by Phase 12.
+candidate in this file is `v0.12.0-rc.2`, produced by Phase 12 and its follow-up.
 
 The rule for this file: **a version is only listed as released when the release gate passed for it**, and a
 number that was measured is written as a number. Where something is unverified, it says so.
 
 ---
+
+## [v0.12.0-rc.2] — 2026-12-27 — release candidate (follow-up)
+
+Closes the three gaps the Phase 12 audit listed as partial, and one more the new tests found.
+
+### Added — whole-account data export
+
+- **`GET /api/account/export`** returns the caller's whole account as one JSON document
+  (`dubverse-account-export/1`): profile, workspaces and roles, projects, media listing, jobs, transcripts,
+  translations, subtitles, owned voices and consents, subscriptions, invoices, credit ledger, usage and the
+  caller's own audit trail. Scope is workspace membership, derived in SQL from `workspace_members` with the
+  caller's id as the only parameter — there is no request field that names another user.
+- **Honest manifest.** `manifest.row_counts`, `manifest.limits`, `manifest.truncated` and `manifest.omitted`
+  state what was included, what hit a cap, and what was left out and why (co-members' identities, media bytes,
+  job payloads, anti-abuse records). `X-Export-Truncated` carries the same fact as a header.
+- **Operational behaviour.** `Content-Disposition: attachment`, `Cache-Control: no-store`, three exports per
+  hour per user, audited as `account.exported` with row counts; a profile that has requested deletion is refused.
+- **Console.** Settings → Account → *Download my data*, with a busy state and an explicit message when the
+  document was capped.
+- **Tests:** 11 against the real migrations (scope, co-member privacy, manifests, audit, 429, truncation) and 6
+  in the browser helper (filename from `Content-Disposition`, truncation, error codes, no download on failure).
+
+### Added — Stripe price ids are configurable, and placeholders cannot be sold live
+
+- **`server/billing/prices.js`** is the single resolution point for price ids: `STRIPE_PRICE_<CODE>` overrides
+  the seeded row, a malformed value is a `500 PRICE_CONFIG_INVALID` instead of a silent fallback, and
+  `BILLING_MODE=live` refuses to create a checkout for an item still on a `price_sandbox_*` id
+  (`503 PRICE_NOT_CONFIGURED`, naming the variable). The webhook reads the same resolved catalogue, so a
+  checkout and its `invoice.paid` event cannot disagree.
+- **`npm run billing:check`** (offline, part of `npm run verify`) prints every item and its source, and fails
+  when a real price id is committed to git, when live mode still has placeholders, or when a `STRIPE_PRICE_*`
+  variable matches no code.
+- **`GET /api/admin/health`** gained `billing: { mode, live_ready, placeholders, required_variables }`, rendered
+  on the console's providers card.
+- **Docs:** `docs/PRICING_MODEL.md` §8, `docs/DEPLOYMENT.md` (variables + audit command),
+  `deploy/production/.env.production.example` (five variables, with the reason they are not committed).
+- **Tests:** 15 unit tests for resolution, refusal and the audit; 2 route-level cases proving a live checkout of
+  a placeholder answers 503 and that an override actually changes what is sent to the provider.
+
+### Fixed — the language catalogue disagreed with the engine
+
+- `src/lib/languages.ts` offered Dutch, Turkish and Indonesian, which no engine implements, and was missing
+  Hinglish, Bengali, Tamil and Telugu, which are implemented. It now equals the generated capability registry
+  (`server/translation-capabilities.json`), and `tests/language-metadata.test.ts` asserts that equality.
+- Italian is labelled **voice-only**: the voice library can speak it, the translation registry cannot produce it,
+  so it is not a dubbing target (`VOICE_ONLY_LANGUAGE_META`, and the card shows a name instead of a bare `it`).
+- The landing page's target-language count is now derived (`TARGET_LANGUAGE_COUNT`, 12) instead of
+  `targetLanguages.length || 12`, so the first paint cannot state a number the catalogue does not support.
+- `docs/SUPPORTED_LANGUAGES.md` states the two matrices explicitly (13 translation languages, 9 voice languages,
+  12 dubbing targets) and marks Italian as voice-only.
+
+### Changed
+
+- `npm run verify` now also runs `npm run billing:check`.
+- Route surface: 51 modules (was 50).
+
+### Verified
+
+| Check | Result |
+| --- | --- |
+| `npm run verify` (typecheck, lint gate, tests, licences, deploy plan, billing audit, build) | PASS |
+| Vitest | **420 passed in 35 files** (was 380 in 32) |
+| Worker pytest | 505 passed, 1 skipped |
+| `node scripts/validate-deploy.mjs` | 126 checks, 0 problems |
+| `node scripts/serve-api.mjs --check` | 51 route modules |
+| `node scripts/release-gate.mjs` | 42/42 gates, READY for `0.12.0-rc.2` |
 
 ## [v0.12.0-rc.1] — 2026-12-26 — release candidate
 
@@ -23,7 +89,7 @@ Production deployment preparation, observability and the final release-readiness
   the workers unreachable from anything but Prometheus.
 - **Production API image** (`Dockerfile.api.prod`): production dependencies only, non-root, healthcheck, and a
   new production entrypoint `scripts/serve-api.mjs` with request timeouts, graceful shutdown and a startup
-  route self-test (`--check` loads all 50 route modules).
+  route self-test (`--check` loads all 50 route modules at that tag).
 - **TLS edge** (`deploy/nginx-tls.conf`): HTTP→HTTPS 308, TLS 1.2+, HSTS, CSP and the rest of the security
   headers, same-origin `/api` proxying, 2 GB body cap, rate limiting.
 - **Deployment workflow** (`.github/workflows/deploy.yml`): `gate → build → migrate → deploy → smoke`, per

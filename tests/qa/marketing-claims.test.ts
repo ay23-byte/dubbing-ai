@@ -33,10 +33,13 @@ describe('claims that must not come back', () => {
     expect(landing).not.toMatch(/the twelve languages listed on this page/i);
   });
 
-  it('does not promise a full-account data export', () => {
+  it('does not promise an instant one-click account archive', () => {
+    // An account export exists (GET /api/account/export) but it is a JSON download assembled on demand,
+    // not a one-click archive of every file. The copy must not oversell it in either direction.
     for (const [name, source] of Object.entries(surfaces)) {
       expect(source, name).not.toMatch(/download all your data|export everything in one click/i);
     }
+    expect(landing).not.toMatch(/full-account data export archive is not implemented/i);
   });
 
   it('does not advertise lip-sync or self-service cloning as available', () => {

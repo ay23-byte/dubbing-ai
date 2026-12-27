@@ -102,3 +102,38 @@ Prices live in a migration, not in the UI. Change `db/migrations/0013_billing_co
 it, and the catalogue endpoint serves the new value; `tests/billing-sandbox.test.ts` asserts the UI renders
 the catalogue it is given. A price that exists only in a React component is a price the billing system will
 disagree with.
+
+## 8. Price ids: the one thing the repository cannot ship
+
+A price *amount* is a business decision and lives in a migration. A price *id* is a fact about a specific Stripe
+account — `price_1Q…` — and therefore cannot be committed: a sandbox account's ids are meaningless in a live
+account, and a live account's ids are not a thing to publish in git. The migration seeds honest placeholders
+(`price_sandbox_creator_monthly`, …) that only the sandbox provider accepts.
+
+An operator closes the gap with environment variables, one per sellable code:
+
+| Code | Variable |
+|---|---|
+| `creator` | `STRIPE_PRICE_CREATOR` |
+| `professional` | `STRIPE_PRICE_PROFESSIONAL` |
+| `business` | `STRIPE_PRICE_BUSINESS` |
+| `pack_60` | `STRIPE_PRICE_PACK_60` |
+| `pack_200` | `STRIPE_PRICE_PACK_200` |
+
+The name is derived (`STRIPE_PRICE_` + the code, upper-cased, non-alphanumerics as underscores), and it is
+resolved in exactly one place (`server/billing/prices.js`), which both the checkout route and the
+`invoice.paid` webhook read — so a checkout and the event that follows it cannot disagree about which plan was
+bought. Consequences worth knowing:
+
+* **A malformed override fails closed.** `STRIPE_PRICE_CREATOR=creator-monthly` is a `500 PRICE_CONFIG_INVALID`,
+  not a silent fallback to the sandbox id, because a silent fallback is how a live deployment sells nothing.
+* **Live mode refuses placeholders.** With `BILLING_MODE=live`, any item still on a `price_sandbox_*` id answers
+  `503 PRICE_NOT_CONFIGURED` with the variable name in the message. No Stripe session is created.
+* **The audit is data.** `npm run billing:check` (offline, part of `npm run verify`) prints every item and its
+  source, fails if a non-sandbox id has been committed, fails if `BILLING_MODE=live` with placeholders remain,
+  and fails on a `STRIPE_PRICE_*` variable that matches no code. `GET /api/admin/health` carries the same
+  answer as `billing.live_ready` + `billing.required_variables`, and the console shows it on the providers card.
+
+What is still an operator's job, and cannot be tested here: creating the five products in the live Stripe
+account, setting the five variables, and taking one real payment. `docs/PHASE_12_RELEASE_REPORT.md` §3 keeps
+that as `PARTIAL` until someone does it.

@@ -111,6 +111,38 @@ monitor (`/api/admin/usage`, 24-hour window by kind and provider).
 * The cap is enforced when a job is accepted; it does not stop a job already running.
 * `ProviderSpendSurge` (> $5/hour) exists because a retry loop can burn a month's budget in an afternoon.
 
+## Billing will not sell
+
+A customer cannot check out, or the console says `sandbox price id(s) remaining`.
+
+1. Open `/admin/health` and read `billing`: `live_ready`, `placeholders` and `required_variables`. The
+   variables named are exactly the ones to set.
+2. Run `node scripts/check-billing-config.mjs` on the host (offline; no database needed). It prints every item,
+   its resolved price id and where that id came from — `env` or the migration seed.
+3. With `BILLING_MODE=live` and a placeholder still in place, checkout answers `503 PRICE_NOT_CONFIGURED` and
+   creates **no** session. That is the guard working, not an outage: set `STRIPE_PRICE_<CODE>` to the dashboard's
+   `price_…` id and restart the API.
+4. A `500 PRICE_CONFIG_INVALID` names the variable whose value is not a price id (a product id, a typo, a
+   truncated paste). Fix the value; do not "work around" it.
+
+Setting `BILLING_MODE=live` also requires `BILLING_LIVE_APPROVED=true` and a configured webhook secret; the
+configuration is validated per request, so a half-configured deployment fails loudly rather than charging nobody.
+
+## A data-subject export request
+
+`GET /api/account/export` is self-service and needs no operator. If someone asks you to produce it for them, do
+not: the endpoint is scoped to the caller's token by design, and an operator-side copy is a database read under
+audit, not a product feature.
+
+* The export writes an `account.exported` audit row with the row counts — that is your evidence that it was
+  served, when, and how much it contained.
+* Three exports per hour per user; a fourth answers `429 RATE_LIMITED`. If the person is in a hurry, they can
+  wait, or you can tell them the exact figure in `manifest.row_counts` from the audit row.
+* `X-Export-Truncated: true` means a collection hit its cap and the document is partial. Say so rather than
+  implying completeness; the caps are listed in `manifest.limits`.
+* A profile with a pending deletion request is refused. Do not re-enable it to satisfy an export request:
+  deletion and access are the same right, exercised in that order.
+
 ## Storage
 
 `dubverse_storage_bytes` counts live `media_assets` rows — the same source of truth retention uses.

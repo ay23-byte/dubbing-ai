@@ -15,6 +15,7 @@
  */
 import { z } from 'zod';
 import { forbidden, notConfigured } from '../http.js';
+import { priceReport } from '../billing/prices.js';
 
 const healthResponse = z.object({
   as_of: z.string(),
@@ -49,6 +50,15 @@ const healthResponse = z.object({
     artefacts_bytes: z.number(),
   }),
   providers: z.record(z.string(), z.unknown()),
+  // Present only when the billing catalogue is readable. Absence is reported as absence, not as "fine".
+  billing: z
+    .object({
+      mode: z.string(),
+      live_ready: z.boolean(),
+      placeholders: z.array(z.object({ kind: z.string(), code: z.string(), price_id: z.string(), env: z.string() })),
+      required_variables: z.array(z.string()),
+    })
+    .optional(),
 });
 
 function requirePlatformAdmin(ctx) {
@@ -91,6 +101,28 @@ function providerStatus(ctx) {
   };
 }
 
+/**
+ * Commercial readiness, as data: how many sellable items still carry a sandbox price id, and which
+ * environment variable would fix each one. A deployment in `live` mode with placeholders cannot take money
+ * honestly, and that is something an operator should see on the page they open first.
+ */
+async function billingStatus(data, ctx) {
+  if (!data.billing?.catalogue) return undefined;
+  try {
+    const catalogue = await data.billing.catalogue();
+    const report = priceReport(catalogue, { billingMode: ctx.config.billingMode ?? 'off' });
+    return {
+      mode: report.mode,
+      live_ready: report.live_ready,
+      placeholders: report.placeholders,
+      required_variables: report.required_variables,
+    };
+  } catch {
+    // A catalogue read failure is reported by the rest of the payload; it must not turn health into a 500.
+    return undefined;
+  }
+}
+
 export const adminHealthRoute = {
   methods: ['GET'],
   response: healthResponse,
@@ -98,6 +130,8 @@ export const adminHealthRoute = {
     requirePlatformAdmin(ctx);
     const data = store(ctx);
     const body = await data.ops.health({ providerStatus: async () => providerStatus(ctx) });
+    const billing = await billingStatus(data, ctx);
+    if (billing) body.billing = billing;
     ctx.log.info('ops.health_read', {
       queued: body.jobs.queued,
       running: body.jobs.running,

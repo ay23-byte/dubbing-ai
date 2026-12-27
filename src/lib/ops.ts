@@ -23,6 +23,13 @@ export interface OpsHealth {
   spend: { last_24h_usd: number; total_usd: number };
   storage: { bytes: number; objects: number; media_bytes: number; artefacts_bytes: number };
   providers: Record<string, unknown>;
+  /** Commercial readiness: absent when the catalogue could not be read. */
+  billing?: {
+    mode: string;
+    live_ready: boolean;
+    placeholders: Array<{ kind: string; code: string; price_id: string; env: string }>;
+    required_variables: string[];
+  };
 }
 
 export type Verdict = 'ok' | 'degraded' | 'critical' | 'unknown';

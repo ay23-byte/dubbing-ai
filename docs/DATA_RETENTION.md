@@ -67,7 +67,7 @@ accident" can be helped inside the window, and cannot after it.
 
 | Request | Supported | How |
 |---|---|---|
-| Access / portability | **partial** | `GET /api/account` (profile), project JSON per project, media via signed links. A single full-account export archive is **not** implemented; do not claim it is. |
+| Access / portability | **yes** | `GET /api/account/export` returns one JSON document: profile, workspaces and roles, projects, media listing, jobs, transcripts, translations, subtitles, owned voices and consents, invoices, credit ledger, usage and the caller's own audit trail. Capped per collection (1 000 projects, 5 000 segments, …) and `manifest.truncated` says when a cap was hit. Media bytes are listed by storage key rather than inlined; co-members' identities are excluded by design and the manifest says so. Rate limited to 3 per hour and audited as `account.exported`. |
 | Erasure | yes | `DELETE /api/account` as above, with the exceptions listed |
 | Rectification | yes | `PATCH /api/account`, editable transcript/translation |
 | Restriction of processing | no | not implemented; a workspace can be emptied instead |

@@ -188,7 +188,7 @@ test). A `VERIFIED` row names the artefact; "it deploys" is never asserted witho
 | COM-02 | Languages described by verification status, not catalogue size | DOC | `docs/SUPPORTED_LANGUAGES.md` | VERIFIED |
 | COM-03 | Price shown equals price enforced | CODE | `tests/billing-*.test.ts` (catalogue-driven UI) | VERIFIED |
 | COM-04 | Unit economics verified against an invoice | — | no hosted provider account or invoice | BLOCKED |
-| COM-05 | Full-account data export | — | not implemented; project-level export + profile export exist | PARTIAL |
+| COM-05 | Full-account data export | `GET /api/account/export` returns the caller's whole account as one document, membership-scoped, capped with a manifest, audited and rate limited; Settings → Account → Download my data | `tests/account-export.test.ts` (11), `tests/frontend/account-export.test.ts` (6) | PASS |
 | REL-01 | Every requirement has a status and an artefact | DOC | `docs/PHASE_12_RELEASE_REPORT.md` §2–§4 | VERIFIED |
 | REL-02 | Release gate is enforceable in CI | CODE | `scripts/release-gate.mjs` (42 mandatory gates), run in `deploy.yml` and locally | VERIFIED |
 

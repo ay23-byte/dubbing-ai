@@ -96,9 +96,12 @@ refund is a row with a reason, and a cancelled or failed render is refunded auto
 
 ## 7. Your data
 
-* **Export**: `GET /api/account` returns your profile; project data is downloadable as JSON per project, and
-  rendered media is downloadable through signed links. A full-account export is on the roadmap and is not
-  claimed here.
+* **Export**: **Settings → Account → Download my data** fetches a single JSON document covering your profile, your
+  workspaces and roles, projects, media listing, transcripts, translations, subtitles, owned voices, invoices,
+  credit history and your own audit trail. It downloads as `dubverse-account-YYYY-MM-DD.json`. Two details worth
+  knowing: media **files** are listed by storage key (download them individually with signed links), and other
+  members' names/e-mail addresses are deliberately excluded. Three exports per hour; if a collection hit its cap,
+  the response header and `manifest.truncated` say so rather than the document quietly ending early.
 * **Delete**: `DELETE /api/account` requests deletion. Workspaces are removed, memberships revoked, media
   flagged, and the retention worker purges objects after the 30-day window described in
   `docs/DATA_RETENTION.md`. Deletion stops your sessions immediately.

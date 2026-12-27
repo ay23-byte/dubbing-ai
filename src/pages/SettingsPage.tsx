@@ -40,6 +40,7 @@ function describe(error: unknown): string {
 }
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+
   return (
     <section aria-label={title} className='space-y-4'>
       <h2 className='font-display text-xl font-bold text-white'>{title}</h2>
@@ -78,6 +79,9 @@ function Skeleton({ rows = 3 }: { rows?: number }) {
 export default function SettingsPage() {
   const [panel, setPanel] = useState<Panel>('account');
   const [account, setAccount] = useState<{ id: string; email: string | null; display_name: string | null } | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [exportFailed, setExportFailed] = useState(false);
   const [members, setMembers] = useState<Member[] | null>(null);
   const [invites, setInvites] = useState<Invite[] | null>(null);
   const [audit, setAudit] = useState<AuditEntry[] | null>(null);
@@ -179,6 +183,29 @@ export default function SettingsPage() {
     }
   };
 
+  /**
+   * The export is produced server-side and delivered as a file. This handler exists only to give the button a
+   * busy state and an honest outcome message — including the case where the document was truncated.
+   */
+  const onExport = useCallback(async () => {
+    setExporting(true);
+    setExportStatus(null);
+    setExportFailed(false);
+    try {
+      const { filename, truncated } = await workspaceApi.exportAccountData();
+      setExportStatus(
+        truncated
+          ? `${filename} downloaded. One or more collections hit the export cap, so this document is partial — see manifest.truncated.`
+          : `${filename} downloaded.`,
+      );
+    } catch (error) {
+      setExportFailed(true);
+      setExportStatus(describe(error));
+    } finally {
+      setExporting(false);
+    }
+  }, []);
+
   return (
     <div className='mx-auto max-w-6xl px-4 py-10 text-slate-200'>
       <header className='mb-6 flex flex-wrap items-end justify-between gap-3'>
@@ -244,6 +271,35 @@ export default function SettingsPage() {
             ) : (
               <Empty>No account record is available for this session.</Empty>
             )}
+            <div className='rounded-2xl border border-white/10 bg-white/[0.02] p-4' data-testid='export-account-data'>
+              <div className='flex flex-wrap items-center justify-between gap-3'>
+                <div>
+                  <p className='text-sm font-semibold text-white'>Download my data</p>
+                  <p className='mt-1 max-w-xl text-xs text-slate-400'>
+                    One JSON document with your profile, the workspaces you belong to, their projects, media
+                    listing, transcripts, subtitles, jobs, invoices, credit history and your own audit trail.
+                    Media files are listed with their storage keys rather than inlined; other members&apos;
+                    names and e-mail addresses are not included.
+                  </p>
+                </div>
+                <button
+                  type='button'
+                  onClick={onExport}
+                  disabled={exporting}
+                  className='rounded-xl bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/15 disabled:opacity-50'
+                >
+                  {exporting ? 'Preparing…' : 'Download JSON'}
+                </button>
+              </div>
+              {exportStatus ? (
+                <p
+                  role='status'
+                  className={'mt-3 text-xs ' + (exportFailed ? 'text-rose-300' : 'text-emerald-300')}
+                >
+                  {exportStatus}
+                </p>
+              ) : null}
+            </div>
             <p className='text-xs text-slate-500'>
               Password, e-mail change and two-factor settings are handled by the identity provider; this page never
               pretends to change them locally.

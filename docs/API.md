@@ -100,6 +100,29 @@ position rather than a rejection.
 to e-mails in `PLATFORM_ADMIN_EMAILS`. An empty list means nobody — there is no "first user becomes admin"
 fallback. These are read-only; nothing in the admin surface mutates a job.
 
+## Your own data: `GET /api/account/export`
+
+One authenticated request returns everything your account holds, as a JSON document delivered with
+`Content-Disposition: attachment` and `Cache-Control: no-store`:
+
+```bash
+curl -s "$BASE/api/account/export" -H "Authorization: Bearer $TOKEN" \
+  -D /tmp/headers.txt -o dubverse-account.json
+grep -i 'x-export-truncated' /tmp/headers.txt   # true when a collection hit its cap
+jq '.manifest.row_counts' dubverse-account.json
+```
+
+What is inside: `account`, `workspaces` (id, name, slug, your role, join date), `projects`, `media_assets`
+(bucket and object key — the bytes stay in storage), `jobs` (public state only), `transcripts`, `translations`,
+`subtitles`, `voices` you own, `voice_consents`, `subscriptions`, `invoices`, `credit_ledger`, `usage_events`
+and your own `audit_trail`. What is not, and why, is in `manifest.omitted` — co-members' identities, media
+bytes, job payloads and anti-abuse records.
+
+Limits: three exports per hour per user, audited as `account.exported`; caps per collection (1 000 projects,
+2 000 media assets, 5 000 transcript/translation/subtitle rows, 2 000 ledger and usage rows). A capped
+collection is reported in `manifest.truncated` and in the `X-Export-Truncated` response header, never by
+silently returning fewer rows.
+
 ## Worker endpoints
 
 The worker's HTTP surface is not part of the public API and must not be exposed to the internet:

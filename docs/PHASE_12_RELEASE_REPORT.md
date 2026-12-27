@@ -1,7 +1,8 @@
-# Phase 12 — Release Report: `v0.12.0-rc.1`
+# Phase 12 — Release Report: `v0.12.0-rc.2`
 
 **Product:** DubVerse — an open, self-hostable dubbing pipeline (video in, translated and re-voiced video out).
-**Release:** `v0.12.0-rc.1` (release candidate, not a general-availability release).
+**Release:** `v0.12.0-rc.2` (release candidate, not a general-availability release). `rc.2` is `rc.1` plus the
+follow-up in §11: the three gaps this report originally listed as partial, and one the new tests found.
 **Branch:** `arena/501947aa-dubbing-ai`, based on `main` at `01a92d1`.
 **Commit under test:** `dfffab8` (CI run [52112528878](https://github.com/ay23-byte/dubbing-ai/actions/runs/52112528878), all four jobs
 green). The report was the last artefact written, so its own commit is validated by the run above; that run's id is cited here by the
@@ -31,7 +32,7 @@ CORS, and calls the handler. Three thin entrypoints sit on top:
 
 | Entrypoint | Purpose | Verified behaviour |
 | --- | --- | --- |
-| `scripts/serve-api.mjs` | production API process | `--check` loads **50** route modules; refuses to start when `NODE_ENV` is not `production` (exit 2); SIGTERM drains for 15 s then exits 0 |
+| `scripts/serve-api.mjs` | production API process | `--check` loads **51** route modules; refuses to start when `NODE_ENV` is not `production` (exit 2); SIGTERM drains for 15 s then exits 0 |
 | `scripts/dev-api.mjs` | local development on :8787 | same adapter, `NODE_ENV=development`, permissive origin allowlist |
 | `tests/api-server.test.ts` | the adapter itself | unknown route → 404 `NOT_FOUND`; body over 256 KiB → 413; allowlisted origin echoed, unlisted origin refused |
 
@@ -129,12 +130,12 @@ number comes from its output*, not "a human believes it".
 | --- | --- | --- | --- |
 | 1 | Typecheck, app and tests | `npm run typecheck` | clean (`tsc -b && tsc -p tsconfig.test.json`) |
 | 2 | Lint ratchet (rule R11: debt may only shrink) | `npm run lint:gate` | 0 errors, 0 warnings |
-| 3 | Frontend/API/QA test suite | `npx vitest run` | **380 passed**, 32 files |
+| 3 | Frontend/API/QA test suite | `npx vitest run` | **420 passed**, 35 files |
 | 4 | Worker suite | `env -u ASR_PROVIDER -u TTS_PROVIDER .venv/bin/python -m pytest` | **505 passed, 1 skipped** |
 | 5 | Worker lint | `python -m ruff check .` | clean (9 findings fixed this phase) |
 | 6 | Dependency licences | `npm run licenses:check` | clean, no copyleft |
 | 7 | Deployment files internally consistent | `node scripts/validate-deploy.mjs` | **126 checks, 0 problems** |
-| 8 | Production entrypoint self-test | `node scripts/serve-api.mjs --check` | **50 route modules load cleanly** |
+| 8 | Production entrypoint self-test | `node scripts/serve-api.mjs --check` | **51 route modules load cleanly** |
 | 9 | Production build | `npm run build` | 2 230 modules, 808 kB JS (235 kB gzip), 71 kB CSS |
 | 10 | End-to-end verify | `npm run verify` | exit 0 (1–3, 6, 7, 9 chained) |
 | 11 | Release gate | `node scripts/release-gate.mjs` | **42/42 gates pass → READY** (after this report was written) |
@@ -170,11 +171,11 @@ branch. What follows is partial *capability*, which is different from a broken o
 | P-2 | Educational-content dubbing quality | **FAIL** | Phase 11 acceptance: WER 0.676 / CER 0.631 |
 | P-3 | Japanese real-time factor | **FAIL** | 1.849–1.891 vs the 1.6 ceiling (slower than real time) |
 | P-4 | Hindi, Hindi-Latin, Spanish quality | **PARTIAL / BLOCKED** | hi 0.876–0.894, hi-Latn 0.952–0.996, es 1.157–1.177; measured on one clip each, quality verdict blocked pending human review |
-| P-5 | Stripe price IDs | **PARTIAL** | code paths complete; sandbox prices are `price_sandbox_*` placeholders. No live key, no live product |
-| P-6 | Account data export | **NOT IMPLEMENTED** | documented as a gap in `docs/DATA_RETENTION.md` and `docs/PRIVACY_POLICY.md`; per-project export exists, whole-account export does not |
+| P-5 | Stripe price IDs | **PARTIAL (mechanism complete)** | `STRIPE_PRICE_<CODE>` overrides the seeded `price_sandbox_*` ids, live mode refuses to sell a placeholder (`503 PRICE_NOT_CONFIGURED`), `npm run billing:check` audits it and admin health reports `live_ready`. Still partial because no live product exists: creating five prices in a real account is an operator task (see §11) |
+| P-6 | Account data export | **IMPLEMENTED (see §11.1)** | `GET /api/account/export` + Settings → *Download my data*; scoped by membership, capped with a manifest, audited, rate limited. 11 API tests, 6 browser tests. Its own limits are documented rather than hidden |
 | P-7 | Voice cloning | **OPERATOR-ONLY** | consent-gated, no self-service path; `voices_clone_disclosure` constraint enforced at the schema |
 | P-8 | Automatic retention purge | **PARTIAL** | `deleted_at` + a hardcoded 30-day window; no scheduled job deletes objects yet |
-| P-9 | Landing language count | **PARTIAL** | the badge reads `targetLanguages.length || 12`; wording was corrected this phase, the fallback number was not |
+| P-9 | Landing language count | **FIXED (see §11.3)** | the count is derived (`TARGET_LANGUAGE_COUNT`, 12) with no numeric fallback, and the catalogue now equals the engine's generated capability registry — which it did not: three languages were offered that no engine implements |
 | P-10 | Visible or perceptual watermark | **NOT IMPLEMENTED** | metadata disclosure only; the landing page says so |
 
 ### 3.1 The quality numbers in one table (Phase 11 artefacts, unchanged)
@@ -239,7 +240,7 @@ or `BLOCKED`, and "PASS" always cites the artefact.
 
 | Requirement | Status | Evidence |
 | --- | --- | --- |
-| `OPS-01` One transport for every API entrypoint | **PASS** | `server/http-adapter.js`; 50 routes via `--check`; 10 transport tests |
+| `OPS-01` One transport for every API entrypoint | **PASS** | `server/http-adapter.js`; 51 routes via `--check`; 10 transport tests |
 | `OPS-02` Production entrypoint refuses non-production `NODE_ENV`; drains on SIGTERM | **PASS** | `tests/api-server.test.ts` (exit 2, exit 0 on drain) |
 | `OPS-03` Logical backup with checksum manifest | **PASS** | `tests/backup-restore.test.ts`; manifest format `dubverse-logical-backup/1` |
 | `OPS-04` Restore is atomic and refuses tampering | **PASS** | checksum mismatch → exit 3; `--target=postgres` needs `--yes-really` |
@@ -257,6 +258,9 @@ or `BLOCKED`, and "PASS" always cites the artefact.
 | `REL-01` Single version across the repository | **PASS** | release gate gate 3 |
 | `REL-02` Changelog, QA report and artefacts agree | **PASS** | release gate gates 4–7 |
 | `REL-03` Release gate 42/42 | **PASS** | `node scripts/release-gate.mjs` → READY |
+| `COM-05` Whole-account data export | **PASS** | `GET /api/account/export`; `tests/account-export.test.ts` (11) + `tests/frontend/account-export.test.ts` (6) |
+| `COM-06` Price ids configurable; placeholders cannot be sold live | **PASS (mechanism)** | `server/billing/prices.js`; `tests/billing-prices.test.ts` (15) + 2 route cases; `npm run billing:check` |
+| `COM-07` Language catalogue equals the engine registry | **PASS** | `tests/language-metadata.test.ts` asserts equality with both generated capability files |
 | `INF-01` Production compose file is runnable as written | **BLOCKED** | no daemon; 126 structural checks pass instead |
 | `INF-02` Live deployment on a public domain | **NOT DEPLOYED** | Section 4 |
 
@@ -370,7 +374,7 @@ marketing.
    is a separate product decision.
 5. **No self-service voice cloning.** Cloning exists behind an operator and a consent record. There is no upload-your-voice flow, and
    the landing page no longer implies one.
-6. **No whole-account data export.** Per-project export exists; a GDPR-style account-wide export does not. Documented as a gap.
+6. **The export is a document, not an archive.** `GET /api/account/export` covers your account's records, but media bytes are listed by storage key rather than bundled, co-members' identities are excluded by design, and large studios can hit a per-collection cap (`manifest.truncated` says so).
 7. **Retention purge is not scheduled.** Soft delete plus a 30-day window that a human must execute.
 8. **No live deployment has been performed.** Section 8.
 9. **Nothing has been reviewed by counsel.** Privacy policy and terms are drafts with a banner the release gate enforces.
@@ -380,18 +384,82 @@ marketing.
 
 ---
 
+## 11. Follow-up: the gaps this report listed, closed
+
+`v0.12.0-rc.1` was tagged with three partials and one suspected inconsistency. All four were closed after the tag,
+in `v0.12.0-rc.2`, and each closure added tests rather than prose.
+
+### 11.1 Whole-account data export (`P-6` → implemented)
+
+`GET /api/account/export` returns one JSON document (`dubverse-account-export/1`) with the caller's profile,
+workspaces and roles, projects, media listing, jobs, transcripts, translations, subtitles, owned voices and
+consents, subscriptions, invoices, credit ledger, usage events and own audit trail.
+
+The design decisions are the interesting part, because "export everything" is easy to implement badly:
+
+* **Scope is membership, computed in SQL.** Every query's only parameter is the caller's id and every scope is
+  a subquery against `workspace_members`, so a bug in the collector cannot widen the export.
+* **Other people's identities are not in it.** A co-member appears as a role and a join date. Exporting a
+  colleague's e-mail address to every member of a studio is a leak, not a feature, and `manifest.omitted` says so
+  instead of leaving a reader to notice the gap.
+* **Truncation is loud.** Caps are per collection (1 000 projects, 5 000 segments, …); hitting one sets
+  `manifest.truncated` and `X-Export-Truncated: true`.
+* **It is operational.** `Content-Disposition: attachment`, `Cache-Control: no-store`, three per hour per user,
+  and an `account.exported` audit row carrying the row counts. A profile with a pending deletion request is
+  refused — the request to erasure revokes the read too.
+
+Verified by `tests/account-export.test.ts` (11 cases against the real migrations: scope, co-member privacy,
+manifests, audit, 401, suspended account, truncation, 429) and `tests/frontend/account-export.test.ts` (6).
+
+### 11.2 Stripe price ids (`P-5` → mechanism complete, still an operator task)
+
+The catalogue's `price_sandbox_*` ids were honest placeholders with no way out: nothing stopped a live deployment
+from attempting to charge against an id Stripe has never heard of. `server/billing/prices.js` now resolves price
+ids in one place — `STRIPE_PRICE_<CODE>` overrides the seeded row, a malformed value is refused rather than
+silently ignored, and live mode answers `503 PRICE_NOT_CONFIGURED` for a placeholder, naming the variable. The
+webhook reads the same resolved catalogue, so checkout and `invoice.paid` cannot disagree.
+
+`npm run billing:check` (offline, now part of `npm run verify`) fails when a real price id is committed to git,
+when live mode still has placeholders, or when a `STRIPE_PRICE_*` variable matches no sellable code.
+`GET /api/admin/health` reports `billing.live_ready` + `required_variables`, shown on the console's providers card.
+
+What remains partial, and cannot be closed in this sandbox: creating the five prices in a live Stripe account,
+setting the five variables, and taking one real payment. That is an operator task in §4.
+
+### 11.3 The language catalogue (`P-9` → fixed, and worse than reported)
+
+The landing page rendered `targetLanguages.length || 12`; the fallback was recorded as a cosmetic wart. Writing a
+test for it found the real defect: `src/lib/languages.ts` offered Dutch, Turkish and Indonesian — languages the
+translation registry does not implement — while omitting Hinglish, Bengali, Tamil and Telugu, which it does. The
+hero said "12 target languages" and three of the twelve could not be translated, while four that could were
+missing from the picker.
+
+Now: the catalogue equals the generated capability registry (`server/translation-capabilities.json`), Italian is
+labelled voice-only (a voice exists, no translation model), the count is derived (`TARGET_LANGUAGE_COUNT`), and
+`tests/language-metadata.test.ts` asserts all of it against both generated capability files and against the
+published matrix in `docs/SUPPORTED_LANGUAGES.md`.
+
+### 11.4 Housekeeping found on the way
+
+Two lint-ratchet violations and a stale worker version assertion surfaced while re-running `npm run verify`; both
+were fixed in code (typed payloads in a test instead of `any`, a package-relative version assertion) rather than by
+raising the budget, which rule R11 forbids.
+
+---
+
 ## Appendix A — Reproducing every number in this report
 
 ```bash
 npm ci
 npm run typecheck          # 1
 npm run lint:gate          # 2
-npx vitest run             # 3  → 380 passed, 32 files
+npx vitest run             # 3  → 420 passed, 35 files
 npm run licenses:check     # 6
 node scripts/validate-deploy.mjs   # 7 → 126 checks, 0 problems
-node scripts/serve-api.mjs --check # 8 → 50 route modules
+node scripts/serve-api.mjs --check # 8 → 51 route modules
 npm run build              # 9
-npm run verify             # 10 → chains 1,2,3,6,7,9
+npm run verify             # 10 → chains 1,2,3,6,7,9 + billing:check
+node scripts/check-billing-config.mjs  # price ids, offline
 node scripts/release-gate.mjs      # 11 → 42/42 READY
 
 cd worker

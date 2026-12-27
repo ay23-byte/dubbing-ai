@@ -14,7 +14,7 @@ interesting engineering is not the model inference (that is off-the-shelf) — i
 the tenancy and entitlement layer, the render gates, and the fact that the product refuses to fake output when
 a capability is missing.
 
-**Maturity:** a release candidate (`v0.12.0-rc.1`). English is the verified language; four other languages
+**Maturity:** a release candidate (`v0.12.0-rc.2`). English is the verified language; four other languages
 render but their transcription quality has not been measured; one (Japanese) fails the latency threshold.
 
 ## 2. Scale of the codebase
@@ -22,10 +22,10 @@ render but their transcription quality has not been measured; one (Japanese) fai
 | Area | Size | Notes |
 |---|---|---|
 | Frontend | ~9 000 lines TypeScript/React (Vite) | 5 pages, 30+ components, no UI framework dependency |
-| API | ~11 000 lines JavaScript (Node 22, no framework) | 50 route modules, Zod contracts, one route kernel |
+| API | ~11 000 lines JavaScript (Node 22, no framework) | 51 route modules, Zod contracts, one route kernel |
 | Worker | ~19 000 lines Python 3.12 | ASR, MT, TTS, render, orchestration, QA harness |
 | Migrations | 13 SQL files | RLS on every tenant table, checksummed |
-| Tests | 380 Vitest (32 files) + 505 pytest + 14 Playwright specs | see §6 |
+| Tests | 420 Vitest (35 files) + 505 pytest + 14 Playwright specs | see §6 |
 
 No web framework on the API side is a deliberate choice: the auth, tenancy and response-contract rules are
 implemented once in `server/kernel.js` and cannot be bypassed by adding a handler.
@@ -96,7 +96,7 @@ full posture and what a buyer should re-test.
 
 | Layer | Count | What it proves | Blind spot |
 |---|---|---|---|
-| Vitest (unit + integration) | 380 in 32 files | kernel, handlers, SQL store, migrations (PGlite = real Postgres), billing, storage, deployment plan, marketing truth | no browser |
+| Vitest (unit + integration) | 420 in 35 files | kernel, handlers, SQL store, migrations (PGlite = real Postgres), billing, storage, deployment plan, marketing truth | no browser |
 | pytest | 505 passed, 1 skipped | FFmpeg, PocketSphinx, Kokoro ONNX, queue semantics, render gates, metrics | no hosted provider |
 | Playwright | 14 specs | real handlers through a browser | one recorded flake (fixed wait) |
 | Acceptance harness | 30 case-executions, 14 cells | the whole pipeline on real media | translation quality blocked (no provider) |
@@ -122,7 +122,7 @@ their own invoices before believing a margin.
 | Educational/dense narration | WER 0.676 over the 0.60 threshold | measured FAIL |
 | Japanese | slower than real time, prosody weak | measured FAIL, not offered as release quality |
 | Non-English source | rejected | product limitation, not a bug |
-| Full-account data export | not implemented (project-level export exists) | documented gap for GDPR-style requests |
+| Full-account data export | implemented: `GET /api/account/export` (+ Settings button), capped and truncation-reporting, audited, rate limited | 11 API tests + 6 browser tests |
 | Live deployment | none | prepared and validated, never executed |
 | Container builds | unverified | no Docker daemon in the build environment |
 | Human listening review | one reviewer, four artefacts | not a substitute for a panel |

@@ -5,5 +5,5 @@ distinct deployables). It consumes dubbing jobs from the durable Postgres queue 
 component allowed to advance a job's stage or progress (rule R1, ledger UI-001).
 """
 
-__version__ = "0.12.0-rc.1"
+__version__ = "0.12.0-rc.2"
 SERVICE_NAME = "dubbing-ai-worker"

@@ -7,7 +7,7 @@ The honest matrix. It distinguishes four different claims that are easy to confu
 * **verified** — Phase 11 measured it end to end and the result met the pre-registered thresholds;
 * **release quality** — verified *and* good enough to put in front of a paying customer without a caveat.
 
-Last updated at release candidate `v0.12.0-rc.1`; measurements are from
+Last updated at release candidate `v0.12.0-rc.2`; measurements are from
 `docs/PHASE_11_QA_REPORT.md` (commit `b59e360`).
 
 ## Source language
@@ -26,7 +26,7 @@ non-English source is rejected at upload with a clear reason rather than transcr
 | Spanish | `es` | ✅ | ⚠️ needs multilingual ASR | ⚠️ **PARTIAL** | ⚠️ with caveat | renders at RTF 1.157–1.177, audio gates pass, quality **not measured** |
 | Japanese | `ja` | ✅ | ⚠️ needs multilingual ASR | ❌ **FAIL** | ❌ | renders at RTF **1.849–1.891** against a 1.6 threshold; audio gates pass, quality **not measured** |
 | French | `fr` | ✅ | ⚠️ needs multilingual ASR | ⛔ not measured | ❌ | translation and voice exist; no acceptance run |
-| Italian | `it` | ✅ | ⚠️ needs multilingual ASR | ⛔ not measured | ❌ | as above |
+| Italian | `it` | ⚠️ voices only | ❌ no translation model | ⛔ not measured | ❌ | Italian voices exist in the library, but the translation registry has no Italian model, so Italian is **not a dubbing target**. A voice for a language the pipeline cannot translate is a library asset, not a supported outcome |
 | Portuguese | `pt` | ✅ | ⚠️ needs multilingual ASR | ⛔ not measured | ❌ | as above |
 | German | `de` | ✅ | ❌ no voice | ⛔ not measured | ❌ | translation only |
 | Korean | `ko` | ✅ | ❌ no voice | ⛔ not measured | ❌ | translation only |
@@ -36,6 +36,15 @@ non-English source is rejected at upload with a clear reason rather than transcr
 | Telugu | `te` | ✅ | ❌ no voice | ⛔ not measured | ❌ | translation only |
 
 Legend: ✅ yes · ⚠️ yes, with the stated caveat · ❌ no · ⛔ no measurement exists.
+
+**Two matrices, one of them the number on the front page.** The pipeline registers **13 translation
+languages** (`en, hi, hi-Latn, ja, es, fr, de, ko, ar, pt, bn, ta, te` — the codes in
+`worker/dubverse_worker/mt/languages.py`, exported to `server/translation-capabilities.json`) and **9 voice
+languages** (`en-US, en-GB, es, hi, hi-Latn, ja, fr, it, pt`, exported to `server/tts-capabilities.json`).
+A dubbing target needs both, so the product's target list is the translation registry minus the source
+language: **12 dubbing targets**. That number is computed (`TARGET_LANGUAGE_COUNT` in
+`src/lib/languages.ts`) and `tests/language-metadata.test.ts` asserts the shipped catalogue equals the two
+generated capability files, so this table, the landing page and the engine cannot disagree.
 
 **What this table means for a customer.** English (US) is the release language: it passed every
 pre-registered threshold across four content conditions and 120 s / 300 s durations, on three repeated runs
