@@ -1,17 +1,33 @@
-# Optional synthesis extras for the worker image (Phase 05).
+# Synthesis extras for the worker image (Phase 05, repaired in Phase 13).
 #
-# NOT installed by the base image and NOT part of worker/requirements.lock.txt: a deployment that only
-# transcribes or translates must not carry 200 MB of ONNX runtime. Install with:
-#   .venv/bin/pip install -r worker/requirements-tts.txt
+# This file is the **human-readable intent**; `worker/requirements.tts.lock.txt` is the thing that is actually
+# installed, and it is the closure — the direct dependencies below plus everything they resolve to, frozen.
 #
-# Licences and verdicts for every package here are recorded in docs/phase05/models.md, which is the audit for
-# this file (the licence gate reads the base lock only, so this list is reviewed by hand).
-kokoro-onnx==0.7.0        # Apache-2.0 wrapper; the Kokoro weights themselves are Apache-2.0
-onnxruntime==1.32.0       # MIT
-misaki[en]==0.9.4         # MIT — Japanese/phoneme front-end helpers
-pyopenjtalk-plus==0.4.1.post11  # MIT — Japanese phonemisation (pyopenjtalk itself does not build here)
-fugashi==1.5.2            # MIT
-jaconv==0.4.0             # MIT
-mojimoji==0.1.8           # MIT
-unidic-lite==1.0.8        # MIT-like dictionary data; full `unidic` breaks misaki's JAG2P
-espeakng-loader==0.2.4    # GPL-3.0, phonemiser data only — see the note in docs/phase05/models.md
+#     pip install -r worker/requirements.tts.lock.txt     # what the image does
+#
+# What Phase 13 repaired here, and why it matters:
+#
+#   * `mojimoji==0.1.8` **never existed on PyPI**. Neither does 0.1.3b1, which an earlier comment in
+#     `worker/Dockerfile` claimed; the newest published release is 0.0.13 (checked against the PyPI JSON API on
+#     2026-12-26, and installed and imported in a clean 3.11 virtualenv). The pin is now 0.0.13.
+#   * `jaconv==0.4.0` was pinned below what the resolved closure needs; the lock carries 0.5.0.
+#   * `misaki[en]` pulls spaCy, which pulls torch and CUDA wheels — ~2.5 GB the synthesis path never imports.
+#     English phonemisation uses espeak-ng, Japanese uses `misaki.ja` (fugashi + unidic-lite, with
+#     pyopenjtalk-plus optional), so the extras are deliberately *not* requested.
+#   * `SusachiPy`/`sudachidict-core` and `phonemizer` are in the lock because `kokoro-onnx`'s tokenizer imports
+#     them transitively; they are not optional.
+#
+# Licences (rule R8), verified from installed package metadata:
+#   kokoro-onnx MIT · Kokoro-82M weights Apache-2.0 (including the voice bank) · onnxruntime MIT · misaki
+#   Apache-2.0 · fugashi MIT/BSD · unidic-lite MIT-classifier dictionary data · pyopenjtalk-plus MIT · jaconv MIT
+#   · mojimoji Apache-2.0 · SudachiPy + sudachidict-core Apache-2.0 · regex Apache-2.0 · phonemizer GPL-3.0
+#   (phonemisation only) · espeak-ng GPL-3.0 (phonemiser data, never a delivered voice).
+kokoro-onnx==0.7.0              # Apache-2.0 wrapper; the Kokoro weights themselves are Apache-2.0
+onnxruntime==1.32.0             # MIT
+misaki==0.9.4                   # Apache-2.0 — no extras: see the note above about spaCy/torch
+pyopenjtalk-plus==0.4.1.post11  # MIT — optional Japanese front-end (fugashi+unidic-lite are the baseline)
+fugashi==1.5.2                  # MIT/BSD
+jaconv==0.5.0                   # MIT
+mojimoji==0.0.13                # Apache-2.0 — the version that exists
+unidic-lite==1.0.8              # MIT-classifier dictionary data; full `unidic` breaks misaki's JAG2P
+espeakng-loader==0.2.4          # GPL-3.0 phonemiser (library + data), never a delivered voice

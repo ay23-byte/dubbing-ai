@@ -247,6 +247,33 @@ def main(argv: list[str] | None = None) -> int:
             return ("# dubverse_metrics_unavailable 1\n", 503)
         return (prometheus(snapshot, readiness().as_dict(), version=__version__), 200)
 
+    def warm_up() -> None:
+        """Load the configured engines before the worker claims work (Phase 13, task 13.09).
+
+        A failure here is logged, not fatal: readiness already refuses to claim work when a stage is
+        unavailable, and a scale-out replica on a cold page cache should be allowed to serve `/ready` while
+        it finishes loading. What must *not* happen is the first customer's job paying the cost silently.
+        """
+        from .warmup import enabled, summarise, warm
+
+        if not enabled(os.environ):
+            log_event(logger, "info", "warmup.skipped", reason="WORKER_WARMUP=0")
+            return
+        report = summarise(warm(config))
+        for row in report["warmed"]:
+            log_event(
+                logger,
+                "info" if row["ok"] else "warning",
+                "warmup.engine",
+                stage=row["stage"],
+                provider=row["provider"],
+                ok=row["ok"],
+                elapsed_ms=row["elapsed_ms"],
+                detail=row["detail"],
+            )
+        log_event(logger, "info", "warmup.complete", ok=report["ok"], total_ms=report["total_ms"])
+
+    warm_up()
     app = create_app(readiness, metrics_provider=metrics_provider)
     loop = None
     if config.run_loop and queue is not None:

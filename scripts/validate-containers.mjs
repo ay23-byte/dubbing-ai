@@ -89,9 +89,32 @@ for (const file of dockerfiles) {
   const source = readFileSync(join(ROOT, file), 'utf8');
   const fromLines = source.split('\n').filter((line) => line.trim().toUpperCase().startsWith('FROM '));
   check(`${file} declares a base image`, fromLines.length > 0, 'no FROM line');
+
+  // Multi-stage images reference earlier stages (`FROM runtime AS models`). A stage alias is not a tag, so the
+  // pinning check has to resolve aliases and ARG-substituted images instead of demanding a colon in every FROM.
+  // The rule it protects is unchanged: the image that actually gets pulled is pinned, never `:latest`.
+  const stageNames = new Set(
+    fromLines
+      .map((line) => /\bAS\s+([A-Za-z0-9_.-]+)\s*$/i.exec(line.trim())?.[1])
+      .filter(Boolean),
+  );
+  const argDefaults = new Map(
+    [...source.matchAll(/^\s*ARG\s+([A-Za-z_][A-Za-z0-9_]*)=(\S+)/gm)].map((match) => [match[1], match[2]]),
+  );
+
   for (const line of fromLines) {
     const image = line.trim().split(/\s+/)[1] ?? '';
-    check(`${file} base image is pinned and not :latest`, Boolean(image) && !image.endsWith(':latest') && image.includes(':'), `found ${image}`);
+    if (stageNames.has(image)) {
+      check(`${file} stage alias resolves to an earlier stage`, true, `found ${image}`);
+      continue;
+    }
+    const substituted = /^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$/.exec(image);
+    const resolved = substituted ? argDefaults.get(substituted[1]) : image;
+    check(
+      `${file} base image is pinned and not :latest`,
+      Boolean(resolved) && !resolved.endsWith(':latest') && resolved.includes(':'),
+      substituted && !resolved ? `${image} has no ARG default` : `found ${resolved ?? image}`,
+    );
   }
   check(`${file} runs as a non-root user`, /^\s*USER\s+(?!root)\w+/m.test(source), 'no non-root USER');
   check(`${file} declares an entrypoint or command`, /^\s*(ENTRYPOINT|CMD)\s/m.test(source), 'nothing to run');

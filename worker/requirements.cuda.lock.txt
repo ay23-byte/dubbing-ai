@@ -1,0 +1,20 @@
+# CUDA runtime lock for the **optional GPU worker image**.
+#
+# Why this file exists: CTranslate2 4.9.5 loads cuBLAS and cuDNN 9 at *runtime* (dlopen), so a slim image built
+# from `python:3.11-slim` can install the recogniser and still fail to open a CUDA device. Installing NVIDIA's
+# own wheels provides those shared objects without switching the base image to a multi-gigabyte CUDA image, and
+# keeps the CPU and GPU images on the same interpreter and the same Python lock.
+#
+# Provenance: resolved against the PyPI JSON API on 2026-12-26. Both projects publish `py3-none-manylinux_2_27`
+# x86_64 wheels, which is the only architecture GitHub's runners and the documented production nodes use. An
+# aarch64 deployment resolves the same versions from the aarch64 wheels.
+#
+# Licence: NVIDIA's CUDA toolkit redistribution terms (the `nvidia-*` wheels carry NVIDIA's own licence, not an
+# open-source one). They are installed only in the optional `gpu` target, never in the CPU image, and the
+# inventory in docs/PHASE_13_REPORT.md §6 lists them as "requires review" rather than as a permissive licence.
+#
+# What is NOT claimed: that inference on a GPU works. This sandbox has no GPU, so the GPU image is built (the
+# evidence workflow builds it) but GPU inference is reported **unverified** everywhere it is mentioned —
+# `docs/PHASE_13_REPORT.md` §7, the capability matrix, and `/ready`.
+nvidia-cublas-cu12==12.9.3.13
+nvidia-cudnn-cu12==9.29.0.40

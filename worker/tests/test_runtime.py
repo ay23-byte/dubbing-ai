@@ -25,7 +25,22 @@ def test_build_runtime_reports_readiness_and_never_claims_to_be_ready_when_uncon
     # No providers, no ffmpeg in this environment: not ready, with reasons.
     assert report.ready is False
     names = set(report.as_dict()["checks"])
-    assert names == {"database", "ffmpeg", "asr", "mt", "tts", "spend_cap", "pipeline"}
+    # Phase 13 added `models` (are the configured weights the bytes we pinned?) and `accelerator` (CPU or GPU,
+    # and whether GPU inference has ever been verified here). Both are informational unless a pinned file's
+    # digest actually disagrees.
+    assert names == {
+        "database",
+        "ffmpeg",
+        "asr",
+        "mt",
+        "tts",
+        "models",
+        "accelerator",
+        "spend_cap",
+        "pipeline",
+    }
+    assert report.as_dict()["checks"]["models"]["required"] is False
+    assert report.as_dict()["checks"]["accelerator"]["required"] is False
     # Transcription is required and missing; the full pipeline is reported but not blocking.
     assert report.as_dict()["checks"]["asr"]["ok"] is False
     assert report.as_dict()["checks"]["pipeline"]["required"] is False

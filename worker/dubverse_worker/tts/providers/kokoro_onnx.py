@@ -68,6 +68,33 @@ def _load_kokoro(model_path: str, voices_path: str):
         return instance
 
 
+#: A take quieter than this is not limited: the peaks downstream are the mixer's problem, not the provider's.
+PEAK_CEILING = 0.99
+
+
+def _limit_peak(samples: np.ndarray) -> tuple[np.ndarray, dict[str, float]]:
+    """Scale a take so it cannot exceed full scale, and say that you did.
+
+    Measured, not assumed: the Hindi voice (`hf_alpha`) is the one that overshoots — the same sentence that
+    peaks at 0.53 in English and Spanish peaks at **1.147** in Hindi, i.e. twelve samples past full scale.
+    Writing that to 16-bit PCM hard-clips it (and the engine's own `audio.metrics` then reports a non-zero
+    clipping ratio, correctly). A take a provider hands out should fit; so the provider fits it, and records
+    the gain it applied in `detail["peak_limited_db"]` instead of hiding it.
+    """
+    if samples.size == 0:
+        return samples, {}
+    peak = float(np.max(np.abs(samples)))
+    if peak <= 1.0 or peak == 0.0:
+        return samples, {"peak": round(peak, 4), "peak_out": round(peak, 4)}
+    gain = PEAK_CEILING / peak
+    limited = (samples * gain).astype(np.float32)
+    return limited, {
+        "peak": round(peak, 4),
+        "peak_out": round(float(np.max(np.abs(limited))), 4),
+        "peak_limited_db": round(20.0 * float(np.log10(gain)), 2),
+    }
+
+
 class KokoroOnnxProvider:
     """Local, CPU-only, no network, no key."""
 
@@ -184,6 +211,7 @@ class KokoroOnnxProvider:
                 details={"code": "TTS_PROVIDER_ERROR", "provider": self.name},
             ) from error
         samples = np.asarray(audio, dtype=np.float32).reshape(-1)
+        samples, limiter = _limit_peak(samples)
         return SynthesizedAudio(
             samples=samples,
             sample_rate=int(sample_rate or self.sample_rate),
@@ -191,15 +219,38 @@ class KokoroOnnxProvider:
             model=self.model,
             phonemes=spoken,
             characters=len(text),
-            detail={"phonemes": len(spoken), "voice": voice.id},
+            detail={"phonemes": len(spoken), "voice": voice.id, **limiter},
         )
+
+
+#: Product language code → the espeak-ng *voice* name that must phonemise it.
+#:
+#: These are not cosmetic aliases. Phase 13 measured the bundled espeak-ng data (espeakng-loader 0.2.4) and
+#: found that the bare two-letter codes are rejected for the two languages whose voices are regional:
+#:
+#:     espeak "fr"     -> RuntimeError: language "fr" is not supported by the espeak backend
+#:     espeak "fr-fr"  -> French phonemes for the same sentence (see the test, which asserts the output)
+#:     espeak "pt"     -> European Portuguese phonemes for a Brazilian-trained voice (pf_dora/pm_alex/pm_santa)
+#:     espeak "pt-br"  -> the Brazilian phonemes those checkpoints were trained on
+#:
+#: So French synthesis — a language the registry advertises and ff_siwis is voiced for — failed outright until
+#: this map existed, and Portuguese was phonemised for the wrong continent. `es`, `it`, `hi`, `ja` are accepted
+#: bare. `worker/tests/test_phase13_languages.py` re-runs this table against the installed espeak data.
+ESPEAK_TAGS: dict[str, str] = {
+    "en-US": "en-us",
+    "en-GB": "en-gb",
+    "hi": "hi",
+    "es": "es",
+    "ja": "ja",
+    "fr": "fr-fr",
+    "it": "it",
+    "pt": "pt-br",
+}
 
 
 def _espeak_tag(language: str) -> str:
     """Kokoro/espeak language tag for a product language code."""
-    return {"en-US": "en-us", "en-GB": "en-gb", "hi": "hi", "es": "es", "ja": "ja"}.get(
-        language, language.lower()
-    )
+    return ESPEAK_TAGS.get(language, language.lower())
 
 
 def _misaki_extra(strategy: str) -> str:

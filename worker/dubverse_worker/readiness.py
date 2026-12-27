@@ -72,6 +72,8 @@ def evaluate_readiness(
     asr_probe: Callable[[], str] | None = None,
     mt_probe: Callable[[], str] | None = None,
     tts_probe: Callable[[], str] | None = None,
+    model_probe: Callable[[], tuple[bool, str]] | None = None,
+    accelerator_probe: Callable[[], str] | None = None,
 ) -> ReadinessReport:
     """Run the dependency probes. Probes are injected so this stays testable without a database, the
     binaries or a model; production passes the real ones.
@@ -80,6 +82,15 @@ def evaluate_readiness(
     transcribe has nothing to do. `pipeline` is *informational* — it reports whether a **full** dubbing
     job could run (asr + mt + tts), which is what keeps "no simulated processing" honest without
     blocking transcription-only work.
+
+    Phase 13 adds two probes that answer different questions from "is a provider configured?":
+
+      * `models` — are the configured model files the bytes the manifest pinned? A **missing** model is
+        already reported by the provider probes above; this one is about *corruption*, and only a digest or
+        size mismatch (a swapped, truncated or corrupted checkpoint) makes it **required**. A wrong model
+        produces confidently wrong audio, which is worse than no model, so it blocks readiness.
+      * `accelerator` — CPU or GPU, and whether GPU inference has ever been *verified*. Informational: a
+        CPU-only worker is a valid worker. It exists so `/ready` cannot imply a GPU path nobody has run.
     """
 
     def asr() -> str:
@@ -141,6 +152,25 @@ def evaluate_readiness(
             return "no metered provider configured; cap not required"
         return f"hard cap ${config.spend_cap_usd:.2f}/month for {', '.join(metered)}"
 
+    def models() -> Check:
+        if model_probe is not None:
+            ok, detail = model_probe()
+        else:
+            from .capabilities import readiness_check
+
+            ok, detail = readiness_check()
+        # Blocking only on corruption. "missing"/"unpinned" are notes here because the provider probes own the
+        # availability question, and the ASR weights are pinned by the evidence job rather than by this worker.
+        corrupt = not ok
+        return Check(name="models", required=corrupt, ok=ok, detail=detail)
+
+    def accelerator() -> str:
+        if accelerator_probe is not None:
+            return accelerator_probe()
+        from .capabilities import accelerator_report
+
+        return accelerator_report().detail
+
     return ReadinessReport(
         checks=(
             _evaluate("database", True, database_probe),
@@ -148,7 +178,17 @@ def evaluate_readiness(
             _evaluate("asr", True, asr),
             _evaluate("mt", False, mt),
             _evaluate("tts", False, tts),
+            _evaluate("models", False, lambda: _must_succeed(models)),
+            _evaluate("accelerator", False, accelerator),
             _evaluate("spend_cap", True, spend_cap),
             _evaluate("pipeline", False, pipeline),
         )
     )
+
+
+def _must_succeed(probe: Callable[[], Check]) -> str:
+    """Adapt a `Check`-returning probe to `_evaluate`'s str-returning one, refusing a corrupted model."""
+    check = probe()
+    if not check.ok:
+        raise RuntimeError(check.detail)
+    return check.detail

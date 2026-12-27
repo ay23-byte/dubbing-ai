@@ -11,7 +11,17 @@ Two independent causes, both invisible until something actually built the image:
 2. It was frozen on Python 3.11 while the Dockerfile said `python:3.12-slim`; `pocketsphinx==5.1.1` has no cp312
    wheel, so pip fell back to the source distribution and asked for a compiler a slim image does not have.
 
-This module is the guard for both, and it is offline: it reads the lock files and the Dockerfile as text.
+Phase 13 then had to answer the follow-on question: the image still contained **no AI engine at all** — no
+onnxruntime, no CTranslate2, no Kokoro — and the synthesis extras were not installable (`mojimoji==0.1.8`
+exists on no index). The locks and the Dockerfile now carry the engines, so this module grew guards for the new
+contract as well:
+
+  * three pinned closures (runtime, ASR, TTS) installed into one interpreter, with `pip check` in the image;
+  * ffmpeg, ffprobe, espeak-ng and libgomp1 present as system dependencies;
+  * a GPU target that adds the CUDA libraries CTranslate2 dlopens — and that is never described as verified;
+  * an entrypoint that points the engines at weights that are *present* and never invents one.
+
+The module stays offline: it reads the lock files and the Dockerfile as text.
 """
 
 from __future__ import annotations
@@ -27,6 +37,9 @@ PINS = re.compile(r"^([A-Za-z0-9_.\-]+)==([A-Za-z0-9_.\-+]+)$")
 #: Packages that belong to the developer's environment, never to a running worker.
 DEV_ONLY = {"pytest", "ruff", "iniconfig", "pluggy", "httpx", "pgserver", "pgserver-tools"}
 
+#: The three closures the image installs. Order matters only for the comment above the install line.
+LOCKS = ("requirements.runtime.lock.txt", "requirements.asr.lock.txt", "requirements.tts.lock.txt")
+
 
 def read_pins(name: str) -> dict[str, str]:
     pins: dict[str, str] = {}
@@ -40,11 +53,23 @@ def read_pins(name: str) -> dict[str, str]:
     return pins
 
 
+def dockerfile() -> str:
+    return (WORKER / "Dockerfile").read_text(encoding="utf-8")
+
+
 def test_the_runtime_lock_is_pinned_and_has_no_development_tools():
     runtime = read_pins("requirements.runtime.lock.txt")
     assert runtime, "the runtime lock is empty"
     leaked = DEV_ONLY & set(runtime)
     assert not leaked, f"development-only packages in the image lock: {sorted(leaked)}"
+
+
+def test_the_engine_locks_are_pinned_and_free_of_development_tools():
+    for name in ("requirements.asr.lock.txt", "requirements.tts.lock.txt"):
+        pins = read_pins(name)
+        assert pins, f"{name} is empty"
+        leaked = DEV_ONLY & set(pins)
+        assert not leaked, f"development-only packages in {name}: {sorted(leaked)}"
 
 
 def test_the_runtime_lock_agrees_with_the_development_lock():
@@ -61,6 +86,31 @@ def test_the_runtime_lock_agrees_with_the_development_lock():
     assert not unknown, f"runtime lock pins packages the development environment lacks: {unknown}"
 
 
+def test_the_engine_locks_agree_with_the_runtime_lock_on_shared_pins():
+    """The three closures are installed into one interpreter, so a shared pin must be the same version in all."""
+    runtime = read_pins("requirements.runtime.lock.txt")
+    for name in ("requirements.asr.lock.txt", "requirements.tts.lock.txt"):
+        pins = read_pins(name)
+        mismatched = {
+            package: (version, runtime[package])
+            for package, version in pins.items()
+            if package in runtime and runtime[package] != version
+        }
+        assert not mismatched, f"{name} and the runtime lock disagree about a shared pin: {mismatched}"
+
+
+def test_the_two_engine_locks_agree_with_each_other():
+    """onnxruntime, numpy, protobuf and friends appear in both closures; two versions would be a broken image."""
+    asr = read_pins("requirements.asr.lock.txt")
+    tts = read_pins("requirements.tts.lock.txt")
+    shared = set(asr) & set(tts)
+    # numpy is deliberately absent from the TTS lock: kokoro-onnx needs it, the runtime lock supplies it (2.4.6,
+    # the same version the ASR lock pins), and duplicating it would create a second place to get it wrong.
+    assert {"onnxruntime", "protobuf", "flatbuffers"} <= shared, f"expected shared pins are missing: {sorted(shared)}"
+    mismatched = {name: (tts[name], asr[name]) for name in shared if tts[name] != asr[name]}
+    assert not mismatched, f"ASR and TTS locks disagree: {mismatched}"
+
+
 def test_the_runtime_lock_covers_every_declared_runtime_dependency():
     """`requirements.txt` is the intent; the lock is the realisation. Every name in the former must be in the latter."""
     declared = {
@@ -72,31 +122,115 @@ def test_the_runtime_lock_covers_every_declared_runtime_dependency():
     assert not missing, f"declared runtime dependencies missing from the image lock: {missing}"
 
 
-def test_the_image_installs_the_runtime_lock_on_a_python_that_has_wheels_for_it():
-    dockerfile = (WORKER / "Dockerfile").read_text(encoding="utf-8")
-    assert "requirements.runtime.lock.txt" in dockerfile
-    assert "pip install --no-cache-dir -r requirements.runtime.lock.txt" in dockerfile
-    # The development lock must not be installed in the image.
-    assert "pip install --no-cache-dir -r requirements.lock.txt" not in dockerfile
+def test_the_tts_extras_file_pins_only_versions_that_exist():
+    """The Phase 12 blocker, as a test: `mojimoji==0.1.8` is on no index, and the old note named a beta that does
+    not exist either. Every direct dependency here must be exactly the version the lock resolves."""
+    text = (WORKER / "requirements-tts.txt").read_text(encoding="utf-8")
+    pins = read_pins("requirements.tts.lock.txt")
+    direct: dict[str, str] = {}
+    for line in text.splitlines():
+        stripped = line.split("#", 1)[0].strip()
+        if not stripped:
+            continue
+        match = PINS.match(stripped)
+        assert match, f"requirements-tts.txt: {stripped!r} is not an exact pin"
+        direct[match.group(1).lower().replace("_", "-")] = match.group(2)
+    assert direct["mojimoji"] == "0.0.13", "mojimoji 0.0.13 is the only published release the engine can use"
+    # The file's comments are *allowed* to quote the version that never existed (they explain the blocker); no
+    # requirement line may pin it.
+    pin_lines = [line.split("#", 1)[0].strip() for line in text.splitlines()]
+    assert not [
+        line for line in pin_lines if line.startswith(("mojimoji==0.1.8", "mojimoji==0.1.3b1"))
+    ], "an unpublished mojimoji version is back in the requirements (not just the comments)"
+    disagreeing = {name: (version, pins.get(name)) for name, version in direct.items() if pins.get(name) != version}
+    assert not disagreeing, f"requirements-tts.txt disagrees with the lock: {disagreeing}"
 
-    base = re.search(r"^FROM python:(\d+)\.(\d+)-slim", dockerfile, re.MULTILINE)
-    assert base, "the worker image must pin a slim Python base image"
-    # 3.11 is the interpreter the runtime lock was frozen from. Moving to 3.12 requires re-freezing the lock
-    # (and re-checking that pocketsphinx and av publish wheels for it).
-    assert base.group(0) == "FROM python:3.11-slim", (
-        "the base image moved; re-freeze worker/requirements.runtime.lock.txt for the new interpreter and "
-        "confirm every pin has a wheel for it"
+
+def test_the_asr_extras_file_pins_only_versions_that_are_in_the_lock():
+    text = (WORKER / "requirements-asr.txt").read_text(encoding="utf-8")
+    pins = read_pins("requirements.asr.lock.txt")
+    for line in text.splitlines():
+        stripped = line.split("#", 1)[0].strip()
+        if not stripped:
+            continue
+        match = PINS.match(stripped)
+        assert match, f"requirements-asr.txt: {stripped!r} is not an exact pin"
+        name = match.group(1).lower().replace("_", "-")
+        assert pins.get(name) == match.group(2), f"requirements-asr.txt pins {name} at a version the lock lacks"
+
+
+def test_the_image_installs_all_three_locks_on_a_python_that_has_wheels_for_them():
+    text = dockerfile()
+    for lock in LOCKS:
+        assert lock in text, f"the image does not install {lock}"
+        assert f"pip install --no-cache-dir -r {lock}" in text, f"{lock} is copied but not installed"
+    assert "pip check" in text, "the image must prove the three closures are mutually consistent"
+    assert "pip install --no-cache-dir -r requirements.lock.txt" not in text, "the development lock is in the image"
+
+    base = re.search(r"^FROM \$\{PYTHON_IMAGE\} AS runtime", text, re.MULTILINE)
+    assert base, "the worker image must build on the pinned PYTHON_IMAGE stage"
+    assert "ARG PYTHON_IMAGE=python:3.11-slim" in text, (
+        "3.11 is the interpreter all three locks were frozen from; moving it requires re-freezing and re-checking "
+        "that pocketsphinx, av, ctranslate2 and onnxruntime publish wheels for the new interpreter"
     )
-    assert "USER worker" in dockerfile, "the image must not run as root"
-    assert "HEALTHCHECK" in dockerfile
+    assert "USER worker" in text, "the image must not run as root"
+    assert "HEALTHCHECK" in text
+    # The GPU stage must drop back to the unprivileged user before it runs anything.
+    gpu = text.split("FROM models AS gpu", 1)[1]
+    assert "USER worker" in gpu, "the GPU stage must not run as root"
+    assert gpu.index("USER root") < gpu.index("USER worker")
 
 
-def test_the_synthesis_extras_are_not_silently_included():
-    """They are ~200 MB and, as of this release, not installable as written — so the image must not claim them."""
-    dockerfile = (WORKER / "Dockerfile").read_text(encoding="utf-8")
-    lock = read_pins("requirements.runtime.lock.txt")
-    assert not {"kokoro-onnx", "onnxruntime"} & set(lock)
-    assert "requirements-tts" in dockerfile, "the Dockerfile must state why synthesis extras are absent"
+def test_the_image_carries_the_media_and_phonemiser_binaries():
+    """Task 13.14/13.15: ffmpeg *and* ffprobe, plus espeak-ng and the OpenMP runtime the engines link against."""
+    text = dockerfile()
+    apt = re.search(r"apt-get install -y --no-install-recommends \\\n(.*?)&& rm -rf /var/lib/apt/lists/\*", text, re.S)
+    assert apt, "the image installs no system packages"
+    installed = set(apt.group(1).replace("\\", " ").split())
+    for package in ("ffmpeg", "espeak-ng", "libgomp1", "ca-certificates"):
+        assert package in installed, f"{package} is missing from the image"
+    # `ffprobe` ships in the ffmpeg package; it is *proven* to run by the evidence workflow, which probes the
+    # rendered file with it and records the stream list. The guard here is that the job is wired to do so.
+    workflow = (ROOT / ".github" / "workflows" / "phase13-inference.yml").read_text(encoding="utf-8")
+    assert "--require render" in workflow, "the evidence job must require the render stage"
+    assert "--require asr" in workflow and "--require tts" in workflow
+
+
+def test_the_gpu_target_installs_the_cuda_runtime_and_never_claims_verification():
+    text = dockerfile()
+    assert "FROM models AS gpu" in text
+    assert "requirements.cuda.lock.txt" in text
+    cuda = read_pins("requirements.cuda.lock.txt")
+    assert {"nvidia-cublas-cu12", "nvidia-cudnn-cu12"} <= set(cuda)
+    assert "LD_LIBRARY_PATH" in text, "CTranslate2 dlopens cuBLAS/cuDNN; without the path it finds nothing"
+    # The Dockerfile must say, in the file itself, that GPU inference is unverified.
+    gpu_block = text.split("FROM models AS gpu", 1)[1].lower()
+    assert "unverified" in gpu_block, "the GPU stage must state that inference on it has never been verified"
+
+
+def test_the_entrypoint_points_at_present_weights_and_invents_none():
+    script = (WORKER / "docker-entrypoint.sh").read_text(encoding="utf-8")
+    assert "TTS_KOKORO_MODEL" in script and "FASTER_WHISPER_MODEL_PATH" in script
+    for forbidden in ("curl", "wget", "pip install", "http://", "https://"):
+        assert forbidden not in script, f"the entrypoint must not fetch or install anything ({forbidden})"
+    # Every export is guarded by a file test, so a variable is only set when the weights are genuinely present.
+    lines = [line.strip() for line in script.splitlines()]
+    for index, line in enumerate(lines):
+        guarded = ("export TTS_KOKORO_MODEL=", "export TTS_KOKORO_VOICES=", "export FASTER_WHISPER_MODEL_PATH=")
+        if line.startswith(guarded):
+            guard = " ".join(lines[max(0, index - 1) : index + 1])
+            assert "-f " in guard, f"unguarded export: {line}"
+    assert dockerfile().count("worker-entrypoint") >= 2, "the entrypoint must be installed and used as ENTRYPOINT"
+
+
+def test_the_models_argument_is_opt_in_and_verified():
+    text = dockerfile()
+    assert "ARG FETCH_MODELS=0" in text, "baking weights into the image must be opt-in"
+    assert "fetch_models --download" in text
+    assert "fetch_models --check" in text, "a baked model must be verified in the same layer that fetched it"
+    assert "model_manifest.json" in (WORKER / "dubverse_worker" / "tts" / "fetch_models.py").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_the_deploy_workflow_cannot_deploy_from_a_tag_push():

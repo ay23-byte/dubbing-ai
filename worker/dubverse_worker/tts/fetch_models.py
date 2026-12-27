@@ -178,11 +178,133 @@ def assemble(root: Path | None = None, *, workdir: Path | None = None) -> dict:
 #: transformation is trivial and a reader should be able to check it without running anything.
 VOICES_SCRIPT = """\
 import numpy as np, pathlib
-voices = {path.stem: np.load(path) for path in sorted(pathlib.Path("package/voices").glob("*.bin"))}
+# The npm files are headerless little-endian float32, not .npy: 522240 bytes = 510 x 1 x 256 x 4. `np.load`
+# refuses them ("Failed to interpret file as a pickle"), which is why this reads with `fromfile` and reshapes.
+voices = {
+    path.stem: np.fromfile(path, dtype="<f4").reshape(510, 1, 256)
+    for path in sorted(pathlib.Path("package/voices").glob("*.bin"))
+}
 with open("voices-v1.0.npz", "wb") as handle:      # pass a handle: np.savez appends ".npz" to a string path
     np.savez(handle, **voices)
 print(f"{len(voices)} voices")                      # 54 tensors, float32 510x1x256
 """
+
+
+#: The two npm packages the Kokoro weights are mirrored in. A version is an immutable artefact id, which is
+#: why fetching from npm is a defensible way to obtain these files at image-build time — and why the digests in
+#: `model_manifest.json` are re-checked immediately afterwards.
+NPM_ARTIFACTS: tuple[dict[str, str], ...] = (
+    {
+        "name": "kokoro-q8-shards",
+        "version": "1.0.0",
+        "tarball": "https://registry.npmjs.org/kokoro-q8-shards/-/kokoro-q8-shards-1.0.0.tgz",
+    },
+    {
+        "name": "kokoro-js",
+        "version": "1.2.1",
+        "tarball": "https://registry.npmjs.org/kokoro-js/-/kokoro-js-1.2.1.tgz",
+    },
+)
+
+
+def _extract(tarball: Path, destination: Path) -> None:
+    """Extract an npm tarball, refusing any member that would escape `destination`."""
+    import tarfile
+
+    destination.mkdir(parents=True, exist_ok=True)
+    root = destination.resolve()
+    with tarfile.open(tarball, "r:gz") as archive:
+        for member in archive.getmembers():
+            target = (destination / member.name).resolve()
+            if not str(target).startswith(str(root)):
+                raise SystemExit(f"refusing tar member outside the destination: {member.name}")
+            if member.issym() or member.islnk():
+                continue
+        archive.extractall(destination)
+
+
+def download(root: Path | None = None, *, workdir: Path | None = None) -> dict:
+    """Obtain the Kokoro files from the npm registry, assemble them, and verify the pinned digests.
+
+    This is the one function in the repository allowed to reach the network for weights, and it happens at
+    **image build time** so that the running container needs no egress at all. It has three defences against
+    serving the wrong checkpoint:
+
+      1. the npm package versions are pinned in `NPM_ARTIFACTS` and never resolved with a range;
+      2. `assemble()` records what it produced;
+      3. the result is compared with the SHA-256 in `worker/dubverse_worker/model_manifest.json`, which is the
+         digest the runtime verifies on every readiness probe. A mismatch aborts the build.
+    """
+    import tempfile
+    import urllib.request
+
+    root = Path(root or DEFAULT_ROOT)
+    root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="kokoro-fetch-") as tmp:
+        staged = Path(tmp)
+        for artifact in NPM_ARTIFACTS:
+            tarball = staged / f"{artifact['name']}-{artifact['version']}.tgz"
+            with urllib.request.urlopen(artifact["tarball"], timeout=120) as response:
+                tarball.write_bytes(response.read())
+            _extract(tarball, staged / artifact["name"])
+
+        shard_dir = staged / "shards"
+        shard_dir.mkdir(parents=True, exist_ok=True)
+        # The package names its parts `package/kokoro-q8.part<N>.bin`; `assemble()` concatenates
+        # `kokoro-v1.0-q8.onnx.part*` in lexical order, so rename while staging (part10 would sort before
+        # part2 otherwise — there are six parts today, and this stays correct if that changes).
+        shards = sorted(
+            (staged / "kokoro-q8-shards" / "package").glob("kokoro-q8.part*.bin"),
+            key=lambda path: int("".join(ch for ch in path.stem if ch.isdigit()) or 0),
+        )
+        if len(shards) != SHARD_COUNT:
+            raise SystemExit(f"expected {SHARD_COUNT} shards in the npm package, found {len(shards)}")
+        for index, shard in enumerate(shards):
+            (shard_dir / f"kokoro-v1.0-q8.onnx.part{index}").write_bytes(shard.read_bytes())
+
+        import numpy as np
+
+        voices_dir = staged / "kokoro-js" / "package" / "voices"
+        # Headerless little-endian float32, 510 x 1 x 256 per voice. Verified byte-for-byte against the voice
+        # bank this repository has been synthesising with since Phase 05 (see docs/PHASE_13_REPORT.md §2.1).
+        voices = {
+            path.stem: np.fromfile(path, dtype="<f4").reshape(510, 1, 256)
+            for path in sorted(voices_dir.glob("*.bin"))
+        }
+        if not voices:
+            raise SystemExit(f"the kokoro-js package at {voices_dir} carries no voice tensors")
+        with open(root / "voices-v1.0.npz", "wb") as handle:  # np.savez appends ".npz" to a str path
+            np.savez(handle, **voices)
+
+        provenance = assemble(root, workdir=shard_dir)
+
+    failures = []
+    for name in EXPECTED:
+        path = root / name
+        digest = sha256_file(path) if path.exists() else ""
+        recorded = (provenance.get("files", {}).get(name, {}) or {}).get("sha256", "")
+        if not digest or (recorded and digest != recorded):
+            failures.append(f"{name}: digest {digest or 'missing'} does not match {recorded or 'nothing recorded'}")
+        expected = _manifest_digest(name)
+        if expected and digest and digest != expected:
+            failures.append(f"{name}: digest {digest} is not the digest pinned in model_manifest.json ({expected})")
+    if failures:
+        raise SystemExit("refusing to install unverified model files: " + "; ".join(failures))
+    return provenance
+
+
+def _manifest_digest(name: str) -> str:
+    """The SHA-256 the runtime verifies, from `model_manifest.json` (empty when the manifest is unreachable)."""
+    try:
+        from ..models import load_manifest
+
+        for entry in load_manifest().models:
+            for spec in entry.files:
+                if spec.name == name and spec.sha256:
+                    return spec.sha256
+    except Exception:  # pragma: no cover - the manifest ships beside this module
+        return ""
+    return ""
 
 
 def record(root: Path | None = None) -> dict:
@@ -260,6 +382,11 @@ def _which(name: str) -> str | None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fetch, assemble and verify the local TTS models.")
     parser.add_argument("--check", action="store_true", help="verify digests (default)")
+    parser.add_argument(
+        "--download",
+        action="store_true",
+        help="fetch the pinned npm artefacts, assemble them, and verify against model_manifest.json",
+    )
     parser.add_argument("--assemble", action="store_true", help="concatenate the ONNX shards and record digests")
     parser.add_argument(
         "--record",
@@ -274,6 +401,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.plan:
         print("\n".join(plan()))
         return 0
+    if args.download:
+        try:
+            download(Path(args.root))
+        except SystemExit:
+            raise
+        except Exception as error:
+            print(f"download failed: {type(error).__name__}: {error}", file=sys.stderr)
+            return 2
+        print(f"downloaded, assembled and verified {args.root} against model_manifest.json")
     if args.record:
         provenance = record(Path(args.root))
         print(f"recorded digests for {args.root} in {PROVENANCE}")
