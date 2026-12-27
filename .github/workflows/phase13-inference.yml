@@ -175,24 +175,32 @@ jobs:
 
       - name: Run the evidence command in the container
         run: |
-          chmod 0777 "$PWD/evidence"
+          mkdir -p evidence
+          chmod 0777 evidence
+          status=0
           set -o pipefail
+          # Both engines are local, so no budget is involved: since Phase 13 a local voice engine no longer trips
+          # rule R7, which means this line also proves a local-only worker boots without a fake cap.
           docker run --rm \
             -e ASR_PROVIDER=faster_whisper \
             -e TTS_PROVIDER=kokoro \
-            # Both engines are local, so no budget is involved — and since Phase 13 a local voice engine no longer
-            # trips rule R7, which means this line also proves that a local-only worker boots with no fake cap.
             -e MONTHLY_SPEND_CAP_USD=0 \
             -e LOG_LEVEL=info \
             -v "$PWD/evidence:/work/evidence" \
             dubverse-worker:cpu-evidence \
             python -m dubverse_worker.evidence --out /work/evidence 2>&1 | tee evidence/evidence.log || status=$?
           # A failed gate is the interesting line, and this is the channel a reviewer can actually read.
-          grep -E '\[FAIL\]' evidence/evidence.log | while IFS= read -r line; do
+          { grep -E '\[FAIL\]' evidence/evidence.log || true; } | while IFS= read -r line; do
             printf '::error::%s\n' "${line//\%/%25}"
           done
-          if [ -n "${status:-}" ]; then exit "$status"; fi
-
+          if [ "$status" -ne 0 ]; then
+            # 137 is SIGKILL (an OOM kill looks exactly like "produced no output"); 1 is a failed gate.
+            printf '::error::the evidence run inside the image exited %s\n' "$status"
+            tail -5 evidence/evidence.log 2>/dev/null | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//\%/%25}"
+            done
+            exit "$status"
+          fi
       # `--entrypoint python` deliberately bypasses the entrypoint: a tool must see the same wiring the server
       # sees. This is the step that caught `/models/whisper` being unwired, so it keeps running that way.
       - name: Capability matrix and model verification inside the container
