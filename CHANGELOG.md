@@ -87,7 +87,7 @@ by watching a build succeed. Every number below was measured; `docs/PHASE_13_REP
 - `.github/workflows/phase13-inference.yml` — four jobs: closures in a clean interpreter (imports, manifest verify,
   pin round-trip), CPU image build + evidence **inside the container**, GPU image build with the honest
   "unverified" verdict, and artefact/step-summary capture.
-- Five test modules (62 tests): `test_phase13_locks`, `test_phase13_capabilities`, `test_phase13_warmup`,
+- Six test modules (195 tests): `test_phase13_locks`, `test_phase13_capabilities`, `test_phase13_warmup`,
   `test_phase13_languages`, `test_phase13_no_mocks`.
 
 ### Changed
@@ -114,7 +114,7 @@ four decimals; warm-up 571.7 ms (TTS) and 296.9 ms (ASR); read-back WER 0.0588 (
 
 Synthesis RTF 0.823 – 1.007 in eight languages (threshold 1.6); delivered peaks 0.5034 – 0.8837; render of a 7 s
 640×360 clip in 0.32 s passing all seven renderer gates, output `498,317 B` `73e8d3c9…`; RSS 8.2 → 259.7 MB at
-model load, 351.7 MB peak; worker suite **701 passed, 3 skipped**; web/API **422 tests**; containers 40 checks;
+model load, 351.7 MB peak; worker suite **718 passed, 4 skipped**; web/API **422 tests**; containers 40 checks;
 deploy 126 checks.
 
 ### Unverified

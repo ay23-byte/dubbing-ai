@@ -40,7 +40,7 @@ not exist in this environment.
 | 13.16 | Memory / CPU / startup reliability tested | VERIFIED (measured) | §9 |
 | 13.17 | Execute actual ASR, synthesis and video rendering in the container | VERIFIED | §4 |
 | 13.18 | API / frontend / DB compatibility | VERIFIED | 422 web/API tests, 701 worker tests, 13 migrations unchanged (§10) |
-| 13.19 | Regression test for every defect | VERIFIED | `worker/tests/test_phase13_*.py` (5 modules, 62 tests) + extended `test_container_lock.py` |
+| 13.19 | Regression test for every defect | VERIFIED | `worker/tests/test_phase13_*.py` (6 modules, 195 tests) + extended `test_container_lock.py` (19) |
 | 13.20 | CI, docs, `IMPLEMENTATION_LEDGER.md` updated | VERIFIED | this report, ledger §Phase 13, `DEPENDENCY_LICENSES.md`, `CHANGELOG.md` |
 
 ---
@@ -542,8 +542,8 @@ container job records `decode_seconds` and RTF per language instead. That is a g
 
 * **API and frontend:** unchanged code paths; `npm test` → **422 tests, 35 files, all pass**; typecheck, lint gate
   and build run in CI.
-* **Worker:** `pytest` → **701 passed, 3 skipped** (was 512 before Phase 13; the new suites are 62 tests across
-  five modules plus 8 extended container-lock guards), `ruff check` clean.
+* **Worker:** `pytest` → **718 passed, 4 skipped** (was 512 before Phase 13; the new suites are 195 tests across
+  six `test_phase13_*.py` modules, plus four extended container-lock guards), `ruff check` clean.
 * **Database:** no migration was added or altered (13 remain); `node scripts/validate-deploy.mjs` → 126 checks,
   0 problems; `node scripts/validate-containers.mjs` → 40 checks across 3 Dockerfiles.
 * **Readiness contract:** two checks added (`models`, `accelerator`), both informational unless a digest is

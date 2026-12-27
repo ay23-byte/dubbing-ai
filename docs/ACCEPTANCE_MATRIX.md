@@ -215,7 +215,7 @@ executed in every environment available here, the row says which environment it 
 | ENG-014 | FFmpeg's distribution obligation is documented and a compliant option exists | DOC | `docs/PHASE_13_REPORT.md` §8; `DEPENDENCY_LICENSES.md` marks ffmpeg `requires_review` | VERIFIED |
 | ENG-015 | Resource behaviour is measured, not estimated | MANUAL | RSS 8.2 → 259.7 → 351.7 MB; warm-up 1.35 – 1.46 s; render 0.32 s, §9 | VERIFIED |
 | ENG-016 | Existing API, frontend and schema keep working | UNIT + API | 422 Vitest, 701 worker tests, 13 migrations, `validate-deploy` 126/0, `validate-containers` 40 | VERIFIED |
-| ENG-017 | Every fixed defect has a regression test | UNIT | five `test_phase13_*.py` modules (62 tests) + `test_container_lock.py` (15) | VERIFIED |
+| ENG-017 | Every fixed defect has a regression test | UNIT | six `test_phase13_*.py` modules (195 tests, 3 skipped by design — the engine-import guards) + `test_container_lock.py` (19) | VERIFIED |
 | ENG-018 | The licence inventory covers every lock and every model | CI | `node scripts/license-inventory.mjs --check` — 242 npm + 67 Python packages + 8 models | VERIFIED |
 | ENG-019 | Whisper checkpoint digests are pinned, or the manifest says `unpinned` | CLI | `--emit-pins` resolves revisions in the evidence job; the manifest is applied with `--apply-pins` and says `unpinned` until then | PARTIAL |
 | ENG-020 | Release gate passes for the candidate | CI | `node scripts/release-gate.mjs` | VERIFIED |
