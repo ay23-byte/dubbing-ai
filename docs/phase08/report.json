@@ -1,0 +1,276 @@
+{
+  "phase": 8,
+  "engine": "phase08-orchestration-reliability",
+  "generated_at": "2026-12-27T05:00:30Z",
+  "database": {
+    "engine": "postgresql (pgserver)",
+    "migrations": 12
+  },
+  "stage_order": [
+    "upload",
+    "validate",
+    "extract",
+    "asr",
+    "diarize",
+    "translate",
+    "synthesize",
+    "align",
+    "mix",
+    "render",
+    "verify",
+    "export"
+  ],
+  "progress_weights": {
+    "upload": 3,
+    "validate": 5,
+    "extract": 11,
+    "asr": 26,
+    "diarize": 32,
+    "translate": 42,
+    "synthesize": 58,
+    "align": 66,
+    "mix": 74,
+    "render": 89,
+    "verify": 97,
+    "export": 100
+  },
+  "scenarios": [
+    {
+      "scenario": "worker_restart_recovery",
+      "passed": true,
+      "summary": "crash exit 77, resumed with 6 stages skipped",
+      "crash_exit_code": 77,
+      "stranded": {
+        "status": "queued",
+        "stages": {
+          "upload": "succeeded",
+          "validate": "succeeded",
+          "extract": "succeeded",
+          "asr": "succeeded",
+          "diarize": "succeeded",
+          "translate": "succeeded",
+          "synthesize": "running"
+        }
+      },
+      "stages_skipped": [
+        "upload",
+        "validate",
+        "extract",
+        "asr",
+        "diarize",
+        "translate"
+      ],
+      "stages_run": [
+        "synthesize",
+        "align",
+        "mix",
+        "render",
+        "verify",
+        "export"
+      ],
+      "final_status": "succeeded",
+      "attempts": 1,
+      "stderr_tail": "",
+      "stdout_tail": "",
+      "leftover_jobs_cancelled": 0
+    },
+    {
+      "scenario": "network_interruption_bounded_retries",
+      "passed": true,
+      "summary": "3 translate calls, attempts 3, gaps [0.34, 0.35]",
+      "translate_calls": 3,
+      "attempts": 3,
+      "retry_gaps_seconds": [
+        0.34,
+        0.35
+      ],
+      "status": "succeeded",
+      "stage_statuses": {
+        "upload": "succeeded",
+        "validate": "succeeded",
+        "extract": "succeeded",
+        "asr": "succeeded",
+        "diarize": "succeeded",
+        "translate": "succeeded",
+        "synthesize": "succeeded",
+        "align": "succeeded",
+        "mix": "succeeded",
+        "render": "succeeded",
+        "verify": "succeeded",
+        "export": "succeeded"
+      },
+      "leftover_jobs_cancelled": 0
+    },
+    {
+      "scenario": "provider_failure_states",
+      "passed": true,
+      "summary": "dead_letter at synthesize after 2 attempts, ledger ['job_reservation']",
+      "status": "dead_letter",
+      "stage": "synthesize",
+      "error_code": "PROVIDER_ERROR",
+      "attempts": 2,
+      "dead_letter": {
+        "stage": "synthesize",
+        "attempts": 2,
+        "error_code": "PROVIDER_ERROR"
+      },
+      "ledger_reasons": [
+        "job_reservation"
+      ],
+      "leftover_jobs_cancelled": 0
+    },
+    {
+      "scenario": "concurrent_users",
+      "passed": true,
+      "summary": "alice succeeded, bob succeeded, charges {'79ba897c-4d6b-49d6-bf6c-281d4588097f': 1, 'd8a5e2eb-62d2-43a7-8b67-7966fbc9b0b8': 1}",
+      "alice": "succeeded",
+      "bob": "succeeded",
+      "charges": {
+        "79ba897c-4d6b-49d6-bf6c-281d4588097f": 1,
+        "d8a5e2eb-62d2-43a7-8b67-7966fbc9b0b8": 1
+      },
+      "worker_pool": "cpu",
+      "concurrency": 2,
+      "stats": {
+        "claimed": 2,
+        "succeeded": 2,
+        "failed": 0,
+        "released": 0,
+        "cancelled": 0,
+        "paused": 0,
+        "reaped": 0,
+        "empty_polls": 0,
+        "cpu_seconds": 0.12
+      },
+      "leftover_jobs_cancelled": 0
+    },
+    {
+      "scenario": "cancel_active_job",
+      "passed": true,
+      "summary": "status cancelled, refunds 1, files 5\u21920",
+      "status": "cancelled",
+      "refunds": [
+        "2.00"
+      ],
+      "files_before": [
+        "asr-1.tmp",
+        "diarize-1.tmp",
+        "extract-1.tmp",
+        "upload-1.tmp",
+        "validate-1.tmp"
+      ],
+      "files_after": [],
+      "workdir_removed": true,
+      "stage_statuses": {
+        "upload": "succeeded",
+        "validate": "succeeded",
+        "extract": "succeeded",
+        "asr": "succeeded",
+        "diarize": "succeeded",
+        "translate": "cancelled"
+      },
+      "leftover_jobs_cancelled": 0
+    },
+    {
+      "scenario": "pause_and_resume",
+      "passed": true,
+      "summary": "paused at translate, resumed skipping 5 stages",
+      "paused_status": "paused",
+      "paused_stage": "translate",
+      "resume_skipped": [
+        "upload",
+        "validate",
+        "extract",
+        "asr",
+        "diarize"
+      ],
+      "asr_calls_total": 1,
+      "final_status": "succeeded",
+      "leftover_jobs_cancelled": 0
+    },
+    {
+      "scenario": "duplicate_requests_no_duplicate_charges",
+      "passed": true,
+      "summary": "6 concurrent submits \u2192 1 job, 1 reservation, 1 consumption",
+      "submissions": 6,
+      "distinct_jobs": 1,
+      "created_flags": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "reservations": 1,
+      "settle_attempts_results": [
+        true,
+        false,
+        false
+      ],
+      "consumptions": 1,
+      "leftover_jobs_cancelled": 1
+    },
+    {
+      "scenario": "verified_artifacts_required",
+      "passed": true,
+      "summary": "real render succeeded, sabotaged render dead_letter with verify=failed",
+      "status": "succeeded",
+      "stages": {
+        "upload": "succeeded",
+        "validate": "succeeded",
+        "extract": "succeeded",
+        "render": "succeeded",
+        "verify": "succeeded",
+        "export": "succeeded"
+      },
+      "artifacts": [
+        {
+          "name": "video",
+          "bytes": 336705
+        },
+        {
+          "name": "srt",
+          "bytes": 282
+        },
+        {
+          "name": "vtt",
+          "bytes": 401
+        },
+        {
+          "name": "ass",
+          "bytes": 1028
+        },
+        {
+          "name": "txt",
+          "bytes": 209
+        }
+      ],
+      "video": "/tmp/phase08-work-nzpeo4y4/work/582b1294-8be7-4741-8b9b-8cc131e82acd/render/dub_hi_dubbed.mp4",
+      "video_exists": true,
+      "rejected_status": "dead_letter",
+      "rejected_stage": "verify",
+      "rejected_error": "VERIFY_FAILED",
+      "rejected_message": "verify: independent verification failed: {\"decode_clean\": null}",
+      "good_error": null,
+      "verification": {
+        "decode_clean": true,
+        "file_integrity": true,
+        "streams_present": true,
+        "subtitle_validity": true,
+        "codec_and_resolution": true,
+        "duration_consistency": true,
+        "audio_synchronisation": true
+      },
+      "leftover_jobs_cancelled": 0
+    }
+  ],
+  "totals": {
+    "scenarios": 8,
+    "passed": 8,
+    "failed": 0,
+    "seconds": 36.1
+  },
+  "executed": true,
+  "passed": true
+}

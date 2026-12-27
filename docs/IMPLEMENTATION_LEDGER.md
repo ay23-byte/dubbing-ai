@@ -240,6 +240,27 @@ Last updated: 2026-12-26 (Phase 04: translation engine with six providers, quali
 | REN-011 | Real rendering tests with actual media evidence | P07 | `VERIFIED` | `render/evaluate.py` nine cases + `docs/phase07/report.json`, 9 MP4s, 8 sidecar sets, WAV/MP3; `worker/tests/test_render_engine.py` 37 cases |
 | REN-012 | Shipped in the product path (image, queue, routes, UI) | P07 | `NOT_DELIVERED` | FFmpeg is dev-only (`imageio-ffmpeg==0.8.2` in the worker venv, GPL, no ffprobe binary), there is no `render` job kind, and `src/components/VideoPlayer.tsx` still plays the original video — see `docs/PHASE_07_RENDER_REPORT.md` §8 |
 
+## ORC — Durable pipeline orchestration (P08)
+
+| ID | Requirement | Phase | Status | Evidence |
+|---|---|---|---|---|
+| ORC-001 | Durable background job queue on real infrastructure, with an evaluated choice | P08 | `VERIFIED` | PostgreSQL queue (`dubbing_jobs` + `FOR UPDATE SKIP LOCKED`), chosen over Redis: the same transaction carries the job, its lease, its stages, its charges and its audit row, so no compensating write can be lost; measured in `docs/PHASE_08_PIPELINE_REPORT.md` §1–3 |
+| ORC-002 | Persistent job states and per-stage checkpoints | P08 | `VERIFIED` | `0012_durable_pipeline.sql` (`job_stages`, unique `(job_id, stage)`, compare-and-set on `status <> 'succeeded'`); restart scenario resumes with **6 stages skipped** |
+| ORC-003 | Real progress from processed work | P08 | `VERIFIED` | `stages.progress_after()` weighted sum + per-stage fraction; `test_progress_is_weighted_and_monotonic`, `test_progress_reported_to_the_store_is_real_work` |
+| ORC-004 | Worker heartbeats and job leases | P08 | `VERIFIED` | `worker_registry`, `HEARTBEAT_SQL`, `REAP_SQL` (lease expired **and** heartbeat stale); unit test asserts both predicates |
+| ORC-005 | Retries with exponential backoff | P08 | `VERIFIED` | `backoff.py` (half-jitter, cap) mirrored in `FAIL_SQL`; measured gaps 0.34 s / 0.35 s, 3 attempts |
+| ORC-006 | Cancellation, pause where practical, resume | P08 | `VERIFIED` | `CANCEL/PAUSE/RESUME_SQL`; cancel scenario (files 5→0, one refund), pause scenario (5 stages skipped on resume) |
+| ORC-007 | Failed-stage recovery | P08 | `VERIFIED` | stage rows are re-runnable unless `succeeded`; `provider_failure_states` ends `dead_letter` at `synthesize` with the earlier stages preserved |
+| ORC-008 | Idempotent execution; no duplicate jobs or charges | P08 | `VERIFIED` | `dubbing_jobs_idempotency_once`, `credit_ledger_job_once`; 6 concurrent submits → 1 job, settle ×3 → 1 consumption |
+| ORC-009 | Dead-letter handling | P08 | `VERIFIED` | `dead_letters` table + `dead_letter` status + idempotent `redrive()`; row verified in `provider_failure_states` |
+| ORC-010 | Concurrent users and multiple workers; CPU/GPU pools; resource-aware scheduling | P08 | `VERIFIED` (single-host pools) | `pool` + `required_capabilities` in the claim, `PoolWorker` slots with shared provider limiter; `concurrent_users` (2 users, 2 slots, 1 charge each). Multi-host autoscaling is not delivered (§4) |
+| ORC-011 | Provider concurrency and rate limits | P08 | `VERIFIED` | `ratelimit.py` semaphore + token bucket, measured waits; `test_rate_limiter_enforces_concurrency_and_rate` |
+| ORC-012 | Processing time and real resource consumption | P08 | `VERIFIED` | `metrics.py` per stage: wall, CPU user/sys, peak RSS, `/proc/self/io` bytes, provider calls → `dubbing_jobs.metrics` |
+| ORC-013 | Temporary-file cleanup and storage lifecycle | P08 | `VERIFIED` | runner deletes the job directory on terminal states; `cleanup.py` sweeps leftovers and expired artefacts (`test_sweep_removes_only_terminal_jobs`, `test_storage_sweep_deletes_then_marks_the_row`) |
+| ORC-014 | Real-time updates (polling/SSE/subscriptions) | P08 | `PARTIAL` | the Studio polls real server state, `job_events` persists every transition, but no SSE endpoint exists yet (§4.2) |
+| ORC-015 | Jobs continue when the browser closes; no simulated progress in `Studio.tsx` | P08 | `VERIFIED` (UI) / `PARTIAL` (HTTP) | jobs run in the worker, unrelated to the browser; `src/lib/pipeline.ts` forbids invented progress and `src/` contains no `Math.random` or timer-driven progress — but the new pause/resume/cancel actions are not exposed over HTTP yet (§4.1) |
+| ORC-016 | Reliability evidence: restart, network, provider failure, concurrency, cancel, duplicates, verified artefacts | P08 | `VERIFIED` | `docs/phase08/report.json`, 8/8 scenarios on real PostgreSQL, including a real MP4 rendered through the pipeline and a corrupted one refused |
+
 ## DOC — Documentation
 
 | ID | Requirement | Phase | Status |
