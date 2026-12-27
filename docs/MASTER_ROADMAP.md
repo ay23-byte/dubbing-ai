@@ -2,13 +2,15 @@
 
 Ten phases. Each phase has **entry criteria**, a **scope**, and **exit criteria** that must be met
 and evidenced before the next phase starts. Requirement IDs refer to `docs/IMPLEMENTATION_LEDGER.md`.
-Status of the roadmap itself: **P01–P03 done**, P04, P05 and P06 partially delivered (media ingest, validation, speech
-recognition, the translation stage, the voice engine and the audio timing/separation/mastering engine have
-shipped; remote-URL ingestion, quotas, mux, length-aware lip-sync and the HTTP surface for mastering have not),
-P07–P10 `NOT_STARTED`. Per-requirement status is in
+Status of the roadmap itself: **P01–P03 done**, P04, P05, P06 and P07 partially delivered (media ingest,
+validation, speech recognition, the translation stage, the voice engine, the audio timing/separation/mastering
+engine and the video rendering/export engine have shipped; remote-URL ingestion, quotas, length-aware lip-sync,
+the HTTP surface for mastering, the product image's FFmpeg, the `render` pipeline job and the dubbed-media
+preview in the UI have not), P08–P10 `NOT_STARTED`. Per-requirement status is in
 `docs/IMPLEMENTATION_LEDGER.md`; the Phase 03 evidence is `docs/PHASE_03_REPORT.md`, the Phase 04 evidence is
-`docs/PHASE_04_MT_EVALUATION.md` the Phase 05 (voice) evidence is `docs/PHASE_05_VOICE_EVALUATION.md` and the Phase 06 (audio) evidence is
-`docs/PHASE_06_AUDIO_REPORT.md` with its artefacts in `docs/phase06/`.
+`docs/PHASE_04_MT_EVALUATION.md` the Phase 05 (voice) evidence is `docs/PHASE_05_VOICE_EVALUATION.md`, the Phase 06 (audio) evidence is
+`docs/PHASE_06_AUDIO_REPORT.md` with its artefacts in `docs/phase06/`, and the Phase 07 (render) evidence is
+`docs/PHASE_07_RENDER_REPORT.md` with its artefacts in `docs/phase07/`.
 
 Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a decision or external access
 
@@ -103,9 +105,19 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
   mastering profiles, and WAV/FLAC/M4A exports. Measured: 20 s and 240 s fixtures pass all six gates
   (−14.03 / −23.00 LUFS, −1.00 dBTP, 0 clipped samples, 0 ms drift, 9 preserved crosstalks) and a hostile case
   fails the drift gate at 270 ms — see `docs/PHASE_06_AUDIO_REPORT.md`.
-* **Not delivered:** video mux, subtitle generation from real timings, length-aware lip-sync, background
-  preservation at broadcast quality, an HTTP surface for mastering, and an end-to-end dubbed artefact — exit
-  criteria above are therefore still unmet.
+* **Delivered (video half of P06, reported as "Phase 07 — video rendering and export"):** a render engine that
+  stream-copies the picture when nothing changes and encodes only when it must (scale, frame rate, burned-in
+  captions, incompatible codec), covering 16:9, 9:16 and 1:1 at 720p/1080p/4K; SRT, VTT, ASS and TXT sidecars
+  (bilingual, RTL-isolated, Devanagari and Japanese aware) plus burned-in captions with selectable font, colour
+  and position; multi-track MP4 with ISO 639-2/B language tags; WAV and MP3 exports; batch over languages;
+  cancellation and retry; and eight verification gates whose results gate project completion in the API
+  (`0011_render_exports.sql`, `POST /api/workspace/exports`, `POST /api/workspace/project-complete`). Measured
+  on nine real renders: 7/8 gates pass per case, `subtitle_validity`/`streams_present`/`burned_in_visible` each
+  caught a real defect before passing — see `docs/PHASE_07_RENDER_REPORT.md`.
+* **Not delivered:** FFmpeg (and ffprobe) in the product image rather than the dev virtualenv, a `render`
+  pipeline job, length-aware lip-sync (audited and refused, never simulated), background preservation at
+  broadcast quality, an HTTP surface for mastering, the dubbed-media preview in the UI, and therefore an
+  end-to-end dubbed artefact through the product — exit criteria above are still unmet.
 
 ## P06 · Voices, consent & provenance — ⬜
 

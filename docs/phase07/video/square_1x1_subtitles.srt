@@ -1,0 +1,35 @@
+1
+00:00:00,450 --> 00:00:01,530
+धन्यवाद, कृपया रसीद ईमेल करें। क्रमांक
+<i>Thank you, please email the receipt.</i>
+<i>Reference 48213.</i>
+
+2
+00:00:01,530 --> 00:00:01,700
+48213.
+<i>Thank you, please email the receipt.</i>
+<i>Reference 48213.</i>
+
+3
+00:00:01,950 --> 00:00:02,815
+Thank you, please email the receipt.
+<i>Thank you, please email the receipt.</i>
+<i>Reference 48213.</i>
+
+4
+00:00:02,815 --> 00:00:03,200
+Reference 48213.
+<i>Thank you, please email the receipt.</i>
+<i>Reference 48213.</i>
+
+5
+00:00:03,450 --> 00:00:04,315
+Thank you, please email the receipt.
+<i>Thank you, please email the receipt.</i>
+<i>Reference 48213.</i>
+
+6
+00:00:04,315 --> 00:00:04,700
+Reference 48213.
+<i>Thank you, please email the receipt.</i>
+<i>Reference 48213.</i>

@@ -19,6 +19,7 @@ import { notConfigured, unprocessable } from '../http.js';
 import { exportRow, mediaRow, projectRow, subtitleRow } from '../serialize.js';
 import { isNamespacedKey } from '../storage.js';
 import { requireMembership, requireObjectAccess, requireProjectAccess } from '../tenancy.js';
+import { exportCreateSchema, projectCompleteSchema } from '../validation-render.js';
 import { mediaCreateSchema, parseOrThrow, projectCreateSchema, uuidSchema } from '../validation-tenancy.js';
 
 function store(ctx) {
@@ -100,15 +101,92 @@ export const workspaceSubtitlesRoute = {
 
 // ------------------------------------------------------------------ /api/workspace/exports
 export const workspaceExportsRoute = {
-  methods: ['GET'],
-  response: arrayOf(exportSchema),
+  methods: ['GET', 'POST'],
+  response: z.union([arrayOf(exportSchema), okSchema]),
   rateLimit: { limit: 300, windowSeconds: 3600, scope: 'user' },
 
   async run(ctx) {
     const db = store(ctx);
-    const workspaceId = parseOrThrow(z.object({ workspace_id: uuidSchema }).strict(), ctx.query).workspace_id;
-    await requireMembership(db, ctx.user.id, workspaceId, 'viewer');
-    return { body: (await db.listExports(ctx.user.id, workspaceId)).map(exportRow) };
+    const actor = ctx.user.id;
+
+    if (ctx.req.method === 'GET') {
+      const workspaceId = parseOrThrow(z.object({ workspace_id: uuidSchema }).strict(), ctx.query).workspace_id;
+      await requireMembership(db, actor, workspaceId, 'viewer');
+      return { body: (await db.listExports(actor, workspaceId)).map(exportRow) };
+    }
+
+    // Recording a rendered artefact is an editor action: a viewer may download a render, never register one.
+    const input = parseOrThrow(exportCreateSchema, ctx.body);
+    await requireMembership(db, actor, input.workspace_id, 'editor');
+    await requireProjectAccess(db, actor, input.project_id, 'editor');
+    if (!isNamespacedKey(input.workspace_id, input.object_key)) {
+      throw unprocessable('object_key must be <workspace_id>/<project>/<kind>/<file>', {
+        expected_prefix: `${input.workspace_id}/`,
+      });
+    }
+    const recorded = await db.recordExport(
+      actor,
+      input.workspace_id,
+      {
+        projectId: input.project_id,
+        kind: input.kind,
+        bucket: input.bucket,
+        objectKey: input.object_key,
+        bytes: input.bytes ?? null,
+        language: input.language ?? null,
+        profile: input.profile ?? null,
+        width: input.width ?? null,
+        height: input.height ?? null,
+        durationMs: input.duration_ms ?? null,
+        sha256: input.sha256 ?? null,
+        batchId: input.batch_id ?? null,
+        status: input.status,
+        verification: input.verification ?? null,
+        errorCode: input.error_code ?? null,
+      },
+      ctx.requestId,
+    );
+    ctx.log.info('render.export_recorded', {
+      exportId: recorded.id,
+      status: recorded.status,
+      kind: recorded.kind,
+    });
+    return {
+      status: 201,
+      body: { ok: true, export_id: recorded.id, status: recorded.status },
+      headers: { 'Cache-Control': 'no-store' },
+    };
+  },
+};
+
+// ------------------------------------------------------------------ /api/workspace/projects/:id/complete
+export const projectCompleteRoute = {
+  methods: ['POST'],
+  response: z.union([okSchema, z.object({ ok: z.boolean(), completed: z.boolean() })]),
+  rateLimit: { limit: 120, windowSeconds: 3600, scope: 'user' },
+
+  async run(ctx) {
+    const db = store(ctx);
+    const actor = ctx.user.id;
+    const input = parseOrThrow(projectCompleteSchema, ctx.body ?? {});
+    const projectId = input.project_id;
+    await requireMembership(db, actor, input.workspace_id, 'editor');
+    await requireProjectAccess(db, actor, projectId, 'editor');
+
+    const result = await db.completeVerifiedProject(actor, input.workspace_id, projectId, ctx.requestId);
+    if (!result.completed) {
+      // The project stays where it is: a render that failed, was cancelled, is still running, or produced no
+      // video has not delivered a dub, and marking it complete would tell the customer it had.
+      throw unprocessable('Project cannot be completed until every export is verified', {
+        exports: {
+          total: Number(result.summary?.total ?? 0),
+          verified: Number(result.summary?.verified ?? 0),
+          unverified: Number(result.summary?.unverified ?? 0),
+          verified_videos: Number(result.summary?.verified_videos ?? 0),
+        },
+      });
+    }
+    return { body: { ok: true, completed: true }, headers: { 'Cache-Control': 'no-store' } };
   },
 };
 
