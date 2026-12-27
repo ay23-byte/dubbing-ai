@@ -36,6 +36,7 @@ from __future__ import annotations
 import os
 import re
 import time
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +70,28 @@ LATIN_OPEN = re.compile(r"([(\[])\s+")
 MULTISPACE = re.compile(r"\s+")
 
 
+#: A dub line never repeats one token this many times in a row, nor the same trigram this often. A decoding loop
+#: does both, and it does it while looking like valid text in the right language — which is why the check exists.
+MAX_TOKEN_RUN = 6
+MAX_TRIGRAM_REPEATS = 4
+
+
+def degenerate(tokens: list[str], n: int = 3) -> bool:
+    """True when a hypothesis repeats itself the way a stuck decoder does."""
+    run = 1
+    for previous, current in pairwise(tokens):
+        run = run + 1 if current == previous else 1
+        if run >= MAX_TOKEN_RUN:
+            return True
+    seen: dict[tuple[str, ...], int] = {}
+    for index in range(len(tokens) - n + 1):
+        gram = tuple(tokens[index : index + n])
+        seen[gram] = seen.get(gram, 0) + 1
+        if seen[gram] >= MAX_TRIGRAM_REPEATS:
+            return True
+    return False
+
+
 def detokenise(text: str) -> str:
     """Undo the spacing SentencePiece decoding leaves before closing punctuation."""
     cleaned = LATIN_ATTACH.sub(r"\1", text)
@@ -91,6 +114,7 @@ class LocalNmtProvider:
         compute_type: str = "int8",
         beam_size: int = 4,
         max_decoding_length: int = 512,
+        no_repeat_ngram_size: int = 3,
         translator_factory: Any | None = None,
         tokenizer_factory: Any | None = None,
     ) -> None:
@@ -102,6 +126,7 @@ class LocalNmtProvider:
         self.compute_type = compute_type
         self.beam_size = beam_size
         self.max_decoding_length = max_decoding_length
+        self.no_repeat_ngram_size = no_repeat_ngram_size
         #: Injected in tests, and usable by an operator who wants a different CTranslate2 entry point.
         self._translator_factory = translator_factory
         self._tokenizer_factory = tokenizer_factory
@@ -236,11 +261,19 @@ class LocalNmtProvider:
         tokens = list(source_spm.encode(text, out_type=str))
         if not tokens:
             return ""
+        # No `target_prefix`. A CTranslate2 Marian model already starts the decoder with its own `</s>`, and
+        # passing it again makes the decoder believe it is mid-sequence: the first real run proved it, producing
+        # ~40 repetitions of the first word of every line ("सुप्रभात, सुप्रभात, …", "Buenos Buenos Buenos …")
+        # until max_decoding_length stopped it, with every line scoring chrF ≈ 0.07 against its reference.
+        # `end_token` is passed explicitly so a run cannot end only because it ran out of budget, and
+        # `no_repeat_ngram_size` refuses the repetition that made the defect invisible to the pipeline's own
+        # checks (the text was non-empty, in the right script, and wrong).
         results = translator.translate_batch(
             [tokens],
-            target_prefix=[[START_TOKEN]],
             beam_size=self.beam_size,
             max_decoding_length=self.max_decoding_length,
+            end_token=START_TOKEN,
+            no_repeat_ngram_size=self.no_repeat_ngram_size,
         )
         hypotheses = getattr(results[0], "hypotheses", None) or [results[0]]
         output_tokens = list(hypotheses[0])
@@ -248,6 +281,26 @@ class LocalNmtProvider:
             output_tokens = output_tokens[1:]
         if not output_tokens:
             return ""
+        if degenerate(output_tokens):
+            # One retry with a repetition penalty: a stuck beam is usually escapable, and a second failure is a
+            # refusal rather than a line of nonsense spoken in a customer's language.
+            retried = translator.translate_batch(
+                [tokens],
+                beam_size=self.beam_size,
+                max_decoding_length=self.max_decoding_length,
+                end_token=START_TOKEN,
+                no_repeat_ngram_size=self.no_repeat_ngram_size,
+                repetition_penalty=1.2,
+            )
+            retry_hypotheses = getattr(retried[0], "hypotheses", None) or [retried[0]]
+            output_tokens = list(retry_hypotheses[0])
+            if output_tokens and output_tokens[0] == START_TOKEN:
+                output_tokens = output_tokens[1:]
+            if not output_tokens or degenerate(output_tokens):
+                raise InvalidStructuredOutput(
+                    "the model produced a repeating hypothesis for this segment",
+                    details={"code": "MT_DEGENERATE_OUTPUT", "provider": self.name, "tokens": len(output_tokens)},
+                )
         return detokenise(target_spm.decode(output_tokens))
 
     def translate(self, batch: BatchRequest, *, prompt: PromptPayload | None = None) -> ProviderResponse:

@@ -125,13 +125,22 @@ def test_validate_is_unavailable_when_no_models_are_installed(tmp_path: Path) ->
     assert "no language-pair checkpoints" in availability.detail
 
 
-def test_translation_uses_target_prefix_and_strips_it(tmp_path: Path) -> None:
+def test_translation_asks_for_the_end_token_and_never_prefixes(tmp_path: Path) -> None:
+    """The decoder start token belongs to the model, not to us.
+
+    The first real run passed `</s>` as a target prefix and every direction came back as forty repetitions of the
+    first word, because the decoder believed it was mid-sequence. The recipe is pinned here: ask for the end
+    token, refuse repeated trigrams, and take the leading `</s>` off if a hypothesis still carries it.
+    """
     build_tree(tmp_path, "en-hi")
     translator = FakeTranslator(["</s>", "नमस्ते", "दुनिया", "!"])
     response = make_provider(tmp_path, translator).translate(batch("en", "hi", ["Hello, world!"]))
     assert response.translations == {0: "नमस्ते दुनिया!"}
-    assert translator.calls[0]["target_prefix"] == [["</s>"]]
-    assert translator.calls[0]["beam_size"] == 4
+    call = translator.calls[0]
+    assert "target_prefix" not in call
+    assert call["end_token"] == "</s>"
+    assert call["no_repeat_ngram_size"] == 3
+    assert call["beam_size"] == 4
     assert response.model == "opus-mt-ct2:en-hi"
     assert response.detected_source_language == "en"
     assert response.usage.input_chars == 13
@@ -262,3 +271,42 @@ def test_legacy_pickle_patch_is_applied_and_idempotent() -> None:
     assert getattr(patched, "_dubverse_permissive", False) is True
     assert fetch_nmt._trusted_pickle_loading() is True
     assert modeling_utils.load_state_dict is patched, "a second call must not wrap the wrapper again"
+
+
+def test_a_stuck_decoder_is_retried_once_then_refused() -> None:
+    """The first real run shipped nonsense that every existing check called clean.
+
+    Forty repetitions of the first word is non-empty, in the right script and the right language, so nothing in the
+    pipeline objected. The provider now recognises the shape, retries once with a repetition penalty, and refuses a
+    second failure with a code instead of speaking it.
+    """
+    from dubverse_worker.mt.providers.local_nmt import degenerate
+
+    assert degenerate(["सुप्रभात,"] * 40) is True
+    assert degenerate(["नमस्ते", "दुनिया", "!"]) is False
+
+    class StuckTranslator:
+        def __init__(self) -> None:
+            self.calls: list[dict] = []
+
+        def translate_batch(self, *args, **kwargs):  # noqa: ANN002, ANN003
+            self.calls.append(kwargs)
+            return [_Hypothesis(["सुप्रभात,"] * 40)]
+
+    class _Hypothesis:
+        def __init__(self, tokens: list[str]) -> None:
+            self.hypotheses = [tokens]
+
+    import tempfile
+    from pathlib import Path as _Path
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = _Path(directory)
+        build_tree(root, "en-hi")
+        translator = StuckTranslator()
+        provider = make_provider(root, translator)
+        with pytest.raises(InvalidStructuredOutput) as caught:
+            provider.translate(batch("en", "hi", ["Good morning."]))
+    assert caught.value.details["code"] == "MT_DEGENERATE_OUTPUT"
+    assert len(translator.calls) == 2
+    assert translator.calls[1]["repetition_penalty"] == 1.2
