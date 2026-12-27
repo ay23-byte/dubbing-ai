@@ -153,7 +153,7 @@ def _trusted_pickle_loading() -> bool:
     if getattr(original, "_dubverse_permissive", False):
         return True
 
-    def load_state_dict(checkpoint_file, is_quantized=False, map_location="cpu", weights_only=True):  # noqa: ANN001
+    def load_state_dict(checkpoint_file, is_quantized=False, map_location="cpu", weights_only=True):
         return original(checkpoint_file, is_quantized=is_quantized, map_location=map_location, weights_only=False)
 
     load_state_dict._dubverse_permissive = True  # type: ignore[attr-defined]

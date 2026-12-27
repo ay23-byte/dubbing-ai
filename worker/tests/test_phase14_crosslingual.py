@@ -177,3 +177,48 @@ def test_transliterate_output_refuses_a_pair_it_cannot_do_exactly(tmp_path: Path
     context.outputs["translate"] = {"segments": []}
     with pytest.raises(ValueError, match="no exact transliteration"):
         transliterate_output(context, "ja", "en")
+
+
+# --------------------------------------------------------------------------- running outside the checkout
+
+
+def _mounted_dataset(tmp_path: Path) -> Path:
+    """A dataset whose audio paths are repository-relative, laid out the way a mounted evidence root looks."""
+    audio = tmp_path / "docs" / "phase05" / "audio"
+    audio.mkdir(parents=True)
+    (audio / "demo.wav").write_bytes(b"RIFF")
+    payload = {
+        "version": 1,
+        "provenance": {"bilingual_review": "NOT_PERFORMED"},
+        "sources": {
+            "en": {
+                "language": "en",
+                "audio_dir": "docs/phase05/audio",
+                "licence": "CC-BY-4.0",
+                "lines": [{"speaker": "SPK_1", "text": "Aurora Support."}],
+            }
+        },
+        "pairs": [{"id": "en-hi", "source": "en", "target": "hi", "reference_lines": ["ऑरोरा सपोर्ट।"]}],
+    }
+    path = tmp_path / "dataset.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def test_dataset_resolves_audio_against_an_explicit_root(tmp_path: Path) -> None:
+    """The evidence runs inside the image, where the fixtures are mounted instead of checked out.
+
+    Without this the runner would resolve `docs/phase05/audio` against `/` and fail on a missing directory after
+    the container had already spent minutes loading three models.
+    """
+    path = _mounted_dataset(tmp_path)
+    dataset = load_dataset(path, root=tmp_path)
+    assert dataset.sources["en"].audio_dir == tmp_path / "docs" / "phase05" / "audio"
+    reference = dataset.pair("en-hi").reference
+    assert reference.startswith("ऑरोरा")
+
+
+def test_dataset_refuses_a_root_that_does_not_hold_the_recordings(tmp_path: Path) -> None:
+    path = _mounted_dataset(tmp_path)
+    with pytest.raises(ValueError, match="missing audio directory"):
+        load_dataset(path, root=tmp_path / "elsewhere")

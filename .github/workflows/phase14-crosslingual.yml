@@ -258,13 +258,31 @@ jobs:
             -e GIT_COMMIT="$GITHUB_SHA" \
             -e GITHUB_RUN_ID="$GITHUB_RUN_ID" \
             -v "$RUNNER_TEMP/mt:/models/mt:ro" \
+            -v "$PWD/docs:/evidence/docs:ro" \
             -v "$PWD/evidence:/work/evidence" \
             dubverse-worker:cpu-phase14 \
             python -m dubverse_worker.qa.crosslingual --out /work/evidence \
+              --root /evidence --dataset /evidence/docs/phase14/dataset.json \
               --pairs "$pairs" --require "$pairs" 2>&1 | tee evidence/crosslingual.log || status=$?
-          { grep -E '^   (BLOCKED|FAILED)' evidence/crosslingual.log || true; } | while IFS= read -r line; do
-            printf '::error::%s\n' "${line//\%/%25}"
-          done
+          # The runner log for this repository cannot be downloaded, so the diagnosis has to travel in annotations:
+          # the per-direction verdicts first, then the tail of the run log with its newlines escaped.
+          python3 - <<'PY'
+          import json
+          import pathlib
+
+          def escape(text: str) -> str:
+              return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+          log = pathlib.Path("evidence/crosslingual.log").read_text(errors="replace")
+          summary = pathlib.Path("evidence/summary.json")
+          if summary.exists():
+              data = json.loads(summary.read_text())
+              lines = [f"{pair}: {row['status']} {row['reason'] or ''}".strip() for pair, row in data["pairs"].items()]
+              print("::error title=Phase 14 directions::" + escape(" | ".join(lines)))
+          tail = "\n".join(log.splitlines()[-40:])
+          print("::error title=cross-language log tail::" + escape(tail[-3000:]))
+          pathlib.Path("evidence/diagnosis.txt").write_text(tail)
+          PY
           if [ "$status" -ne 0 ]; then
             printf '::error::the cross-language run exited %s\n' "$status"
             exit "$status"

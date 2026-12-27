@@ -118,9 +118,25 @@ class Dataset:
         raise KeyError(f"unknown pair {pair_id!r}; known: {', '.join(item.id for item in self.pairs)}")
 
 
-def load_dataset(path: Path | None = None) -> Dataset:
-    """Read and validate the evaluation set. Any inconsistency is refused here, not during a run."""
+def _relative_to_root(path: Path) -> str:
+    """A path as it reads from the repository root, or from the audio directory's parent when mounted elsewhere."""
+    for candidate in (REPO_ROOT, path.parent.parent):
+        try:
+            return str(path.relative_to(candidate))
+        except ValueError:
+            continue
+    return str(path)
+
+
+def load_dataset(path: Path | None = None, *, root: Path | None = None) -> Dataset:
+    """Read and validate the evaluation set. Any inconsistency is refused here, not during a run.
+
+    `root` is the directory that repository-relative audio paths are resolved against. It exists because the
+    evidence runs inside the production image, where the source tree is not present: the workflow mounts the
+    evaluation inputs and passes `--root`, so the same dataset file works in the checkout and in the container.
+    """
     payload = json.loads(Path(path or DATASET).read_text(encoding="utf-8"))
+    base = Path(root).resolve() if root is not None else REPO_ROOT
     sources: dict[str, Source] = {}
     for code, entry in payload["sources"].items():
         lines = tuple(entry["lines"])
@@ -129,7 +145,7 @@ def load_dataset(path: Path | None = None) -> Dataset:
         # Paths in the dataset are repository-relative, so the runner works from any working directory.
         directory = Path(entry["audio_dir"])
         if not directory.is_absolute():
-            directory = REPO_ROOT / directory
+            directory = base / directory
         if not directory.is_dir():
             raise ValueError(f"source {code} points at a missing audio directory: {directory}")
         audio_files = sorted(directory.glob("*.wav"))
@@ -203,7 +219,9 @@ def build_source_media(source: Source, work_dir: Path) -> dict[str, Any]:
         )
         pieces.append(gap)
         cursor += gap.size / rate
-        inputs.append({"file": str(path.relative_to(REPO_ROOT)), "sha256": digest(path), "text": line["text"]})
+        # Record the file as the dataset names it, so the evidence reads the same in a checkout and in the image
+        # where the fixtures are mounted at a different absolute path.
+        inputs.append({"file": _relative_to_root(path), "sha256": digest(path), "text": line["text"]})
     audio = np.concatenate(pieces)
     wav_path = work_dir / "source.wav"
     write_wav(wav_path, audio, rate)
@@ -569,10 +587,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", default="docs/evidence/phase14")
     parser.add_argument("--pairs", default="", help="comma separated, e.g. en-hi,hi-en (default: all)")
     parser.add_argument("--dataset", default=str(DATASET))
+    parser.add_argument(
+        "--root",
+        default=None,
+        help="directory that repository-relative audio paths resolve against (default: the checkout)",
+    )
     parser.add_argument("--require", default="", help="fail unless these pairs complete")
     args = parser.parse_args(argv)
 
-    dataset = load_dataset(Path(args.dataset))
+    dataset = load_dataset(Path(args.dataset), root=Path(args.root) if args.root else None)
     wanted = [item.strip() for item in args.pairs.split(",") if item.strip()] or [pair.id for pair in dataset.pairs]
     unknown = [item for item in wanted if item not in {pair.id for pair in dataset.pairs}]
     if unknown:

@@ -36,7 +36,8 @@ def test_the_committed_matrix_is_what_the_code_generates() -> None:
 
 def test_every_direction_the_evidence_runs_is_reachable() -> None:
     reachable = {(direction.source, direction.target) for direction in directions() if direction.reachable}
-    assert EVIDENCE_PAIRS <= reachable, f"unreachable: {sorted(EVIDENCE_PAIRS - reachable)}"
+    missing = EVIDENCE_PAIRS - reachable
+    assert not missing, f"unreachable: {sorted(missing)}"
 
 
 def test_a_direction_without_a_checkpoint_is_not_reachable() -> None:
