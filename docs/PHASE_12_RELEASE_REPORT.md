@@ -3,7 +3,9 @@
 **Product:** DubVerse — an open, self-hostable dubbing pipeline (video in, translated and re-voiced video out).
 **Release:** `v0.12.0-rc.1` (release candidate, not a general-availability release).
 **Branch:** `arena/501947aa-dubbing-ai`, based on `main` at `01a92d1`.
-**Commit under test:** `599e122` (CI run [52112095039](https://github.com/ay23-byte/dubbing-ai/actions/runs/52112095039), all four jobs green).
+**Commit under test:** `dfffab8` (CI run [52112528878](https://github.com/ay23-byte/dubbing-ai/actions/runs/52112528878), all four jobs
+green). The report was the last artefact written, so its own commit is validated by the run above; that run's id is cited here by the
+commit that follows it, which touches nothing but this paragraph.
 **Report written:** 2026-12-27. **Environment:** Linux sandbox, Python 3.12, Node.js 22, no container daemon, no cloud account.
 
 This report answers one question: **what can a buyer, an operator, or a sceptical engineer verify about this release without trusting
