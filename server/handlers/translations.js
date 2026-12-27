@@ -22,6 +22,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { notConfigured, notFound, unprocessable } from '../http.js';
+import { parseId } from '../validation.js';
 import { requireProjectAccess } from '../tenancy.js';
 import { parseOrThrow } from '../validation-tenancy.js';
 import {
@@ -181,6 +182,19 @@ function countSegments(segments) {
     stale: segments.filter((segment) => segment.stale).length,
   };
 }
+
+export const translationHistoryRoute = {
+  methods: ['GET'],
+  async run(ctx) {
+    const data = store(ctx);
+    const projectId = parseId(ctx.query.project_id, 'project_id');
+    const language = String(ctx.query.language ?? '').trim();
+    if (!language) throw unprocessable('language is required');
+    const segmentId = ctx.query.segment_id ? parseId(ctx.query.segment_id, 'segment_id') : undefined;
+    const edits = await data.listTranslationEdits(ctx.user?.id, { projectId, language, segmentId });
+    return { body: { project_id: projectId, language, edits } };
+  },
+};
 
 export const translationRoute = {
   methods: ['GET', 'PATCH'],

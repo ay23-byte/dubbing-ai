@@ -1,0 +1,53 @@
+name: 'Phase 09 screenshots'
+
+# Captures the browser screenshots the Phase 09 report links to and commits them, because workflow
+# artifacts are not reachable from outside the runner in this environment.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['arena/**']
+    paths: ['docs/phase09/.capture']
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    name: 'Capture and commit screenshots'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: 'Build against the harness origin'
+        run: npx vite build
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:8788
+          VITE_SUPABASE_ANON_KEY: e2e-anon-key
+      - name: 'Start the harness'
+        run: node scripts/e2e-server.mjs > /tmp/e2e-server.log 2>&1 &
+        env:
+          E2E_SEED: '1'
+      - name: 'Wait for the harness'
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8788/api/health > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/e2e-server.log
+          exit 1
+      - name: 'Capture'
+        run: npx playwright test tests/e2e/screenshots.spec.ts --project=desktop
+      - name: 'Commit the screenshots'
+        run: |
+          git config user.name 'dubbing-ai screenshots'
+          git config user.email 'screenshots@users.noreply.github.com'
+          git add docs/phase09/screenshots
+          if git diff --cached --quiet; then echo 'no changes'; exit 0; fi
+          git commit -m 'chore(phase09): refresh browser screenshots [skip ci]'
+          git push

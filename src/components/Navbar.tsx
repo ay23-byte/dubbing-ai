@@ -7,6 +7,7 @@ import { useSession } from '../contexts/session-context';
 const links = [
   { to: '/', label: 'Home' },
   { to: '/studio', label: 'Studio' },
+  { to: '/settings', label: 'Settings' },
   { to: '/voices', label: 'Voices' },
   { to: '/pricing', label: 'Pricing' },
 ];

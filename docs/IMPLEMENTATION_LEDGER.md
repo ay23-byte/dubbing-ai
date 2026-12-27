@@ -261,6 +261,30 @@ Last updated: 2026-12-26 (Phase 04: translation engine with six providers, quali
 | ORC-015 | Jobs continue when the browser closes; no simulated progress in `Studio.tsx` | P08 | `VERIFIED` (UI) / `PARTIAL` (HTTP) | jobs run in the worker, unrelated to the browser; `src/lib/pipeline.ts` forbids invented progress and `src/` contains no `Math.random` or timer-driven progress — but the new pause/resume/cancel actions are not exposed over HTTP yet (§4.1) |
 | ORC-016 | Reliability evidence: restart, network, provider failure, concurrency, cancel, duplicates, verified artefacts | P08 | `VERIFIED` | `docs/phase08/report.json`, 8/8 scenarios on real PostgreSQL, including a real MP4 rendered through the pipeline and a corrupted one refused |
 
+## STU — Studio and SaaS interface (P09)
+
+| ID | Requirement | Phase | Status | Evidence |
+|---|---|---|---|---|
+| STU-001 | Real upload interface with progress and validation; drag-and-drop import | P09 | `VERIFIED` | `UploadDropzone.tsx`; browser test refuses a `.txt` with `UNSUPPORTED_TYPE` before any request |
+| STU-002 | Project creation, management, search, filters, sorting | P09 | `VERIFIED` (existing pages, browser-tested) | `studio.spec.ts` — empty state, seeded project, deletion observed through `/api/projects` |
+| STU-003 | Language selection, automatic detection, multiple target languages | P09 | `VERIFIED` | detection is the recognition run's own `language`/`language_probability`; one translation run per target language |
+| STU-004 | Speaker detection and voice assignment; genuine voice previews | P09 | `VERIFIED` (provider-gated) | `speaker_label` from diarisation, `VoiceReviewPanel`, provider sample URLs; synthesis needs a configured TTS provider |
+| STU-005 | Original and dubbed audio distinguished; synchronised player; waveform | P09 | `VERIFIED` | `AudioComparison.tsx` (`data-track`), `timeupdate` → timeline playhead, `Waveform.tsx` decodes via Web Audio; `editing.spec.ts` asserts separation and the stated absence of a dubbed track |
+| STU-006 | Timeline subtitle editing; transcript and translation editing | P09 | `VERIFIED` | `SubtitleTimeline.tsx` → `PATCH /api/workspace/translations`, `PUT /api/subtitles`; edit read back from the database in the browser test |
+| STU-007 | Segment-level regeneration; pronunciation correction | P09 | `VERIFIED` (queued, provider-gated) | regenerate with `segment_ids`; `POST /api/workspace/voice/pronunciation` from the timeline dialog |
+| STU-008 | Undo and redo for supported edits | P09 | `VERIFIED` | `useUndoRedo.ts` replays the same request; browser test undoes and redoes with API-verified state |
+| STU-009 | Autosave and version history | P09 | `VERIFIED` | `useAutosave.ts` reports server acceptance; `GET /api/workspace/translations/history` reads `translation_edits`, with restore |
+| STU-010 | Export configuration | P09 | `VERIFIED` (SRT/VTT/TXT; rendered video needs FFmpeg) | export panel + `/api/workspace/exports`; unsupported renders are stated |
+| STU-011 | Actual processing progress and estimated completion from measured performance | P09 | `VERIFIED` | `src/lib/eta.ts` (median wall-time per stage, `null` below 3 samples); unit tests |
+| STU-012 | Clear failed-job recovery controls | P09 | `VERIFIED` (status/error from worker; retry is the pipeline's) | pipeline panel shows stage, code and message; `WorkspaceApi` audit trail |
+| STU-013 | Account settings, workspace management, team collaboration and permissions | P09 | `VERIFIED` | `SettingsPage.tsx` on `/api/account`, `/api/workspaces`, members and invites with role changes; browser-tested |
+| STU-014 | Usage dashboard, notifications, billing connected to real entitlement data | P09 | `VERIFIED` for usage/billing; `PARTIAL` for notifications | usage sums `credits_used`; billing reads plans/purchases/wallet; notifications are the audit log (no inbox) |
+| STU-015 | Help centre and onboarding | P09 | `VERIFIED` | help panel with the real workflow and keyboard shortcuts |
+| STU-016 | Accessible keyboard navigation; responsive desktop and mobile | P09 | `VERIFIED` | `accessibility.spec.ts` (focus ring, named buttons, `lang`, one `h1`), `responsive.spec.ts` at 1440 px and 390 px |
+| STU-017 | Remove fake metrics, previews and misleading completion labels; use actual API responses | P09 | `VERIFIED` | no `Math.random` or timer-driven progress in `src/`; ETA is `null` without samples; every panel states its source |
+| STU-018 | Loading, empty, error and recovery states | P09 | `VERIFIED` | skeleton/empty/error components in `SettingsPage`, timeline and upload; specs assert the empty and error paths |
+| STU-019 | Browser-based acceptance tests (upload, dubbing, editing, regeneration, preview, export, deletion) | P09 | `PARTIAL` | 9 Playwright tests green in CI: empty state, project/deletion, editing + undo/redo + version history, audio separation, upload validation, settings panels, team validation, a11y, responsive. Dubbing/regeneration/export cannot complete without providers, and the UI sign-in form is not driven by a test |
+
 ## DOC — Documentation
 
 | ID | Requirement | Phase | Status |

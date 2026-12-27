@@ -450,6 +450,15 @@ export interface Translation {
   counts: TranslationCounts;
 }
 
+export interface TranslationEdit {
+  id: number;
+  translation_segment_id: number;
+  previous_text: string;
+  text: string;
+  actor: string | null;
+  created_at: string;
+}
+
 export interface QueuedJob {
   job: { id: string; status: string; created_at: string };
   message: string;
@@ -537,6 +546,12 @@ export const api = {
       method: 'PATCH',
       body,
     }),
+  getTranslationHistory: (projectId: number | string, language: string, segmentId?: number) =>
+    request<{ project_id: number; language: string; edits: TranslationEdit[] }>(
+      `/api/workspace/translations/history?project_id=${encodeURIComponent(String(projectId))}` +
+        `&language=${encodeURIComponent(language)}` +
+        (segmentId ? `&segment_id=${segmentId}` : ''),
+    ),
   requestTranslation: (body: {
     project_id: number;
     target_languages: string[];
@@ -596,3 +611,80 @@ export const api = {
   createCheckoutSession: (body: { kind: 'plan' | 'pack'; item_id: number; billing_cycle?: 'monthly' | 'yearly' }) =>
     request<{ url: string }>('/api/billing/checkout', { method: 'POST', body }),
 };
+
+/** Team, audit and settings surface (Phase 09). Shapes mirror `server/contracts-tenancy.js`. */
+export interface Member {
+  profile_id: string;
+  email: string;
+  display_name: string | null;
+  role: 'owner' | 'admin' | 'editor' | 'viewer';
+  created_at: string;
+}
+
+export interface Invite {
+  id: string;
+  email: string;
+  role: 'admin' | 'editor' | 'viewer';
+  expires_at: string;
+  accepted_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export interface AuditEntry {
+  id: number;
+  actor_id: string | null;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  outcome: 'success' | 'failure' | 'denied';
+  metadata: Record<string, unknown>;
+  request_id: string | null;
+  created_at: string;
+}
+
+export interface WorkspaceSummary {
+  id: string;
+  name: string;
+  slug: string;
+  role?: string;
+}
+
+export const workspaceApi = {
+  getWorkspaces: () => request<WorkspaceSummary[]>('/api/workspaces'),
+  getMembers: (workspaceId?: string) =>
+    request<Member[]>('/api/workspace/members' + (workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : '')),
+  invite: (body: { email: string; role: 'admin' | 'editor' | 'viewer'; workspace_id?: string }) =>
+    request<Invite>('/api/workspace/invites', { method: 'POST', body }),
+  getInvites: (workspaceId?: string) =>
+    request<Invite[]>('/api/workspace/invites' + (workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : '')),
+  revokeInvite: (id: string) =>
+    request<{ ok: boolean }>(`/api/workspace/invites?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  setMemberRole: (profileId: string, role: 'admin' | 'editor' | 'viewer') =>
+    request<Member>('/api/workspace/members', {
+      method: 'PUT',
+      body: { profile_id: profileId, role },
+    }),
+  removeMember: (profileId: string) =>
+    request<{ ok: boolean }>(`/api/workspace/members?profile_id=${encodeURIComponent(profileId)}`, {
+      method: 'DELETE',
+    }),
+  getAuditLog: (limit = 50, workspaceId?: string) =>
+    request<AuditEntry[]>(
+      `/api/workspace/audit-logs?limit=${limit}` + (workspaceId ? `&workspace_id=${encodeURIComponent(workspaceId)}` : ''),
+    ),
+  getAccount: () => request<{ id: string; email: string | null; display_name: string | null }>('/api/account'),
+  getExports: (projectId: number | string) =>
+    request<ExportRecord[]>(`/api/workspace/exports?project_id=${encodeURIComponent(String(projectId))}`),
+};
+
+export interface ExportRecord {
+  id: number;
+  project_id: number;
+  kind: string;
+  status: string;
+  language: string | null;
+  artifact_path: string | null;
+  bytes: number | null;
+  created_at: string;
+}

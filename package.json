@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "AI video dubbing SaaS \u2014 genuine transcription, translation, voice synthesis and video re-rendering.",
+  "description": "AI video dubbing SaaS — genuine transcription, translation, voice synthesis and video re-rendering.",
   "engines": {
     "node": ">=22"
   },
@@ -40,6 +40,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.2.17",
     "@eslint/js": "^9.39.1",
+    "@playwright/test": "^1.49.1",
     "@types/node": "^24.19.1",
     "@types/pg": "^8.11.10",
     "@types/react": "^19.2.7",

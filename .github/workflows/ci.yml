@@ -52,6 +52,77 @@ jobs:
       - name: 'Production build'
         run: npm run build
 
+  browser:
+    name: 'Browser tests (Playwright against the real API handlers)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: 'Checkout'
+        uses: actions/checkout@v4
+
+      - name: 'Use Node.js 22'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: 'Install (lockfile-exact)'
+        run: npm ci
+
+      - name: 'Install the browser'
+        run: npx playwright install --with-deps chromium
+
+      - name: 'Build the SPA against the harness origin'
+        run: npx vite build
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:8788
+          VITE_SUPABASE_ANON_KEY: e2e-anon-key
+
+      - name: 'Start the harness (real handlers + PGlite + auth shim)'
+        run: node scripts/e2e-server.mjs > /tmp/e2e-server.log 2>&1 &
+        env:
+          E2E_SEED: '1'
+
+      - name: 'Wait for the harness'
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8788/api/health > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/e2e-server.log
+          exit 1
+
+      - name: 'Browser tests'
+        # Output is piped so a failure can be surfaced as annotations (workflow logs are not
+        # retrievable through the API, annotations are).
+        run: |
+          set -o pipefail
+          npx playwright test 2>&1 | tee /tmp/playwright.log
+        env:
+          CI: 'true'
+
+      - name: 'Report browser-test failures as annotations'
+        if: failure()
+        run: |
+          # One annotation carrying the summary: the API caps annotations at ten per step.
+          SUMMARY=$(grep -E '✘|Error:|Expected|Received|TypeError|at .*spec\.ts' /tmp/playwright.log \
+            | head -60 | tr '\n' '|' | cut -c1-6000)
+          echo "::error::$SUMMARY" 
+
+      - name: 'Upload the evidence (screenshots, traces, report)'
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase09-browser-evidence
+          path: |
+            docs/phase09/playwright-report
+            docs/phase09/test-results
+          retention-days: 14
+
+      - name: 'Harness log on failure'
+        if: failure()
+        run: cat /tmp/e2e-server.log
+
   worker:
     name: 'Worker lint, tests and startup (Python)'
     runs-on: ubuntu-latest

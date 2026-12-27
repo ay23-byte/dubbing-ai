@@ -15,8 +15,12 @@ import { downloadFile, formatClock, generateSRT, generateVTT } from '../lib/subt
 import VideoPlayer, { type SubMode } from '../components/VideoPlayer';
 import SourceUploadPanel from '../components/SourceUploadPanel';
 import TranslationReviewPanel from '../components/TranslationReviewPanel';
+import SubtitleTimeline from '../components/SubtitleTimeline';
+import AudioComparison from '../components/AudioComparison';
+import UploadDropzone from '../components/UploadDropzone';
+import { api as studioApi, type TranslationSegment } from '../lib/api';
 
-type Tab = 'transcript' | 'translation' | 'source' | 'voice' | 'export';
+type Tab = 'transcript' | 'translation' | 'source' | 'timeline' | 'voice' | 'export';
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -39,6 +43,10 @@ export default function ProjectDetail() {
   const [transcriptNotice, setTranscriptNotice] = useState('');
   const [editingSegment, setEditingSegment] = useState<number | null>(null);
   const [segmentText, setSegmentText] = useState('');
+  // Phase 09: the timeline tab edits stored translation segments and follows the player clock.
+  const [segments, setSegments] = useState<TranslationSegment[]>([]);
+  const [position, setPosition] = useState(0);
+  const [segmentsError, setSegmentsError] = useState('');
 
   useEffect(() => {
     if (!id) return undefined;
@@ -88,6 +96,37 @@ export default function ProjectDetail() {
     }, POLL_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [id, active]);
+
+  // Track the real video clock so the timeline playhead matches what the user hears.
+  useEffect(() => {
+    const video = document.querySelector('video');
+    if (!video) return undefined;
+    const onTime = () => setPosition(video.currentTime);
+    video.addEventListener('timeupdate', onTime);
+    return () => video.removeEventListener('timeupdate', onTime);
+  }, [loading]);
+
+  useEffect(() => {
+    if (!project || tab !== 'timeline') return undefined;
+    let cancelled = false;
+    studioApi
+      .getTranslations(project.id, project.target_language, false)
+      .then((translation) => {
+        if (cancelled) return;
+        setSegments(translation.segments ?? []);
+        setSegmentsError('');
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        setSegments([]);
+        setSegmentsError(
+          cause instanceof ApiError ? `${cause.code}: ${cause.message}` : 'Could not load translated segments',
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [project, tab]);
 
   const saveSubtitle = async (subtitle: Subtitle) => {
     if (!editText.trim()) return;
@@ -279,11 +318,49 @@ export default function ProjectDetail() {
           <div className='lg:col-span-2'>
             <div className='overflow-hidden rounded-3xl border border-white/10 bg-[#0c0c1a]'>
               <div className='grid grid-cols-5 border-b border-white/10 text-center text-xs font-bold'>
-                {([['transcript', 'Transcript'], ['translation', 'Translation'], ['source', 'Source'], ['voice', 'Voice'], ['export', 'Export']] as [Tab, string][]).map(([key, label]) => (
+                {([['transcript', 'Transcript'], ['translation', 'Translation'], ['timeline', 'Timeline'], ['source', 'Source'], ['voice', 'Voice'], ['export', 'Export']] as [Tab, string][]).map(([key, label]) => (
                   <button key={key} onClick={() => setTab(key)} className={'py-3.5 transition ' + (tab === key ? 'bg-white/10 text-white' : 'text-slate-500 hover:text-slate-300')}>{label}</button>
                 ))}
               </div>
               <div className='max-h-[640px] overflow-y-auto p-4'>
+                {tab === 'timeline' && project && (
+                  <div className='space-y-5'>
+                    <AudioComparison
+                      originalSrc={project.video_url}
+                      dubbedSrc={null}
+                      dubbedLanguage={project.target_language}
+                      onOriginalSeek={(seconds) => {
+                        const video = document.querySelector('video');
+                        if (video) video.currentTime = seconds;
+                      }}
+                    />
+                    {segmentsError && (
+                      <p role='alert' className='rounded-xl border border-rose-400/40 bg-rose-500/10 p-3 text-xs text-rose-200'>
+                        {segmentsError}
+                      </p>
+                    )}
+                    <SubtitleTimeline
+                      projectId={project.id}
+                      language={project.target_language}
+                      segments={segments}
+                      position={position}
+                      canEdit
+                      onChanged={setSegments}
+                      onSeek={(seconds) => {
+                        const video = document.querySelector('video');
+                        if (video) video.currentTime = seconds;
+                      }}
+                    />
+                  </div>
+                )}
+                {tab === 'source' && project && (
+                  <UploadDropzone
+                    projectId={project.id}
+                    onUploaded={() => {
+                      api.getProject(project.id).then(setProject).catch(() => undefined);
+                    }}
+                  />
+                )}
                 {tab === 'transcript' && (
                   <div className='space-y-2.5'>
                     <div className='mb-1 flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2'>

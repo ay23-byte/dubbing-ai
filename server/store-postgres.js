@@ -663,6 +663,34 @@ export function createPostgresStore(db) {
       );
     },
 
+    /**
+     * Version history for a translated segment.
+     *
+     * Every accepted edit stored the text it replaced, with the actor, in `translation_edits`. Reading it
+     * back is what makes "undo after a reload" and a visible history honest: the previous value is the
+     * one the server recorded, not one the browser happened to keep in memory.
+     */
+    async listTranslationEdits(actor, { projectId, language, segmentId }) {
+      await requireActor(actor);
+      if (!/^\d+$/.test(String(projectId))) return [];
+      if (segmentId !== undefined && segmentId !== null && !/^\d+$/.test(String(segmentId))) return [];
+      const params = [String(projectId), language];
+      let filter = '';
+      if (segmentId !== undefined && segmentId !== null) {
+        params.push(String(segmentId));
+        filter = ' and e.translation_segment_id = $3';
+      }
+      return run(
+        `select e.id, e.translation_segment_id, e.previous_text, e.text, e.actor, e.created_at
+           from translation_edits e
+           join translation_segments tr on tr.id = e.translation_segment_id
+          where e.project_id = $1 and tr.language = $2${filter}
+          order by e.id desc
+          limit 100`,
+        params,
+      );
+    },
+
     async latestTranslationRun(actor, projectId, language) {
       await requireActor(actor);
       if (!/^\d+$/.test(String(projectId)) || typeof language !== 'string') return null;
