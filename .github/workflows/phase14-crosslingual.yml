@@ -80,13 +80,24 @@ jobs:
       - name: Install the conversion closure
         working-directory: worker
         run: |
+          set -o pipefail
           python -m venv "$RUNNER_TEMP/convert"
           "$RUNNER_TEMP/convert/bin/pip" install --upgrade pip
-          # torch's default wheel drags ~3 GB of CUDA libraries that conversion never touches. Installing the
-          # CPU build first satisfies the pin in the closure, so pip does not fetch the CUDA variant.
-          "$RUNNER_TEMP/convert/bin/pip" install --no-cache-dir \
-            --index-url https://download.pytorch.org/whl/cpu torch==2.16.0
-          "$RUNNER_TEMP/convert/bin/pip" install --no-cache-dir -r requirements-mt-convert.txt
+          # The default torch wheel brings CUDA libraries this job never loads. It is installed anyway rather than
+          # fetched from the CPU index: the index is a second host that can be unreachable, and a provisioning step
+          # that fails for a packaging reason is worse than one that downloads 2 GB it does not use.
+          if ! "$RUNNER_TEMP/convert/bin/pip" install --no-cache-dir -r requirements-mt-convert.txt \
+              2>&1 | tee "$RUNNER_TEMP/pip.log"; then
+            # The runner's raw log is not readable from every environment that audits this job; the step summary is.
+            echo '### pip install failed' >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -40 "$RUNNER_TEMP/pip.log" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -15 "$RUNNER_TEMP/pip.log" | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//\%/%25}"
+            done
+            exit 1
+          fi
           "$RUNNER_TEMP/convert/bin/pip" check
           "$RUNNER_TEMP/convert/bin/python" -c "import torch, transformers, ctranslate2, sentencepiece; \
             print('torch', torch.__version__, 'transformers', transformers.__version__, \
