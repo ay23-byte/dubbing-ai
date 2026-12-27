@@ -1,0 +1,606 @@
+"""Run one acceptance case through the production stages and measure it.
+
+The runner supplies the same `StageContext` the durable runner supplies, calls the production stage
+functions in order, and records each stage's output, duration and outcome. Nothing is stubbed: `asr`
+decodes audio with the configured engine, `synthesize` renders speech with the Phase 05 engine, `align`
+and `mix` place and master it, `render` encodes with the real FFmpeg, `verify` re-opens the file.
+
+A stage that cannot run is recorded as `BLOCKED` with the reason the product itself gives
+(`StageUnavailable`), and the case does not pretend to have measured what that stage produces.
+"""
+
+from __future__ import annotations
+
+import os
+import resource
+import time
+import traceback
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from ..orchestrator import production
+from ..orchestrator.stages import StageContext, StageFailed, StageUnavailable
+from . import metrics as qa_metrics
+from .fixtures import (
+    SOURCES,
+    build_condition_audio,
+    build_source_audio,
+    build_source_video,
+    digest,
+    probe_duration,
+    write_json,
+)
+
+#: Languages the offline recogniser can actually decode. Everything else is `BLOCKED` for ASR.
+ASR_LANGUAGES = {"en-US": "en"}
+#: Voices for languages Kokoro speaks directly; Hinglish is spoken with the English phonemiser because
+#: Kokoro has no hi-Latn voice, which is recorded in the case rather than hidden.
+TTS_LANGUAGE = {"en-US": "en-US", "hi": "hi", "hi-Latn": "en-US", "ja": "ja", "es": "es"}
+#: Marginal cost of a local provider, in USD per minute of processed audio. Both engines run on this
+#: machine with no metered API, so the measured figure is 0.00 and the report says why.
+LOCAL_COST_PER_MINUTE = 0.0
+
+
+def threshold_digest() -> str:
+    """sha256 of `docs/phase11/thresholds.json`, the file every case record quotes."""
+    import hashlib
+
+    path = Path(__file__).resolve().parents[3] / "docs" / "phase11" / "thresholds.json"
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@dataclass
+class CaseResult:
+    case_id: str
+    language: str
+    duration_seconds: float
+    status: str = "RUNNING"
+    stages: dict = field(default_factory=dict)
+    metrics: dict = field(default_factory=dict)
+    audit: dict = field(default_factory=dict)
+
+    def as_dict(self) -> dict:
+        return {
+            "case_id": self.case_id,
+            "language": self.language,
+            "duration_seconds": self.duration_seconds,
+            "status": self.status,
+            "stages": self.stages,
+            "metrics": self.metrics,
+            "audit": self.audit,
+        }
+
+
+def _rss_mb() -> float:
+    return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0, 1)
+
+
+def _segments_from_asr(output: dict) -> list[dict]:
+    segments = []
+    for row in output.get("segments", []):
+        segments.append(
+            {
+                "index": row["index"],
+                "start_ms": row["start_ms"],
+                "end_ms": row["end_ms"],
+                "source_text": row["text"],
+                "translated_text": row["text"],
+                "speaker": row.get("speaker") or "SPK_1",
+            }
+        )
+    return segments
+
+
+def _segments_from_spans(spans: list[tuple[float, float, str]]) -> list[dict]:
+    """A scripted case: the fixture's own spoken spans, used because no recogniser exists here."""
+    segments = []
+    for index, (start, end, text) in enumerate(spans):
+        segments.append(
+            {
+                "index": index,
+                "start_ms": int(round(start * 1000)),
+                "end_ms": int(round(end * 1000)),
+                "source_text": text,
+                "translated_text": text,
+                "speaker": "SPK_1",
+            }
+        )
+    return segments
+
+
+def run_case(
+    *,
+    language: str,
+    duration_seconds: float,
+    work_root: Path,
+    keep_media: bool = True,
+    condition: str | None = None,
+) -> CaseResult:
+    case_id = f"{language.replace('-', '').lower()}-{int(duration_seconds)}s"
+    if condition:
+        case_id = f"{case_id}-{condition}"
+    work_dir = work_root / case_id
+    work_dir.mkdir(parents=True, exist_ok=True)
+    result = CaseResult(case_id=case_id, language=language, duration_seconds=duration_seconds)
+
+    source_wav = work_dir / "source.wav"
+    source_video = work_dir / "source.mp4"
+    if condition:
+        audio_meta = build_condition_audio(condition, source_wav, duration_seconds)
+    else:
+        audio_meta = build_source_audio(language, duration_seconds, source_wav)
+    video_meta = build_source_video(source_wav, source_video, duration_seconds)
+
+    result.audit["fixture"] = {
+        "audio": audio_meta,
+        "video": video_meta,
+        "thresholds_sha256": None,  # filled by the caller, which owns the thresholds file
+        "environment": {
+            "asr_provider": os.environ.get("ASR_PROVIDER", ""),
+            "tts_provider": os.environ.get("TTS_PROVIDER", ""),
+            "commit": os.environ.get("GIT_COMMIT", ""),
+        },
+    }
+
+    payload = {
+        "source_language": language.split("-")[0],
+        "target_language": language,
+        "voice_id": "default",
+        "render_spec": {"profile": "source", "subtitle_mode": "soft", "audio_exports": ()},
+    }
+    context = StageContext(
+        job_id=case_id,
+        project_id=1,
+        workspace_id="00000000-0000-0000-0000-000000000000",
+        payload=payload,
+        work_dir=work_dir,
+    )
+
+    def stage(name: str, function, build) -> dict | None:
+        started = time.perf_counter()
+        try:
+            output = function(context)
+        except StageUnavailable as error:
+            result.stages[name] = {
+                "status": "BLOCKED",
+                "reason": str(error),
+                "needs": getattr(error, "needs", None),
+                "seconds": round(time.perf_counter() - started, 3),
+            }
+            return None
+        except StageFailed as error:
+            result.stages[name] = {
+                "status": "FAILED",
+                "reason": str(error),
+                "code": getattr(error, "code", None),
+                "seconds": round(time.perf_counter() - started, 3),
+            }
+            return None
+        except Exception as error:  # noqa: BLE001 - a crash is a QA finding, not a script error
+            result.stages[name] = {
+                "status": "ERROR",
+                "reason": f"{type(error).__name__}: {error}",
+                "traceback": traceback.format_exc(limit=4),
+                "seconds": round(time.perf_counter() - started, 3),
+            }
+            return None
+        result.stages[name] = {"status": "OK", "seconds": round(time.perf_counter() - started, 3)}
+        context.outputs[name] = output
+        if build:
+            result.stages[name]["output"] = build(output)
+        return output
+
+    # ---------------------------------------------------------------- media
+    result.stages["upload"] = {
+        "status": "OK",
+        "source_path": str(source_video),
+        "sha256": digest(source_video),
+    }
+    context.outputs["upload"] = {"source_path": str(source_video), "sha256": digest(source_video)}
+
+    def build_validate(output):
+        return {"duration_seconds": output.get("duration_seconds"), "sha256": output.get("sha256")}
+
+    stage("validate", production.validate, build_validate)
+
+    def build_extract(output):
+        return {
+            "audio_path": Path(str(output.get("audio_path"))).name,
+            "sample_rate": output.get("sample_rate"),
+            "duration_seconds": output.get("duration_seconds"),
+        }
+
+    stage("extract", production.extract, build_extract)
+
+    # ---------------------------------------------------------------- speech
+    asr_output = None
+    if language in ASR_LANGUAGES:
+        def build_asr(output):
+            return {
+                "segment_count": output.get("segment_count"),
+                "first_segments": [
+                    {key: row[key] for key in ("index", "start_ms", "end_ms", "text")}
+                    for row in output.get("segments", [])[:3]
+                ],
+            }
+
+        asr_output = stage("asr", production.asr, build_asr)
+    else:
+        result.stages["asr"] = {
+            "status": "BLOCKED",
+            "reason": (
+                f"no recogniser for {language} is installed here: PocketSphinx ships en-US only and the "
+                "Whisper-class engines need weights and budget authorization (rule R7)"
+            ),
+        }
+
+    # Translation: no metered MT provider is authorised in this environment, so the executed cases are
+    # monolingual. The segments carry the text the pipeline will speak, with the mode stated.
+    if asr_output:
+        segments = _segments_from_asr(asr_output)
+        translation = {
+            "mode": "identity",
+            "stage_executed": False,
+            "reason": "monolingual case (source == target); no MT provider is authorised here",
+        }
+    else:
+        segments = _segments_from_spans(audio_meta["spoken_spans"])
+        translation = {
+            "mode": "scripted_reference",
+            "stage_executed": False,
+            "reason": (
+                "ASR is unavailable for this language, so the fixture's own script is used instead of a "
+                "transcript; ASR and translation metrics are BLOCKED, not measured"
+            ),
+        }
+    context.outputs["translate"] = {
+        "target_language": language,
+        "segment_count": len(segments),
+        "segments": segments,
+    }
+    result.stages["translate"] = {"status": "OK", **translation, "segment_count": len(segments)}
+
+    # ---------------------------------------------------------------- synthesis
+    os.environ.setdefault("TTS_PROVIDER", "kokoro")
+
+    def build_synth(output):
+        clips = output.get("clips", [])
+        return {"clip_count": output.get("clip_count"), "voice": output.get("voice"), "clips": len(clips)}
+
+    stage("synthesize", production.synthesize, build_synth)
+
+    # ---------------------------------------------------------------- timeline and audio
+    def build_align(output):
+        return {
+            "placements": len(output.get("placements", [])),
+            "sample_rate": output.get("sample_rate"),
+            "regenerate": len(output.get("regenerate", [])),
+            "stats": output.get("stats"),
+            "drift": output.get("drift"),
+        }
+
+    stage("align", production.align, build_align)
+
+    def build_mix(output):
+        return {
+            "mastered_path": Path(str(output.get("mastered_path"))).name,
+            "sha256": output.get("sha256"),
+            "loudness_lufs": output.get("loudness_lufs"),
+            "true_peak_dbtp": output.get("true_peak_dbtp"),
+            "within_profile": output.get("within_profile"),
+            "duration_seconds": output.get("duration_seconds"),
+        }
+
+    stage("mix", production.mix, build_mix)
+
+    # ---------------------------------------------------------------- render and verify
+    def build_render(output):
+        return {"decision": output.get("decision"), "gates": output.get("gates"), "seconds": output.get("seconds")}
+
+    stage("render", production.render, build_render)
+
+    def build_verify(output):
+        return {
+            "gates": {
+                name: gate.get("passed")
+                for name, gate in (output.get("verification") or {}).get("gates", {}).items()
+            },
+        }
+
+    stage("verify", production.verify, build_verify)
+
+    # ---------------------------------------------------------------- measurements
+    result.metrics = _measure(result, context, language, audio_meta, source_video, work_dir, segments)
+    result.audit["peak_rss_mb"] = _rss_mb()
+    result.status = _status(result)
+    if not keep_media:
+        for path in work_dir.glob("*.wav"):
+            path.unlink(missing_ok=True)
+    return result
+
+
+def _measure(
+    result: CaseResult,
+    context: StageContext,
+    language: str,
+    audio_meta: dict,
+    source_video: Path,
+    work_dir: Path,
+    segments: list[dict],
+) -> dict:
+    measured: dict = {}
+
+    liked = result.stages.get("asr", {})
+    if liked.get("status") == "OK":
+        reference = audio_meta["reference_transcript"]
+        hypothesis = " ".join(row["text"] for row in context.output("asr").get("segments", []))
+        measured["asr"] = {
+            "status": "MEASURED",
+            "engine": "pocketsphinx en-US",
+            **qa_metrics.lexical_scores(reference, hypothesis, language=language),
+            "preservation": qa_metrics.name_and_number_preservation(reference, hypothesis),
+        }
+        measured["asr"]["preservation"]["status"] = (
+            "MEASURED"
+            if measured["asr"]["preservation"]["numbers_in_reference"]
+            or measured["asr"]["preservation"]["names_in_reference"]
+            else "NOT_APPLICABLE"
+        )
+    else:
+        measured["asr"] = {"status": "BLOCKED", "reason": liked.get("reason")}
+
+    translate = result.stages.get("translate", {})
+    if translate.get("mode") == "identity":
+        measured["translation"] = {
+            "status": "NOT_APPLICABLE",
+            "reason": "source language equals target language; nothing was translated",
+        }
+    else:
+        measured["translation"] = {"status": "BLOCKED", "reason": translate.get("reason")}
+
+    synth = context.output("synthesize").get("clips", [])
+    if result.stages.get("synthesize", {}).get("status") == "OK":
+        clip_rates = []
+        total_seconds = 0.0
+        for clip in synth:
+            from .fixtures import read_wav
+
+            samples, rate = read_wav(Path(str(clip["path"])))
+            clip_rates.append(rate)
+            total_seconds += samples.size / rate
+        measured["synthesis"] = {
+            "status": "MEASURED",
+            "clips": len(synth),
+            "speech_seconds": round(total_seconds, 3),
+            "sample_rates": sorted(set(clip_rates)),
+            "characters": sum(len(str(row.get("translated_text") or "")) for row in segments),
+        }
+        if language in ASR_LANGUAGES:
+            # Lexical accuracy of the *rendered* speech: decode the dub and compare to the script.
+            from ..asr.providers.audio_io import read_samples
+            from ..asr.providers.pocketsphinx_provider import PocketsphinxProvider
+            from ..asr.transcribe import transcribe_file
+
+            joined = work_dir / "dub_only.wav"
+            import numpy as np
+
+            from ..media.extract import write_wav
+
+            buffers = []
+            rate = 24000
+            for clip in synth:
+                samples, rate = read_samples(Path(str(clip["path"])))
+                buffers.append(samples)
+                buffers.append(np.zeros(int(0.15 * rate), dtype=samples.dtype))
+            from ..audio.spectral import resample
+
+            clip_audio = np.concatenate(buffers)
+            if rate != 16000:
+                # The recogniser is a 16 kHz model and refuses other rates; resampling here is the same
+                # step the ingester performs for a real job, not a shortcut around it.
+                clip_audio = resample(clip_audio, rate, 16000)
+                rate = 16000
+            write_wav(joined, clip_audio, rate)
+            report = transcribe_file(joined, PocketsphinxProvider(), language="en")
+            script = " ".join(str(row.get("translated_text") or "") for row in segments)
+            heard = report.result.text
+            measured["synthesis"]["lexical"] = {
+                "status": "MEASURED",
+                "engine": "pocketsphinx en-US on the rendered dub",
+                **qa_metrics.lexical_scores(script, heard, language="en"),
+                "preservation": qa_metrics.name_and_number_preservation(script, heard),
+            }
+        else:
+            measured["synthesis"]["lexical"] = {
+                "status": "BLOCKED",
+                "reason": "no recogniser for this language; re-recognising English over it would be a false measurement",
+            }
+    else:
+        status = result.stages.get("synthesize", {}).get("status", "BLOCKED")
+        measured["synthesis"] = {"status": status, "reason": result.stages.get("synthesize", {}).get("reason")}
+
+    align = context.output("align")
+    if align.get("placements"):
+        measured["alignment"] = {
+            "status": "MEASURED",
+            "error": qa_metrics.alignment_error(align["placements"]),
+            "drift": qa_metrics.drift(align.get("drift")),
+            "stretched": sum(1 for row in align["placements"] if row.get("action") == "stretched"),
+            "regenerate": len(align.get("regenerate", [])),
+        }
+    else:
+        measured["alignment"] = {"status": result.stages.get("align", {}).get("status", "BLOCKED")}
+
+    mix = context.output("mix")
+    if mix.get("mastered_path"):
+        measured["audio"] = {"status": "MEASURED", **qa_metrics.audio_levels(Path(str(mix["mastered_path"])))}
+    else:
+        measured["audio"] = {"status": result.stages.get("mix", {}).get("status", "BLOCKED")}
+
+    render = context.output("render")
+    if render.get("video"):
+        video = Path(str(render["video"]["path"]))
+        gates = render.get("gates") or {}
+        measured["render"] = {
+            "status": "MEASURED",
+            # The render stage already reduces its gates to booleans; `verify` re-runs them and keeps detail.
+            "gates": {name: (gate.get("passed") if isinstance(gate, dict) else bool(gate)) for name, gate in gates.items()},
+            "container_duration": probe_duration(video),
+            "video_sha256": digest(video),
+            "bytes": video.stat().st_size,
+        }
+    else:
+        measured["render"] = {
+            "status": result.stages.get("render", {}).get("status", "BLOCKED"),
+            "reason": result.stages.get("render", {}).get("reason"),
+        }
+
+    measured["source"] = {
+        "status": "MEASURED",
+        "container_duration": probe_duration(source_video),
+        "audio_seconds": audio_meta["actual_seconds"],
+        "expected_seconds": audio_meta["requested_seconds"],
+    }
+
+    measured["speaker_consistency"] = {
+        "status": "MEASURED",
+        **qa_metrics.speaker_consistency(segments),
+    }
+
+    elapsed = sum(
+        float(entry.get("seconds") or 0.0) for entry in result.stages.values() if isinstance(entry, dict)
+    )
+    sourced = audio_meta["actual_seconds"] / 60.0
+    measured["operation"] = {
+        "status": "MEASURED",
+        "latency_seconds": round(elapsed, 3),
+        "real_time_factor": round(elapsed / audio_meta["actual_seconds"], 3) if audio_meta["actual_seconds"] else None,
+        "cost_usd_per_minute": LOCAL_COST_PER_MINUTE,
+        "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
+        "dubbed_minutes": round(sourced, 3),
+    }
+    return measured
+
+
+def _status(result: CaseResult) -> str:
+    statuses = {entry.get("status") for entry in result.stages.values() if isinstance(entry, dict)}
+    if "ERROR" in statuses or "FAILED" in statuses:
+        return "FAILED"
+    if "BLOCKED" in statuses:
+        return "PARTIAL"
+    return "COMPLETE"
+
+
+def evaluate(result: CaseResult, thresholds: dict) -> dict:
+    """Apply the pre-registered thresholds. A blocked metric is never a pass."""
+    verdicts: dict = {}
+    limits = thresholds["metrics"]
+    for name, limit in limits.items():
+        value = _metric_value(result.metrics, name)
+        if value is None:
+            preservation = result.metrics.get("asr", {}).get("preservation", {})
+            if name in {"number_recall", "name_recall"} and preservation.get("status") == "NOT_APPLICABLE":
+                verdicts[name] = {
+                    "verdict": "NOT_APPLICABLE",
+                    "threshold": limit,
+                    "reason": "the reference transcript contains no numbers/names to preserve",
+                }
+            else:
+                verdicts[name] = {
+                    "verdict": "BLOCKED",
+                    "threshold": limit,
+                    "reason": _blocked_reason(result.metrics, name),
+                }
+            continue
+        verdicts[name] = _judge(name, value, limit)
+    result.metrics["verdicts"] = verdicts
+    states = [row["verdict"] for row in verdicts.values()]
+    result.metrics["overall"] = (
+        "FAIL"
+        if "FAIL" in states
+        else "PARTIAL"
+        if "BLOCKED" in states
+        else "PASS"
+    )
+    return verdicts
+
+
+def _blocked_reason(metrics: dict, name: str) -> str:
+    """Why a metric has no number, in the product's own words rather than "n/a"."""
+    for group in ("asr", "translation", "synthesis", "alignment", "audio", "render", "speaker_consistency", "operation"):
+        reason = (metrics.get(group) or {}).get("reason")
+        if reason:
+            return str(reason)
+    return "the run produced no measurement for this metric (see the stage records in this file)"
+
+
+def _metric_value(metrics: dict, name: str):
+    paths = {
+        "cost_usd_per_minute": ("operation", "cost_usd_per_minute"),
+        "wer": ("asr", "wer"),
+        "cer": ("asr", "cer"),
+        "number_recall": ("asr", "preservation", "number_recall"),
+        "name_recall": ("asr", "preservation", "name_recall"),
+        "tts_lexical_cer": ("synthesis", "lexical", "cer"),
+        "alignment_mean_error_ms": ("alignment", "error", "mean_ms"),
+        "max_drift_ms": ("alignment", "drift", "max_abs_drift_ms"),
+        "integrated_lufs": ("audio", "integrated_lufs"),
+        "true_peak_dbtp": ("audio", "true_peak_dbtp"),
+        "clipped_samples": ("audio", "clipped_samples"),
+        "video_duration_delta_seconds": ("render", "container_duration", "seconds"),
+        "real_time_factor": ("operation", "real_time_factor"),
+    }
+    path = paths.get(name)
+    if not path:
+        return None
+    node = metrics
+    for key in path:
+        if not isinstance(node, dict) or key not in node:
+            return None
+        node = node[key]
+    return node
+
+
+def _judge(name: str, value, limit: dict) -> dict:
+    if name == "video_duration_delta_seconds":
+        # Computed downstream against the expected duration; handled by `evaluate_duration`.
+        return {"verdict": "BLOCKED", "threshold": limit}
+    if "target" in limit:
+        tolerance = limit.get("tolerance", 0.0)
+        ok = abs(float(value) - float(limit["target"])) <= tolerance
+        return {"verdict": "PASS" if ok else "FAIL", "value": value, "threshold": limit}
+    if "max" in limit:
+        ok = value <= limit["max"] + limit.get("tolerance", 0.0)
+    elif "min" in limit:
+        ok = value >= limit["min"] - limit.get("tolerance", 0.0)
+    else:
+        ok = True
+    return {"verdict": "PASS" if ok else "FAIL", "value": value, "threshold": limit}
+
+
+def evaluate_duration(result: CaseResult, thresholds: dict) -> None:
+    """The video must be as long as the source; measured after the render."""
+    limit = thresholds["metrics"]["video_duration_delta_seconds"]
+    render = result.metrics.get("render", {})
+    source = result.metrics.get("source", {})
+    got = (render.get("container_duration") or {}).get("seconds")
+    want = (source.get("container_duration") or {}).get("seconds")
+    if got is None or want is None:
+        result.metrics["verdicts"]["video_duration_delta_seconds"] = {"verdict": "BLOCKED", "threshold": limit}
+        return
+    delta = abs(float(got) - float(want))
+    result.metrics["verdicts"]["video_duration_delta_seconds"] = {
+        "verdict": "PASS" if delta <= limit["max"] else "FAIL",
+        "value": round(delta, 3),
+        "threshold": limit,
+    }
+    # `evaluate` ran before this measurement existed, so the overall verdict is recomputed here rather
+    # than left saying PARTIAL for a metric that has since been measured.
+    states = [row["verdict"] for row in result.metrics["verdicts"].values()]
+    result.metrics["overall"] = (
+        "FAIL" if "FAIL" in states else "PARTIAL" if "BLOCKED" in states else "PASS"
+    )
+
+
+def persist(result: CaseResult, path: Path) -> Path:
+    return write_json(path, result.as_dict())

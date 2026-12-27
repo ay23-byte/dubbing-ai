@@ -183,8 +183,33 @@ function countSegments(segments) {
   };
 }
 
+/**
+ * One recorded edit, as the history view shows it.
+ *
+ * Phase 11 added this schema: the route returned `{ project_id, language, edits }` with no declared
+ * response, so the OpenAPI document described the endpoint as returning anything at all while the client
+ * relied on these exact fields. A contract test now fails on any handler without a response schema.
+ */
+const translationEditsResponse = z
+  .object({
+    project_id: z.number().int().positive(),
+    language: z.string(),
+    edits: z.array(
+      z.object({
+        id: z.number().int(),
+        translation_segment_id: z.number().int(),
+        previous_text: z.string(),
+        text: z.string(),
+        actor: z.string().nullable(),
+        created_at: z.union([z.string(), z.date()]),
+      }),
+    ),
+  })
+  .strict();
+
 export const translationHistoryRoute = {
   methods: ['GET'],
+  response: translationEditsResponse,
   async run(ctx) {
     const data = store(ctx);
     const projectId = parseId(ctx.query.project_id, 'project_id');

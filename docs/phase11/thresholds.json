@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "registered": "2026-12-27",
+  "rationale_document": "docs/phase11/THRESHOLDS.md",
+  "apply_to": "docs/phase11/acceptance/*/matrix.json",
+  "metrics": {
+    "wer": {
+      "max": 0.6,
+      "source": "Phase 03 measured PocketSphinx WER 0.21-0.50 on the two vendored LibriVox excerpts; the acceptance corpus tiles those same excerpts, so 0.60 allows for the joins without accepting a recogniser twice as bad as the one already shipped."
+    },
+    "cer": {
+      "max": 0.35,
+      "source": "Character error rate is the tie-breaker for the same recording: Phase 03 reported CER below WER for English (tokenisation inflates WER); 0.35 is the same 10-percentage-point headroom over the measured 0.25 worst case."
+    },
+    "number_recall": {
+      "min": 0.8,
+      "source": "A dubbing product that loses numbers is unusable for invoicing and education content. PocketSphinx's own en-US language model covers the digits in the fixtures, so a fifth of them going missing is the point where the pipeline, not the model, is at fault."
+    },
+    "name_recall": {
+      "min": 0.8,
+      "source": "Same reasoning as numbers: proper nouns are what listeners check first, and they survive recognition only if the audio and the model agree."
+    },
+    "tts_lexical_cer": {
+      "min_name": "max",
+      "max": 0.45,
+      "source": "The dub is re-recognised with the same 0.21-0.50-WER recogniser, so the round trip cannot be cleaner than recognition itself. 0.45 on characters is the measured Phase 05 intelligibility band plus the synthesis contribution; it is a floor for 'the listener would understand it', not a target."
+    },
+    "alignment_mean_error_ms": {
+      "max": 120.0,
+      "source": "audio.align.AlignOptions.max_shift_ms is 120 ms: the planner may not move a line further than that from where the speaker said it, so the mean must sit inside the same bound."
+    },
+    "max_drift_ms": {
+      "max": 40.0,
+      "source": "AlignOptions.drift_budget_ms is 40 ms; beyond it the planner anchors rather than drifting. The gate uses the product's own budget, not a number invented here."
+    },
+    "integrated_lufs": {
+      "target": -14.0,
+      "tolerance": 1.0,
+      "source": "MasteringProfile 'youtube' (the pipeline default): -14.0 LUFS +/- 1.0 LU, YouTube loudness normalisation."
+    },
+    "true_peak_dbtp": {
+      "max": -1.0,
+      "tolerance": 0.5,
+      "source": "MasteringProfile 'youtube': -1.0 dBTP ceiling with the 0.5 dB measurement tolerance the profile declares."
+    },
+    "clipped_samples": {
+      "max": 0,
+      "source": "The limiter is required to prevent clipping; a single sample at full scale is a defect, not noise."
+    },
+    "video_duration_delta_seconds": {
+      "max": 0.1,
+      "source": "A dub may not change the programme length: one frame at 12 fps is 83 ms, so 100 ms is the smallest bound that still fails a wrong-length render."
+    },
+    "real_time_factor": {
+      "max": 1.6,
+      "source": "Measured engine costs on this hardware: Kokoro ONNX RTF 0.92 (Phase 05) and PocketSphinx RTF 0.23, plus alignment and FFmpeg. 1.6 is the sum with 20% headroom; a dubbing job that cannot beat real time on CPU is not shippable."
+    },
+    "cost_usd_per_minute": {
+      "max": 0.05,
+      "source": "Rule R7: no metered provider runs without budget authorization. Local engines cost 0.00 in marginal terms, so the gate is 'no metered spend', with 0.05 as the price of the cheapest hosted TTS per minute if one were enabled."
+    }
+  }
+}

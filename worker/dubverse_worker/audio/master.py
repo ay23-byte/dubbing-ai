@@ -337,17 +337,30 @@ def mix(
 
 def master(mixed: np.ndarray, sample_rate: int, profile: MasteringProfile) -> tuple[np.ndarray, dict]:
     """Drive the mix to the profile's loudness and true-peak targets."""
+    # Four passes, not two: on high-crest material (two alternating voices, short utterances) the limiter
+    # costs more loudness than one gain-then-limit step recovers, and two passes left real masters ~1.2 LU
+    # below target — outside the profile the file claims to hit (Phase 11 finding, fixed here).
     out, normalisation = loudness.normalise_to(
         mixed,
         sample_rate,
         target_lufs=profile.target_lufs,
         ceiling_dbtp=profile.true_peak_dbtp,
+        passes=4,
     )
     # Inter-sample overshoot can appear when a 48 kHz master is resampled by the platform; a final
     # true-peak check on the deliverable itself is the only trustworthy verification.
     peak = loudness.true_peak(out, sample_rate)
     if peak > profile.true_peak_dbtp:
         out = out * 10.0 ** ((profile.true_peak_dbtp - peak) / 20.0)
+        # Scaling for the peak moves the loudness; bring it back before measuring the deliverable, or the
+        # gate would be measuring a file that no longer matches the number reported.
+        out, _ = loudness.normalise_to(
+            out,
+            sample_rate,
+            target_lufs=profile.target_lufs,
+            ceiling_dbtp=profile.true_peak_dbtp,
+            passes=2,
+        )
     measurement = loudness.measure(out, sample_rate)
     return out, {
         "profile": profile.name,
