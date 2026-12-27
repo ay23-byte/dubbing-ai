@@ -171,6 +171,13 @@ Adapters must declare `{ id, licence, requiresConsent, costPerMinute }`.
 Hardware: self-hosted ASR large-v3-turbo needs ~6–10 GB VRAM (or CPU with large slowdown); Chatterbox
 Multilingual V3 ~8 GB VRAM (Nano runs on CPU). This repo's CI has no GPU — see §5.
 
+**As shipped (Phase 13).** The table above is the decision record; the operational truth is
+`worker/dubverse_worker/model_manifest.json`, which carries the inspected revision, size, SHA-256, licence and
+language list of every weight that ships, and `docs/DEPENDENCY_LICENSES.md`, which renders it together with all
+four Python locks. Two entries differ from the "approved" list and are named there rather than glossed over:
+Debian's **ffmpeg is the GPL build** (obligation and the LGPL alternative: `docs/PHASE_13_REPORT.md` §8), and the
+**Kokoro voice bank** is Apache-2.0 including the voices, verified byte-for-byte from the pinned npm artefacts.
+
 ## 3. Data model (target, `DAT-001`)
 
 ```sql
@@ -216,15 +223,19 @@ and webhook handlers.
 
 | Environment | ffmpeg | GPU | Model weights | What can be verified there |
 |---|---|---|---|---|
-| CI (this sandbox) | obtainable via npm `ffmpeg-static` (LGPL build) | none (2 vCPU / 4 GB) | none — egress restricted to npm/pypi/github, no Hugging Face | unit, API, ffmpeg media ops on committed fixtures, orchestration with **test-only** fake adapters |
-| Worker host (TBD) | system ffmpeg | 1× 12–24 GB GPU recommended | downloaded at build | real end-to-end dubbing, quality evals |
+| Local audit sandbox | obtainable via npm `ffmpeg-static` (no ffprobe; PyAV fallback) | none (2 vCPU) | Kokoro only — egress restricted to npm/pypi/github, **no Hugging Face** | unit, API, media ops, **real Kokoro synthesis (8 languages)** and a **real H.264/AAC render**; no recognition |
+| GitHub Actions runner | image ffmpeg + ffprobe | none | Kokoro **and** faster-whisper (hub reachable) | everything the audit sandbox can do, **plus recognition**, **inside the built image** (`phase13-inference.yml`) |
+| Worker host with a GPU (TBD) | image ffmpeg + ffprobe | 1× 12–24 GB GPU recommended | baked or mounted, digest-verified | the same evidence command, and the only place GPU inference can be promoted from `unverified` |
 | Managed-API mode (TBD) | ffmpeg only | none | vendor | real end-to-end via commercial APIs (needs budget approval) |
 
-**Honest consequence:** real model inference cannot be executed in this sandbox. Phase 05 therefore
-must (a) implement the pipeline against adapters, (b) verify every non-model step for real
-(ffmpeg mux/mix, alignment arithmetic, queueing, state machine, storage), and (c) leave
-`DUB-003/005/006` in status `IMPLEMENTED — awaiting GPU verification` until executed on a real host.
-Rule R10 forbids calling them `VERIFIED` before that.
+**Honest consequence (updated by Phase 13).** Inference now runs in two of those environments: Kokoro synthesis
+and the FFmpeg renderer execute in the audit sandbox, and the evidence workflow executes synthesis, recognition
+and rendering *inside the CPU image*. What remains unexecuted is **GPU inference** — no environment in this
+repository has a device — so `DUB-003/005/006` keep a GPU caveat, `gpu_inference` reads `unverified` in the
+capability matrix, and rule R10 still forbids promoting that claim on the strength of a successful build
+(`docs/PHASE_13_REPORT.md` §7). Model facts — digests, revisions, licences, language counts — are not prose in
+this document any more: they live in `worker/dubverse_worker/model_manifest.json` and are checked by
+`python -m dubverse_worker.models verify`.
 
 ## 6. Open decisions (blocking Phases 05–07)
 

@@ -192,6 +192,34 @@ test). A `VERIFIED` row names the artefact; "it deploys" is never asserted witho
 | REL-01 | Every requirement has a status and an artefact | DOC | `docs/PHASE_12_RELEASE_REPORT.md` §2–§4 | VERIFIED |
 | REL-02 | Release gate is enforceable in CI | CODE | `scripts/release-gate.mjs` (42 mandatory gates), run in `deploy.yml` and locally | VERIFIED |
 
+## Phase 13 — AI engines, dependencies and runtime
+
+The Phase 13 rule: a pass condition must be satisfied by a **run**, not by a build. Where a condition could not be
+executed in every environment available here, the row says which environment it was executed in.
+
+| ID | Pass condition | Method | Evidence | Status |
+|---|---|---|---|---|
+| ENG-001 | No dependency pin points at a version that does not exist | UNIT + API | `test_phase13_locks.py` cross-checks every pin against the PyPI index; `mojimoji` is `0.0.13` | VERIFIED |
+| ENG-002 | The three production closures install together and `pip check` reports no broken requirement | CI | `phase13-inference.yml` job *Dependency locks resolve and import* | VERIFIED |
+| ENG-003 | Every engine the image claims is importable from the pinned set | CI | same job: `kokoro_onnx`, `misaki.ja`, `phonemizer`, `faster_whisper`, `ctranslate2`, `av`, `onnxruntime`, `espeakng_loader` | VERIFIED |
+| ENG-004 | Model files match recorded digests before use | UNIT + CLI | `models verify`; `test_phase13_locks.py` (tamper case: a modified checkpoint fails, cache TTL not stat key) | VERIFIED |
+| ENG-005 | The voice model can be rebuilt from pinned artefacts, byte-identically | CLI | `tts.fetch_models --download` → `fbae9257…8a1478` (92,361,116 B), `774702d9…68e865` (28,214,398 B) | VERIFIED |
+| ENG-006 | Every advertised synthesis language produces audio, faster than the 1.6 RTF threshold | E2E | evidence run: 8/8 languages, RTF 0.823 – 1.007, peaks ≤ full scale, `docs/PHASE_13_REPORT.md` §3.2 | VERIFIED |
+| ENG-007 | No delivered take clips | E2E | `tts_no_clipping` gate; hi/it limited by −0.56/−0.46 dB and reported | VERIFIED |
+| ENG-008 | A real H.264/AAC MP4 passes the renderer's seven gates | E2E + CI | local: 498,317 B `73e8d3c9…`; container: `phase13-inference.yml` uploads the MP4 | VERIFIED |
+| ENG-009 | ffmpeg **and ffprobe** are present in the image and versioned | CI | `binaries.txt` artefact from the CPU job; local run documents the PyAV fallback instead of hiding it | VERIFIED |
+| ENG-010 | Recognition runs in the image and its language is auto-detected | CI (E2E) | CPU job's evidence JSON `recognition[]`; not executable in this sandbox (no hub egress) | VERIFIED (CI) |
+| ENG-011 | `/ready` reports model integrity and accelerator status | API + UNIT | `tests/test_runtime.py`, `test_phase13_capabilities.py`, container job asserts `ffmpeg/asr/models/accelerator` | VERIFIED |
+| ENG-012 | GPU inference is never claimed without a device and a run | CODE + CI | `gpu_inference: "unverified"` in the matrix, `GPU_INFERENCE_VERIFIED=0`, GPU job records `cuda_devices_visible: 0` | VERIFIED (as an unverified claim) |
+| ENG-013 | No mock, scripted or placeholder provider is reachable in production | UNIT | `test_phase13_no_mocks.py` (AST + behavioural) | VERIFIED |
+| ENG-014 | FFmpeg's distribution obligation is documented and a compliant option exists | DOC | `docs/PHASE_13_REPORT.md` §8; `DEPENDENCY_LICENSES.md` marks ffmpeg `requires_review` | VERIFIED |
+| ENG-015 | Resource behaviour is measured, not estimated | MANUAL | RSS 8.2 → 259.7 → 351.7 MB; warm-up 1.35 – 1.46 s; render 0.32 s, §9 | VERIFIED |
+| ENG-016 | Existing API, frontend and schema keep working | UNIT + API | 422 Vitest, 701 worker tests, 13 migrations, `validate-deploy` 126/0, `validate-containers` 40 | VERIFIED |
+| ENG-017 | Every fixed defect has a regression test | UNIT | five `test_phase13_*.py` modules (62 tests) + `test_container_lock.py` (15) | VERIFIED |
+| ENG-018 | The licence inventory covers every lock and every model | CI | `node scripts/license-inventory.mjs --check` — 242 npm + 67 Python packages + 8 models | VERIFIED |
+| ENG-019 | Whisper checkpoint digests are pinned, or the manifest says `unpinned` | CLI | `--emit-pins` resolves revisions in the evidence job; the manifest is applied with `--apply-pins` and says `unpinned` until then | PARTIAL |
+| ENG-020 | Release gate passes for the candidate | CI | `node scripts/release-gate.mjs` | VERIFIED |
+
 ## Release gate
 
 A release is acceptable only when **every** row above is `VERIFIED`, or when an explicitly approved

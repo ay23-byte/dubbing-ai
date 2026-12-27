@@ -7,8 +7,9 @@ The honest matrix. It distinguishes four different claims that are easy to confu
 * **verified** — Phase 11 measured it end to end and the result met the pre-registered thresholds;
 * **release quality** — verified *and* good enough to put in front of a paying customer without a caveat.
 
-Last updated at release candidate `v0.12.0-rc.3`; measurements are from
-`docs/PHASE_11_QA_REPORT.md` (commit `b59e360`).
+Last updated at release candidate `v0.13.0-rc.1`. Linguistic measurements are from
+`docs/PHASE_11_QA_REPORT.md` (commit `b59e360`); synthesis measurements are from Phase 13, where each voice was
+executed and its rate and peak recorded (`docs/PHASE_13_REPORT.md` §3.2).
 
 ## Source language
 
@@ -25,9 +26,9 @@ non-English source is rejected at upload with a clear reason rather than transcr
 | Hinglish | `hi-Latn` | ✅ | ⚠️ needs multilingual ASR | ⚠️ **PARTIAL** | ⚠️ with caveat | Latin-script input, Devanagari voice; renders at RTF 0.952–0.996, quality **not measured** |
 | Spanish | `es` | ✅ | ⚠️ needs multilingual ASR | ⚠️ **PARTIAL** | ⚠️ with caveat | renders at RTF 1.157–1.177, audio gates pass, quality **not measured** |
 | Japanese | `ja` | ✅ | ⚠️ needs multilingual ASR | ❌ **FAIL** | ❌ | renders at RTF **1.849–1.891** against a 1.6 threshold; audio gates pass, quality **not measured** |
-| French | `fr` | ✅ | ⚠️ needs multilingual ASR | ⛔ not measured | ❌ | translation and voice exist; no acceptance run |
-| Italian | `it` | ⚠️ voices only | ❌ no translation model | ⛔ not measured | ❌ | Italian voices exist in the library, but the translation registry has no Italian model, so Italian is **not a dubbing target**. A voice for a language the pipeline cannot translate is a library asset, not a supported outcome |
-| Portuguese | `pt` | ✅ | ⚠️ needs multilingual ASR | ⛔ not measured | ❌ | as above |
+| French | `fr` | ✅ | ⚠️ needs multilingual ASR | ⛔ not measured | ❌ | translation and voice exist and the voice now **synthesises** (RTF 0.953; it raised before Phase 13 fixed the espeak tag); no acceptance run |
+| Italian | `it` | ⚠️ voices only | ❌ no translation model | ⛔ not measured | ❌ | Italian voices exist in the library and the voice **synthesises** (RTF 1.007, limited by −0.46 dB), but the translation registry has no Italian model, so Italian is **not a dubbing target**. A voice for a language the pipeline cannot translate is a library asset, not a supported outcome |
+| Portuguese | `pt` | ✅ | ⚠️ needs multilingual ASR | ⛔ not measured | ❌ | synthesis runs on the Brazilian voice bank (RTF 0.921, peak 0.696); before Phase 13 it was phonemised for European Portuguese |
 | German | `de` | ✅ | ❌ no voice | ⛔ not measured | ❌ | translation only |
 | Korean | `ko` | ✅ | ❌ no voice | ⛔ not measured | ❌ | translation only |
 | Arabic | `ar` | ✅ | ❌ no voice | ⛔ not measured | ❌ | translation only |
@@ -72,6 +73,34 @@ Measured on English (US), 30 s clips, thresholds pre-registered in `docs/phase11
 Multi-speaker and educational are **known limitations**, not regressions: both are recorded in the release
 report, both have a diagnosis in `docs/PHASE_11_QA_REPORT.md` §5, and neither is hidden by a default that
 avoids the condition.
+
+## Synthesis coverage, measured (Phase 13)
+
+A voice that is *registered* is not a voice that *works*. Every Kokoro voice below was executed by the production
+provider on the production voice bank, and each result is in `docs/PHASE_13_REPORT.md` §3.2:
+
+| Language | Voice | RTF | Raw peak | Verdict |
+|---|---|---|---|---|
+| en-US | `af_heart` | 0.936 | 0.8837 | clean |
+| en-GB | `bf_alice` | 0.823 | 0.7608 | clean |
+| ja | `jf_alpha` | 0.914 | 0.5034 | clean |
+| hi | `hf_alpha` | 0.889 | 1.0557 | limited by −0.56 dB |
+| es | `ef_dora` | 0.851 | 0.6667 | clean |
+| fr | `ff_siwis` | 0.953 | 0.7815 | clean (raised before the fix) |
+| it | `if_sara` | 1.007 | 1.0434 | limited by −0.46 dB |
+| pt | `pf_dora` | 0.921 | 0.6956 | clean |
+
+"Limited" means the take exceeded full scale and the provider applied a reported gain instead of letting the
+16-bit writer clip it silently. All eight are under the 1.6 RTF threshold on two CPU cores; this says nothing
+about **linguistic** quality, which is the column that matters and which Phase 11 measured for four languages.
+
+## Recognition coverage versus product coverage
+
+The recognition engine (faster-whisper, CTranslate2) defines **100 language codes** — enumerated from
+`faster_whisper.tokenizer._LANGUAGE_CODES` at build time, not copied from a README. That is an engine capability,
+not a product promise: the product's **source language is English**, and the dubbing targets are the 13-language
+translation registry above. A deployment can configure another source language, and the capability matrix will
+report what is actually available; nothing in the product claims it has been measured.
 
 ## Adding a language
 

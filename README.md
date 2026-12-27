@@ -9,20 +9,26 @@ subtitles.
 > local NLLB translation, Kokoro synthesis, FFmpeg rendering with seven verification gates, a
 > browser-tested studio, and server-side entitlements over a sandbox billing provider. Phase 11 measured it
 > on real media (30 case-executions, thresholds registered before the runs); Phase 12 prepared and validated
-> the production deployment, added the observability to run it, and audited the whole thing; the rc.2 follow-up
-> closed the audit's three partials (account export, configurable Stripe price ids, the language catalogue).
+> the production deployment, added the observability to run it, and audited the whole thing; Phase 13 put the
+> AI engines *into* the production image and executed them there, because Phase 12's own audit found the image
+> had no engine at all.
 >
 > **What is verified:** English (US) dubbing passes every pre-registered threshold (WER 0.315, TTS lexical
 > CER 0.019, RTF 1.06–1.32, all render gates). Noisy audio passes (WER 0.382). Multi-speaker (WER 0.538,
 > number recall 0.50) and dense educational narration (WER 0.676) **fail their thresholds** and are
-> documented rather than hidden. Japanese renders at RTF 1.85–1.89 and is **not** release quality.
+> documented rather than hidden. Japanese renders at RTF 1.85–1.89 and is **not** release quality. Kokoro
+> synthesis was executed in eight languages (RTF 0.823–1.007, no clipping after two takes were limited), and
+> the production renderer produced a real H.264/AAC file that passed all seven of its gates.
 >
 > **What is not done:** nothing is deployed. This repository has no cloud account, domain, Supabase project
 > or GPU host attached, so the production topology is *prepared and validated* (126 structural checks, a
 > tested API entrypoint, a verified backup/restore drill, a fail-closed deploy pipeline) but never executed.
-> Container builds are unverified (no Docker daemon here). The privacy policy and terms are drafts for
-> review. The honest matrix is [`docs/SUPPORTED_LANGUAGES.md`](docs/SUPPORTED_LANGUAGES.md); the audit is
-> [`docs/PHASE_12_RELEASE_REPORT.md`](docs/PHASE_12_RELEASE_REPORT.md).
+> **GPU inference is unverified**: the GPU image builds and has never run a transcription (no device).
+> Whisper checkpoint digests are resolved by the evidence workflow and are marked `unpinned` until applied.
+> The privacy policy and terms are drafts for review. The honest matrix is
+> [`docs/SUPPORTED_LANGUAGES.md`](docs/SUPPORTED_LANGUAGES.md); the audits are
+> [`docs/PHASE_12_RELEASE_REPORT.md`](docs/PHASE_12_RELEASE_REPORT.md) and
+> [`docs/PHASE_13_REPORT.md`](docs/PHASE_13_REPORT.md).
 
 ## Quick start
 
@@ -184,17 +190,25 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
 * `tests/qa/marketing-claims.test.ts` — the product page cannot re-acquire a claim the product cannot meet.
 * CI also lints and tests the Python worker (`ruff`, `pytest`), **starts** it and asserts `/health`
   is 200 while `/ready` is 503 with named checks, and validates the container configuration.
+* `.github/workflows/phase13-inference.yml` — the evidence job: installs the three pinned closures, builds the
+  CPU image with digest-verified weights, and **inside that image** synthesises eight languages, transcribes
+  them, renders a real MP4 through the production wrapper, and reads `/health`/`/ready`. GPU image builds are
+  recorded as `gpu_inference: unverified`.
 
 ## Licensing & model policy (summary)
 
 Verified 2026-12-26; full table with sources in `docs/ARCHITECTURE.md` §2.3.
 
-* **In use now:** PocketSphinx (BSD-2, en-US model bundled) as the offline ASR engine, with
-  faster-whisper (MIT) and hosted Whisper available through configuration; **Kokoro-82M** (Apache-2.0,
-  q8 ONNX) for speech, with espeak-ng (GPL-3.0) used only to phonemise. Model digests, licences and the
-  route each weight was obtained by are in [`docs/phase05/models.md`](docs/phase05/models.md).
+* **In use now:** Kokoro-82M (Apache-2.0, q8 ONNX, 8 languages) for speech with its voice bank, espeak-ng
+  (GPL-3.0) used only to phonemise, faster-whisper (MIT, 100 languages) with CTranslate2 for recognition off
+  the pinned hub revision, PocketSphinx (BSD-2, en-US) where a fully offline engine is required, and ffmpeg +
+  ffprobe for rendering. Every one of those digests is recorded in
+  `worker/dubverse_worker/model_manifest.json` and verified before use; the licence table, including the
+  models, is generated into [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md).
 * **Approved:** Whisper (MIT/Apache-2.0) for ASR, MADLAD-400 (Apache-2.0) for MT, Chatterbox
-  (MIT, watermarked) for TTS/cloning, Kokoro (Apache-2.0) for preset voices, ffmpeg **LGPL** build.
+  (MIT, watermarked) for TTS/cloning, Kokoro (Apache-2.0) for preset voices, and an **LGPL** ffmpeg build —
+  which is the licence-compliant alternative to the GPL build the image currently installs from Debian
+  (`docs/PHASE_13_REPORT.md` §8 states the obligation and the packaging option).
 * **Forbidden in the production path:** NLLB-200 (CC-BY-NC-4.0), XTTS-v2 (CPoL non-commercial),
   F5-TTS / OpenAudio S1-mini (CC-BY-NC), **Demucs weights** (not MIT — "scientific purposes only").
 * No metered provider is enabled without written budget authorization (`AGENTS.md` R7).
