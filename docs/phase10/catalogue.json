@@ -1,0 +1,67 @@
+{
+  "generatedAt": "2026-12-27T07:07:38.694Z",
+  "plans": [
+    {
+      "code": "free",
+      "name": "Free",
+      "monthly_minutes": "30.00",
+      "max_concurrent_jobs": 1,
+      "max_upload_bytes": "536870912",
+      "gpu_rendering": false,
+      "price_cents": 0,
+      "currency": "usd",
+      "provider_price_id": null
+    },
+    {
+      "code": "creator",
+      "name": "Creator",
+      "monthly_minutes": "300.00",
+      "max_concurrent_jobs": 2,
+      "max_upload_bytes": "2147483648",
+      "gpu_rendering": false,
+      "price_cents": 1900,
+      "currency": "usd",
+      "provider_price_id": "price_sandbox_creator_monthly"
+    },
+    {
+      "code": "professional",
+      "name": "Professional",
+      "monthly_minutes": "1200.00",
+      "max_concurrent_jobs": 4,
+      "max_upload_bytes": "5368709120",
+      "gpu_rendering": true,
+      "price_cents": 4900,
+      "currency": "usd",
+      "provider_price_id": "price_sandbox_professional_monthly"
+    },
+    {
+      "code": "business",
+      "name": "Business",
+      "monthly_minutes": "4000.00",
+      "max_concurrent_jobs": 8,
+      "max_upload_bytes": "21474836480",
+      "gpu_rendering": true,
+      "price_cents": 14900,
+      "currency": "usd",
+      "provider_price_id": "price_sandbox_business_monthly"
+    }
+  ],
+  "packs": [
+    {
+      "code": "pack_60",
+      "name": "60 minutes",
+      "minutes": "60.00",
+      "price_cents": 2900,
+      "currency": "usd",
+      "provider_price_id": "price_sandbox_pack_60"
+    },
+    {
+      "code": "pack_200",
+      "name": "200 minutes",
+      "minutes": "200.00",
+      "price_cents": 7900,
+      "currency": "usd",
+      "provider_price_id": "price_sandbox_pack_200"
+    }
+  ]
+}

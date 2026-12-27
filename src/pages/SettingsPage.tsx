@@ -7,7 +7,21 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, ApiError, workspaceApi, type AuditEntry, type Invite, type Member, type Plan, type Project, type Purchase, type Wallet } from '../lib/api';
+import {
+  api,
+  ApiError,
+  billingApi,
+  workspaceApi,
+  type AuditEntry,
+  type BillingInvoice,
+  type BillingPack,
+  type BillingPlan,
+  type BillingSubscription,
+  type Invite,
+  type Member,
+  type Project,
+  type Wallet,
+} from '../lib/api';
 
 type Panel = 'account' | 'team' | 'usage' | 'billing' | 'activity' | 'help';
 
@@ -68,8 +82,17 @@ export default function SettingsPage() {
   const [invites, setInvites] = useState<Invite[] | null>(null);
   const [audit, setAudit] = useState<AuditEntry[] | null>(null);
   const [wallet, setWallet] = useState<Wallet | null>(null);
-  const [purchases, setPurchases] = useState<Purchase[] | null>(null);
-  const [plans, setPlans] = useState<Plan[]>([]);
+  const [billingPlans, setBillingPlans] = useState<BillingPlan[]>([]);
+  const [packs, setPacks] = useState<BillingPack[]>([]);
+  const [billingSub, setBillingSub] = useState<{
+    subscription: BillingSubscription | null;
+    allowance_minutes: number | string;
+    consumed_minutes: number | string;
+    balance_minutes: number | string;
+  } | null>(null);
+  const [invoices, setInvoices] = useState<BillingInvoice[] | null>(null);
+  const [checkout, setCheckout] = useState<{ url: string; sandbox: boolean; amount_cents: number } | null>(null);
+  const [billingBusy, setBillingBusy] = useState(false);
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [error, setError] = useState<string>('');
   const [notice, setNotice] = useState<string>('');
@@ -92,18 +115,28 @@ export default function SettingsPage() {
       workspaceApi.getInvites(workspaceId),
       workspaceApi.getAuditLog(25, workspaceId),
       api.getWallet(),
-      api.getPurchases(),
-      api.getPlans(),
       api.getProjects(),
+      billingApi.getCatalogue(),
     ]);
-    const [acc, mem, inv, aud, wal, pur, pln, prj] = results;
+    const [acc, mem, inv, aud, wal, prj, cat] = results;
     if (acc.status === 'fulfilled') setAccount(acc.value);
     if (mem.status === 'fulfilled') setMembers(mem.value);
     if (inv.status === 'fulfilled') setInvites(inv.value);
     if (aud.status === 'fulfilled') setAudit(aud.value);
     if (wal.status === 'fulfilled') setWallet(wal.value);
-    if (pur.status === 'fulfilled') setPurchases(pur.value);
-    if (pln.status === 'fulfilled') setPlans(pln.value);
+    if (cat.status === 'fulfilled') {
+      setBillingPlans(cat.value.plans);
+      setPacks(cat.value.packs);
+    }
+    if (workspaceId) {
+      // Billing is workspace-scoped: the subscription, its allowance and the invoices all hang off it.
+      const [sub, invs] = await Promise.allSettled([
+        billingApi.getSubscription(workspaceId),
+        billingApi.getInvoices(workspaceId),
+      ]);
+      if (sub.status === 'fulfilled') setBillingSub(sub.value);
+      if (invs.status === 'fulfilled') setInvoices(invs.value.invoices);
+    }
     if (prj.status === 'fulfilled') setProjects(prj.value);
     const failure = results.find((result) => result.status === 'rejected');
     if (failure && failure.status === 'rejected') setError(describe(failure.reason));
@@ -344,40 +377,198 @@ export default function SettingsPage() {
           </Panel>
         ) : panel === 'billing' ? (
           <Panel title='Billing and entitlement'>
-            {plans.length === 0 ? (
-              <Empty>No plans are published by this deployment.</Empty>
+            <div className='grid gap-3 sm:grid-cols-3' data-testid='billing-summary'>
+              <div className='rounded-2xl bg-white/5 p-4'>
+                <p className='text-xs uppercase tracking-wide text-slate-400'>Plan</p>
+                <p className='mt-1 text-sm font-bold text-white' data-testid='current-plan'>
+                  {billingSub?.subscription?.plan_name ?? 'Free'}
+                </p>
+                <p className='text-xs text-slate-400'>
+                  {billingSub?.subscription?.status ?? 'no subscription'} · {billingSub?.subscription?.monthly_minutes ?? 30} min
+                  / month
+                </p>
+              </div>
+              <div className='rounded-2xl bg-white/5 p-4'>
+                <p className='text-xs uppercase tracking-wide text-slate-400'>Used this period</p>
+                <p className='mt-1 text-sm font-bold text-white' data-testid='consumed-minutes'>
+                  {Number(billingSub?.consumed_minutes ?? 0).toFixed(2)} min
+                </p>
+                <p className='text-xs text-slate-400'>of {Number(billingSub?.allowance_minutes ?? 0).toFixed(0)} allowed</p>
+              </div>
+              <div className='rounded-2xl bg-white/5 p-4'>
+                <p className='text-xs uppercase tracking-wide text-slate-400'>Balance</p>
+                <p className='mt-1 text-sm font-bold text-white' data-testid='balance-minutes'>
+                  {Number(billingSub?.balance_minutes ?? wallet?.credits_minutes ?? 0).toFixed(2)} min
+                </p>
+                <p className='text-xs text-slate-400'>from the credit ledger</p>
+              </div>
+            </div>
+
+            {checkout && (
+              <p role='status' className='rounded-2xl border border-indigo-400/40 bg-indigo-500/10 p-3 text-sm text-indigo-100'>
+                Checkout session created{billingPlans[0] ? '' : ''}.{' '}
+                {checkout.sandbox
+                  ? 'Sandbox mode: no card is taken and no charge is made. The provider will send a signed event when it completes.'
+                  : 'The payment page is hosted by the provider.'}{' '}
+                <a className='underline' href={checkout.url} target='_blank' rel='noreferrer'>
+                  Open the provider checkout
+                </a>
+              </p>
+            )}
+
+            {billingPlans.length === 0 ? (
+              <Empty>Billing is not configured on this deployment.</Empty>
             ) : (
-              <ul className='grid gap-3 sm:grid-cols-2'>
-                {plans.map((plan) => (
-                  <li key={plan.id} className='rounded-2xl bg-white/5 p-4'>
-                    <p className='text-sm font-bold text-white'>{plan.name}</p>
-                    <p className='text-xs text-slate-400'>
-                      {plan.price_monthly} / month · {plan.credits_per_month} minutes
-                    </p>
-                  </li>
-                ))}
+              <ul className='grid gap-3 sm:grid-cols-2' data-testid='plan-list'>
+                {billingPlans.map((plan) => {
+                  const current = (billingSub?.subscription?.plan_code ?? 'free') === plan.code;
+                  const rank = billingPlans.findIndex((row) => row.code === plan.code);
+                  const currentRank = billingPlans.findIndex(
+                    (row) => row.code === (billingSub?.subscription?.plan_code ?? 'free'),
+                  );
+                  const action = rank > currentRank ? 'upgrade' : 'downgrade';
+                  return (
+                    <li key={plan.code} className={`rounded-2xl p-4 ${current ? 'bg-white/10 ring-1 ring-fuchsia-400/40' : 'bg-white/5'}`}>
+                      <div className='flex items-center justify-between'>
+                        <p className='text-sm font-bold text-white'>{plan.name}</p>
+                        {current && <span className='rounded bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-bold text-fuchsia-200'>current</span>}
+                      </div>
+                      <p className='text-xs text-slate-400'>
+                        {plan.price_cents === 0 ? 'Free' : `$${(plan.price_cents / 100).toFixed(0)}/month`} ·{' '}
+                        {plan.monthly_minutes} min · {plan.max_concurrent_jobs} concurrent job(s)
+                        {plan.gpu_rendering ? ' · GPU rendering' : ''}
+                      </p>
+                      {!current && (
+                        <button
+                          type='button'
+                          data-testid={`plan-action-${plan.code}`}
+                          disabled={billingBusy || !workspaces[0]?.id}
+                          className='mt-2 rounded-xl bg-white/10 px-3 py-1 text-xs font-bold text-white disabled:opacity-40'
+                          onClick={async () => {
+                            if (!workspaces[0]?.id) return;
+                            setBillingBusy(true);
+                            setError('');
+                            try {
+                              if (action === 'upgrade') {
+                                const session = await billingApi.createCheckout({
+                                  workspace_id: workspaces[0].id,
+                                  kind: 'plan',
+                                  code: plan.code,
+                                });
+                                setCheckout(session);
+                              } else {
+                                const result = await billingApi.changeSubscription({
+                                  workspace_id: workspaces[0].id,
+                                  action: 'downgrade',
+                                  plan_code: plan.code,
+                                });
+                                setNotice(result.message);
+                              }
+                            } catch (cause) {
+                              setError(describe(cause));
+                            } finally {
+                              setBillingBusy(false);
+                            }
+                          }}
+                        >
+                          {action === 'upgrade' ? 'Upgrade' : 'Downgrade'}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
-            <ul className='mt-4 space-y-2 text-xs text-slate-300' data-testid='purchase-list'>
-              {purchases === null ? (
-                <li>Purchases are not available in this deployment.</li>
-              ) : purchases.length === 0 ? (
-                <li>No purchases on record.</li>
-              ) : (
-                purchases.map((purchase) => (
-                  <li key={purchase.id} className='flex items-center justify-between rounded-xl bg-white/5 px-3 py-2'>
-                    <span>
-                      {purchase.item_name} · {purchase.status}
-                    </span>
-                    <span>
-                      {purchase.amount} · {purchase.credits} minutes
-                    </span>
-                  </li>
-                ))
-              )}
-            </ul>
+
+            {packs.length > 0 && (
+              <div className='mt-4'>
+                <p className='text-xs uppercase tracking-wide text-slate-400'>Credit packs</p>
+                <ul className='mt-2 flex flex-wrap gap-2' data-testid='pack-list'>
+                  {packs.map((pack) => (
+                    <li key={pack.code}>
+                      <button
+                        type='button'
+                        disabled={billingBusy || !workspaces[0]?.id}
+                        className='rounded-xl bg-white/10 px-3 py-2 text-xs font-bold text-white disabled:opacity-40'
+                        onClick={async () => {
+                          if (!workspaces[0]?.id) return;
+                          setBillingBusy(true);
+                          setError('');
+                          try {
+                            const session = await billingApi.createCheckout({
+                              workspace_id: workspaces[0].id,
+                              kind: 'pack',
+                              code: pack.code,
+                            });
+                            setCheckout(session);
+                          } catch (cause) {
+                            setError(describe(cause));
+                          } finally {
+                            setBillingBusy(false);
+                          }
+                        }}
+                      >
+                        {pack.name} · ${(pack.price_cents / 100).toFixed(0)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {billingSub?.subscription && billingSub.subscription.status !== 'canceled' && (
+              <button
+                type='button'
+                className='mt-4 rounded-xl bg-white/10 px-3 py-1 text-xs font-bold text-white'
+                data-testid='cancel-subscription'
+                onClick={async () => {
+                  if (!workspaces[0]?.id) return;
+                  setBillingBusy(true);
+                  setError('');
+                  try {
+                    const result = await billingApi.changeSubscription({
+                      workspace_id: workspaces[0].id,
+                      action: 'cancel',
+                    });
+                    setNotice(result.message);
+                  } catch (cause) {
+                    setError(describe(cause));
+                  } finally {
+                    setBillingBusy(false);
+                  }
+                }}
+              >
+                Cancel at period end
+              </button>
+            )}
+
+            <div className='mt-4'>
+              <p className='text-xs uppercase tracking-wide text-slate-400'>Invoices</p>
+              <ul className='mt-2 space-y-2 text-xs text-slate-300' data-testid='invoice-list'>
+                {invoices === null ? (
+                  <li>Invoices are not available in this deployment.</li>
+                ) : invoices.length === 0 ? (
+                  <li>No invoices yet. Nothing has been charged.</li>
+                ) : (
+                  invoices.map((invoice) => (
+                    <li key={invoice.id} className='flex items-center justify-between rounded-xl bg-white/5 px-3 py-2'>
+                      <span>
+                        {invoice.provider_invoice_id} · {invoice.status}
+                      </span>
+                      <span>
+                        {(invoice.amount_paid_cents / 100).toFixed(2)} {invoice.currency.toUpperCase()}
+                        {invoice.amount_refunded_cents > 0
+                          ? ` · refunded ${(invoice.amount_refunded_cents / 100).toFixed(2)}`
+                          : ''}
+                      </span>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </div>
             <p className='text-xs text-slate-500'>
-              Checkout is handled by the billing provider; entitlement shown here is the ledger the API reports.
+              Payments are taken by the provider on its own hosted page; this application never receives a card
+              number. Balances change only when a signature-verified provider event arrives.
             </p>
           </Panel>
         ) : panel === 'activity' ? (

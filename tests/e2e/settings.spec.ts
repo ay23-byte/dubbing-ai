@@ -19,9 +19,11 @@ test('settings panels render live data and real errors', async ({ page, request 
   await expect(page.getByTestId('usage-cards')).toBeVisible();
   await expect(page.getByTestId('usage-cards')).toContainText('1');
 
-  // Billing panel: entitlements from /api/wallet and /api/purchases.
+  // Billing panel (P10): the plan, allowance and invoices come from /api/billing/*, not a fake
+  // purchase table. The detail spec lives in tests/e2e/billing.spec.ts.
   await page.getByRole('tab', { name: 'Billing' }).click();
-  await expect(page.getByTestId('purchase-list')).toBeVisible();
+  await expect(page.getByTestId('billing-summary')).toBeVisible();
+  await expect(page.getByTestId('current-plan')).toHaveText('Creator');
 
   // Activity panel: audit rows, or the honest empty state.
   await page.getByRole('tab', { name: 'Activity' }).click();

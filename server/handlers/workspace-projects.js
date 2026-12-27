@@ -18,6 +18,7 @@ import {
 import { notConfigured, unprocessable } from '../http.js';
 import { exportRow, mediaRow, projectRow, subtitleRow } from '../serialize.js';
 import { isNamespacedKey } from '../storage.js';
+import { assertCanStartJob, availableMinutes, quotaExceeded } from '../entitlements.js';
 import { requireMembership, requireObjectAccess, requireProjectAccess } from '../tenancy.js';
 import { exportCreateSchema, projectCompleteSchema } from '../validation-render.js';
 import { mediaCreateSchema, parseOrThrow, projectCreateSchema, uuidSchema } from '../validation-tenancy.js';
@@ -46,7 +47,28 @@ export const workspaceProjectsRoute = {
     }
 
     const input = parseOrThrow(projectCreateSchema, ctx.body);
-    await requireMembership(db, actor, input.workspace_id, 'editor');
+    const membership = await requireMembership(db, actor, input.workspace_id, 'editor');
+
+    // Entitlements are checked here, before a row exists: the plan's concurrency ceiling, a live
+    // subscription, and enough minutes for what the caller says the job will cost (P10 / ENT-003).
+    // A deployment without the commerce tables has no plan to enforce.
+    if (db.billing) {
+      const running = await db.billing.runningJobs(input.workspace_id);
+      const plan = await assertCanStartJob(db, input.workspace_id, { running });
+      const estimate = input.estimated_minutes ?? 0;
+      if (estimate > 0) {
+        const options = await availableMinutes(db, input.workspace_id);
+        if (options < estimate) {
+          throw quotaExceeded(
+            `This job needs about ${estimate} minutes and ${options.toFixed(2)} are available on the ` +
+              `${plan.plan_name} plan. Nothing was charged; buy a top-up pack or wait for renewal.`,
+            { requested_minutes: estimate, available_minutes: options, plan: plan.plan_code },
+          );
+        }
+      }
+      void membership;
+    }
+
     const project = await db.createProject(
       actor,
       input.workspace_id,
@@ -58,6 +80,18 @@ export const workspaceProjectsRoute = {
       },
       ctx.requestId,
     );
+    // Hold the estimate atomically. `reserve_credits` re-checks the balance inside the transaction,
+    // so two requests racing for the last minutes cannot both be admitted.
+    if (db.billing && input.estimated_minutes) {
+      await db.billing.reserveCredits({
+        workspaceId: input.workspace_id,
+        jobId: String(project.id),
+        minutes: input.estimated_minutes,
+        note: 'reserved at job creation',
+        actor,
+      });
+    }
+
     return { status: 201, body: projectRow({ ...project, workspace_id: input.workspace_id, updated_at: project.created_at }) };
   },
 };

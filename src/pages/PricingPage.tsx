@@ -1,28 +1,58 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Loader2, Sparkles, Zap } from 'lucide-react';
-import { api, type CreditPack, type Plan, type Purchase } from '../lib/api';
+import {
+  billingApi,
+  workspaceApi,
+  type BillingInvoice,
+  type BillingPack,
+  type BillingPlan,
+} from '../lib/api';
 import { useSession } from '../contexts/session-context';
-import CheckoutModal from '../components/CheckoutModal';
+import CheckoutModal, { type CheckoutItem } from '../components/CheckoutModal';
 
 type Billing = 'monthly' | 'yearly';
 
+/** Feature bullets come from the plan row, not from copy kept in this file. */
+function bulletsFor(plan: BillingPlan): string[] {
+  const bullets = [`${Number(plan.monthly_minutes)} dubbing minutes each month`];
+  bullets.push(plan.max_concurrent_jobs > 1 ? `${plan.max_concurrent_jobs} renders at once` : '1 render at a time');
+  bullets.push(`Uploads up to ${(Number(plan.max_upload_bytes) / 1024 ** 3).toFixed(1)} GB`);
+  if (plan.gpu_rendering) bullets.push('GPU rendering');
+  for (const value of Object.values(plan.features ?? {})) {
+    if (typeof value === 'string') bullets.push(value);
+  }
+  return bullets;
+}
+
+const POPULAR = 'professional';
+
+/**
+ * Pricing.
+ *
+ * The catalogue and every control here read `/api/billing/catalogue`, the same rows the server
+ * enforces entitlements from — so a price or allowance shown to a buyer cannot drift from the one
+ * they are sold. Checkout is a redirect to the payment provider (P10): this page never collects
+ * card data, and a sandbox deployment says so explicitly instead of pretending a payment happened.
+ */
 export default function PricingPage() {
   const { wallet, email } = useSession();
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [packs, setPacks] = useState<CreditPack[]>([]);
-  const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [plans, setPlans] = useState<BillingPlan[]>([]);
+  const [packs, setPacks] = useState<BillingPack[]>([]);
+  const [invoices, setInvoices] = useState<BillingInvoice[]>([]);
+  const [workspaceId, setWorkspaceId] = useState('');
   const [loading, setLoading] = useState(true);
   const [billing, setBilling] = useState<Billing>('monthly');
-  const [checkout, setCheckout] = useState<{ kind: 'plan' | 'pack'; item: Plan | CreditPack } | null>(null);
+  const [checkout, setCheckout] = useState<CheckoutItem | null>(null);
   const [calc, setCalc] = useState(120);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.getPlans(), api.getPacks()])
-      .then(([planList, packList]) => {
+    billingApi
+      .getCatalogue()
+      .then((catalogue) => {
         if (cancelled) return;
-        setPlans(planList);
-        setPacks(packList);
+        setPlans(catalogue.plans);
+        setPacks(catalogue.packs);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -33,14 +63,18 @@ export default function PricingPage() {
     };
   }, []);
 
-  // Purchase history is private data: it is only requested once an identity exists.
+  // Invoices and the default workspace are private: only asked for once an identity exists.
   useEffect(() => {
     if (!email) return undefined;
     let cancelled = false;
-    api
-      .getPurchases()
-      .then((list) => {
-        if (!cancelled) setPurchases(list);
+    workspaceApi
+      .getWorkspaces()
+      .then(async (list) => {
+        const first = list[0]?.id;
+        if (!first || cancelled) return;
+        setWorkspaceId(first);
+        const result = await billingApi.getInvoices(first).catch(() => ({ invoices: [] }));
+        if (!cancelled) setInvoices(result.invoices);
       })
       .catch(() => undefined);
     return () => {
@@ -49,14 +83,27 @@ export default function PricingPage() {
   }, [email]);
 
   const recommendation = useMemo(() => {
-    const covering = plans.filter((p) => p.credits_per_month >= calc).sort((a, b) => a.price_monthly - b.price_monthly)[0];
-    if (covering) return { text: covering.name + ' plan covers it', sub: covering.credits_per_month + ' min/mo for $' + covering.price_monthly + '/mo' };
-    const big = [...plans].sort((a, b) => b.credits_per_month - a.credits_per_month)[0];
-    if (!big) return { text: '…', sub: '' };
-    return { text: big.name + ' + top-up packs', sub: 'Base of ' + big.credits_per_month + ' min/mo, then packs at ~$0.50/min' };
-  }, [calc, plans]);
+    const covering = plans
+      .filter((p) => Number(p.monthly_minutes) >= calc)
+      .sort((a, b) => a.price_cents - b.price_cents)[0];
+    if (covering) {
+      return {
+        text: `${covering.name} plan covers it`,
+        sub: `${Number(covering.monthly_minutes)} min/mo for $${(covering.price_cents / 100).toFixed(0)}/mo`,
+      };
+    }
+    const biggest = [...plans].sort((a, b) => Number(b.monthly_minutes) - Number(a.monthly_minutes))[0];
+    if (!biggest) return { text: '…', sub: '' };
+    return {
+      text: `${biggest.name} + top-up packs`,
+      sub: `Base of ${Number(biggest.monthly_minutes)} min/mo, then packs at ~$${(
+        Math.min(...packs.map((p) => p.price_cents / Number(p.minutes)))
+      ).toFixed(2)}/min`,
+    };
+  }, [calc, plans, packs]);
 
-  const planPrice = (p: Plan) => (billing === 'yearly' ? (p.price_monthly * 0.8).toFixed(2) : Number(p.price_monthly).toFixed(2));
+  const monthly = (plan: BillingPlan) =>
+    billing === 'yearly' ? plan.price_cents * 0.8 : plan.price_cents;
 
   return (
     <div className='min-h-screen bg-[#07070f]'>
@@ -79,67 +126,107 @@ export default function PricingPage() {
           <div className='flex justify-center py-20'><Loader2 className='h-8 w-8 animate-spin text-fuchsia-400' /></div>
         ) : (
           <>
-            <div className='mx-auto mt-10 grid max-w-5xl gap-4 md:grid-cols-3'>
-              {plans.map((p) => (
-                <div key={p.id} className={'flex flex-col rounded-3xl border p-7 ' + (p.popular ? 'border-fuchsia-400/50 bg-gradient-to-b from-fuchsia-500/15 via-[#0d0d1c] to-[#0d0d1c] shadow-xl shadow-fuchsia-500/10' : 'border-white/10 bg-[#0c0c1a]')}>
-                  {p.popular && <span className='mb-3 inline-block w-fit rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-3 py-1 text-[11px] font-bold text-white'>MOST POPULAR</span>}
-                  <h3 className='font-display text-xl font-bold text-white'>{p.name}</h3>
-                  <p className='mt-1 min-h-[2.5rem] text-[13px] text-slate-400'>{p.description}</p>
-                  <p className='mt-3 text-4xl font-bold text-white'>${planPrice(p)}<span className='text-sm font-medium text-slate-400'>/mo</span></p>
-                  <p className='mt-1 text-xs text-slate-500'>{billing === 'yearly' ? 'Billed annually ($' + (p.price_monthly * 12 * 0.8).toFixed(0) + '/yr)' : 'Billed monthly · cancel anytime'}</p>
-                  <p className='mt-3 flex items-center gap-1.5 rounded-xl bg-white/5 px-3 py-2 text-sm font-bold text-white'><Zap className='h-4 w-4 text-amber-300' /> {p.credits_per_month} minutes / month</p>
-                  <ul className='mt-4 flex-1 space-y-2.5'>
-                    {p.features.map((f, i) => <li key={i} className='flex items-start gap-2 text-[13px] text-slate-300'><Check className='mt-0.5 h-4 w-4 shrink-0 text-emerald-300' />{f}</li>)}
-                  </ul>
-                  <button onClick={() => setCheckout({ kind: 'plan', item: p })} className={'mt-6 w-full rounded-xl py-3 text-sm font-bold transition ' + (p.popular ? 'bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white shadow-lg shadow-fuchsia-500/25 hover:brightness-110' : 'bg-white/10 text-white hover:bg-white/15')}>{p.cta}</button>
-                  <p className='mt-2 text-center text-[11px] text-slate-500'>Extra minutes at ${Number(p.overage_rate).toFixed(2)}/min</p>
-                </div>
-              ))}
-            </div>
-
-            <div className='mx-auto mt-14 max-w-5xl'>
-              <h2 className='text-center font-display text-2xl font-bold text-white'>One-time top-up packs</h2>
-              <p className='mt-1 text-center text-sm text-slate-400'>Minutes never expire. Perfect for single videos or busy months.</p>
-              <div className='mt-6 grid gap-4 md:grid-cols-3'>
-                {packs.map((pk) => (
-                  <div key={pk.id} className={'rounded-3xl border p-6 text-center ' + (pk.popular ? 'border-cyan-300/40 bg-cyan-400/[0.07]' : 'border-white/10 bg-white/[0.03]')}>
-                    {pk.popular && <span className='mb-2 inline-block rounded-full bg-cyan-400/20 px-3 py-0.5 text-[11px] font-bold text-cyan-200'>BEST VALUE</span>}
-                    <h3 className='font-display text-lg font-bold text-white'>{pk.name}</h3>
-                    <p className='mt-1 text-sm text-slate-400'>{pk.description}</p>
-                    <p className='mt-3 text-3xl font-bold text-white'>{pk.minutes + (pk.bonus_minutes || 0)}<span className='text-sm font-medium text-slate-400'> min</span></p>
-                    {pk.bonus_minutes > 0 && <p className='text-xs font-semibold text-emerald-300'>includes {pk.bonus_minutes} bonus minutes</p>}
-                    <p className='mt-2 text-xl font-bold text-white'>${Number(pk.price).toFixed(2)} <span className='text-xs font-medium text-slate-500'>(${Number(pk.per_minute).toFixed(2)}/min)</span></p>
-                    <button onClick={() => setCheckout({ kind: 'pack', item: pk })} className='mt-4 w-full rounded-xl bg-white/10 py-2.5 text-sm font-bold text-white transition hover:bg-white/15'>Buy pack</button>
+            {plans.length === 0 ? (
+              <p className='mx-auto mt-12 max-w-xl rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-slate-400'>
+                Billing is not configured on this deployment. Nothing can be purchased and nothing is charged.
+              </p>
+            ) : (
+              <div className='mx-auto mt-10 grid max-w-5xl gap-4 md:grid-cols-3'>
+                {plans.map((p) => (
+                  <div key={p.code} className={'flex flex-col rounded-3xl border p-7 ' + (p.code === POPULAR ? 'border-fuchsia-400/50 bg-gradient-to-b from-fuchsia-500/15 via-[#0d0d1c] to-[#0d0d1c] shadow-xl shadow-fuchsia-500/10' : 'border-white/10 bg-[#0c0c1a]')} data-testid={`plan-card-${p.code}`}>
+                    {p.code === POPULAR && <span className='mb-3 inline-block w-fit rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-3 py-1 text-[11px] font-bold text-white'>MOST POPULAR</span>}
+                    <h3 className='font-display text-xl font-bold text-white'>{p.name}</h3>
+                    <p className='mt-1 min-h-[2.5rem] text-[13px] text-slate-400'>{bulletsFor(p)[0]}</p>
+                    <p className='mt-3 text-4xl font-bold text-white'>${(monthly(p) / 100).toFixed(2)}<span className='text-sm font-medium text-slate-400'>/mo</span></p>
+                    <p className='mt-1 text-xs text-slate-500'>{billing === 'yearly' ? `Billed annually ($${((p.price_cents * 12 * 0.8) / 100).toFixed(0)}/yr)` : 'Billed monthly · cancel anytime'}</p>
+                    <p className='mt-3 flex items-center gap-1.5 rounded-xl bg-white/5 px-3 py-2 text-sm font-bold text-white'><Zap className='h-4 w-4 text-amber-300' /> {Number(p.monthly_minutes)} minutes / month</p>
+                    <ul className='mt-4 flex-1 space-y-2.5'>
+                      {bulletsFor(p).map((f) => <li key={f} className='flex items-start gap-2 text-[13px] text-slate-300'><Check className='mt-0.5 h-4 w-4 shrink-0 text-emerald-300' />{f}</li>)}
+                    </ul>
+                    <button
+                      onClick={() =>
+                        setCheckout({
+                          kind: 'plan',
+                          code: p.code,
+                          name: `${p.name} plan`,
+                          minutes: Number(p.monthly_minutes),
+                          price_cents: Math.round(monthly(p)),
+                          cycle: billing,
+                          workspaceId,
+                        })
+                      }
+                      disabled={!workspaceId}
+                      className={'mt-6 w-full rounded-xl py-3 text-sm font-bold transition disabled:opacity-40 ' + (p.code === POPULAR ? 'bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white shadow-lg shadow-fuchsia-500/25 hover:brightness-110' : 'bg-white/10 text-white hover:bg-white/15')}
+                    >
+                      {workspaceId ? (billing === 'yearly' ? 'Subscribe yearly' : 'Subscribe monthly') : 'Sign in to subscribe'}
+                    </button>
+                    <p className='mt-2 text-center text-[11px] text-slate-500'>Extra minutes from the top-up packs below</p>
                   </div>
                 ))}
               </div>
-            </div>
+            )}
 
-            <div className='mx-auto mt-14 grid max-w-5xl gap-5 rounded-3xl border border-white/10 bg-[#0c0c1a] p-6 sm:p-8 lg:grid-cols-2'>
-              <div>
-                <h3 className='font-display text-xl font-bold text-white'>How much do you publish?</h3>
-                <p className='mt-1 text-sm text-slate-400'>Drag the slider — we will point you at the cheapest way to dub it.</p>
-                <p className='mt-5 font-display text-4xl font-bold text-white'>{calc} <span className='text-base font-medium text-slate-400'>min / month</span></p>
-                <input type='range' min={10} max={500} step={10} value={calc} onChange={(e) => setCalc(Number(e.target.value))} className='mt-4 w-full accent-fuchsia-500' />
-                <div className='mt-1 flex justify-between text-[11px] text-slate-500'><span>10 min</span><span>500 min</span></div>
+            {packs.length > 0 && (
+              <div className='mx-auto mt-14 max-w-5xl'>
+                <h2 className='text-center font-display text-2xl font-bold text-white'>One-time top-up packs</h2>
+                <p className='mt-1 text-center text-sm text-slate-400'>Minutes never expire. Perfect for single videos or busy months.</p>
+                <div className='mt-6 grid gap-4 md:grid-cols-3'>
+                  {packs.map((pk) => (
+                    <div key={pk.code} className='rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-center'>
+                      <h3 className='font-display text-lg font-bold text-white'>{pk.name}</h3>
+                      <p className='mt-3 text-3xl font-bold text-white'>{Number(pk.minutes)}<span className='text-sm font-medium text-slate-400'> min</span></p>
+                      <p className='mt-2 text-xl font-bold text-white'>${(pk.price_cents / 100).toFixed(2)} <span className='text-xs font-medium text-slate-500'>(${(pk.price_cents / 100 / Number(pk.minutes)).toFixed(2)}/min)</span></p>
+                      <button
+                        onClick={() =>
+                          setCheckout({
+                            kind: 'pack',
+                            code: pk.code,
+                            name: pk.name,
+                            minutes: Number(pk.minutes),
+                            price_cents: pk.price_cents,
+                            workspaceId,
+                          })
+                        }
+                        disabled={!workspaceId}
+                        className='mt-4 w-full rounded-xl bg-white/10 py-2.5 text-sm font-bold text-white transition hover:bg-white/15 disabled:opacity-40'
+                      >
+                        {workspaceId ? 'Buy pack' : 'Sign in to buy'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <div className='flex flex-col justify-center rounded-2xl border border-fuchsia-400/25 bg-fuchsia-500/10 p-6 text-center'>
-                <p className='text-xs font-bold uppercase tracking-widest text-fuchsia-300'>Recommended for you</p>
-                <p className='mt-2 font-display text-2xl font-bold text-white'>{recommendation.text}</p>
-                <p className='mt-1 text-sm text-slate-300'>{recommendation.sub}</p>
+            )}
+
+            {plans.length > 0 && (
+              <div className='mx-auto mt-14 grid max-w-5xl gap-5 rounded-3xl border border-white/10 bg-[#0c0c1a] p-6 sm:p-8 lg:grid-cols-2'>
+                <div>
+                  <h3 className='font-display text-xl font-bold text-white'>How much do you publish?</h3>
+                  <p className='mt-1 text-sm text-slate-400'>Drag the slider — we will point you at the cheapest way to dub it.</p>
+                  <p className='mt-5 font-display text-4xl font-bold text-white'>{calc} <span className='text-base font-medium text-slate-400'>min / month</span></p>
+                  <input type='range' min={10} max={500} step={10} value={calc} onChange={(e) => setCalc(Number(e.target.value))} className='mt-4 w-full accent-fuchsia-500' />
+                  <div className='mt-1 flex justify-between text-[11px] text-slate-500'><span>10 min</span><span>500 min</span></div>
+                </div>
+                <div className='flex flex-col justify-center rounded-2xl border border-fuchsia-400/25 bg-fuchsia-500/10 p-6 text-center'>
+                  <p className='text-xs font-bold uppercase tracking-widest text-fuchsia-300'>Recommended for you</p>
+                  <p className='mt-2 font-display text-2xl font-bold text-white'>{recommendation.text}</p>
+                  <p className='mt-1 text-sm text-slate-300'>{recommendation.sub}</p>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className='mx-auto mt-14 max-w-5xl'>
-              <h2 className='font-display text-xl font-bold text-white'>Purchase history</h2>
-              {purchases.length === 0 ? (
-                <p className='mt-3 rounded-2xl border border-dashed border-white/15 p-6 text-center text-sm text-slate-500'>No purchases yet — your plan renewals and pack top-ups will appear here.</p>
+              <h2 className='font-display text-xl font-bold text-white'>Billing history</h2>
+              {!email ? (
+                <p className='mt-3 rounded-2xl border border-dashed border-white/15 p-6 text-center text-sm text-slate-500'>Sign in to see the invoices your workspace has been issued.</p>
+              ) : invoices.length === 0 ? (
+                <p className='mt-3 rounded-2xl border border-dashed border-white/15 p-6 text-center text-sm text-slate-500'>No invoices yet. Your plan renewals and pack purchases will appear here once the payment provider reports them.</p>
               ) : (
                 <div className='mt-3 overflow-hidden rounded-2xl border border-white/10'>
-                  {purchases.map((pu) => (
-                    <div key={pu.id} className='flex items-center justify-between gap-3 border-b border-white/5 bg-white/[0.02] px-4 py-3 text-sm last:border-0 sm:px-5'>
-                      <div className='min-w-0'><p className='truncate font-semibold text-white'>{pu.item_name}</p><p className='text-xs text-slate-500'>{new Date(pu.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · {pu.type === 'plan' ? 'Subscription' : 'Top-up pack'}</p></div>
-                      <div className='flex shrink-0 items-center gap-3'><span className='text-xs font-bold text-amber-300'>+{pu.credits} min</span><span className='font-bold text-white'>${Number(pu.amount).toFixed(2)}</span><span className='rounded-full bg-emerald-400/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300'>{pu.status}</span></div>
+                  {invoices.map((invoice) => (
+                    <div key={invoice.id} className='flex items-center justify-between gap-3 border-b border-white/5 bg-white/[0.02] px-4 py-3 text-sm last:border-0 sm:px-5'>
+                      <div className='min-w-0'><p className='truncate font-semibold text-white'>{invoice.provider_invoice_id}</p><p className='text-xs text-slate-500'>{new Date(invoice.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p></div>
+                      <div className='flex shrink-0 items-center gap-3'><span className='font-bold text-white'>${(invoice.amount_paid_cents / 100).toFixed(2)}</span><span className='rounded-full bg-emerald-400/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300'>{invoice.status}</span></div>
                     </div>
                   ))}
                 </div>
@@ -148,7 +235,7 @@ export default function PricingPage() {
           </>
         )}
       </div>
-      {checkout && <CheckoutModal open={!!checkout} onClose={() => setCheckout(null)} kind={checkout.kind} item={checkout.item} billing={billing} />}
+      {checkout && <CheckoutModal open={!!checkout} onClose={() => setCheckout(null)} item={checkout} />}
     </div>
   );
 }

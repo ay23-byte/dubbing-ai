@@ -58,6 +58,8 @@ function translate(error) {
 /**
  * @param {{ query: (sql: string, params?: unknown[]) => Promise<{rows: any[]}> }} db
  */
+import { createBillingStore } from './billing/commerce.js';
+
 export function createPostgresStore(db) {
   const rows = async (sql, params) => (await db.query(sql, params)).rows;
 
@@ -81,6 +83,8 @@ export function createPostgresStore(db) {
   };
 
   return {
+    // Commerce: plans, checkout sessions, invoices, grants and reports (P10).
+    billing: createBillingStore(run),
     // ---------------------------------------------------------------- identity
     async getProfile(actor) {
       await requireActor(actor);

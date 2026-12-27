@@ -90,7 +90,11 @@ jobs — the honest outcome, not a silent fallback.
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | client | yes | RLS-restricted; safe to expose |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | server | yes | never prefixed `VITE_`/`NEXT_PUBLIC_` |
 | `DATABASE_URL` | worker | yes | if a direct Postgres connection is used |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*` | server | P07 | test keys in staging |
+| `BILLING_MODE` ∈ `off`, `sandbox`, `live` | server | yes | default `off`; `live` refuses to boot unless `BILLING_LIVE_OWNER_APPROVED=true` |
+| `BILLING_SANDBOX_WEBHOOK_SECRET` | server | sandbox | HMAC secret for the local sandbox provider; no network call is made |
+| `BILLING_LIVE_OWNER_APPROVED` | server | live only | the authorized owner's explicit approval of live charges |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*` | server | live only | test keys in staging; never in CI, where the sandbox provider is used |
+| `PLATFORM_ADMIN_EMAILS` | server | optional | who may read `/api/admin/billing-report` and `/api/admin/reconciliation` |
 | `ASR_PROVIDER`, `MT_PROVIDER`, `TTS_PROVIDER`, `SEPARATION_PROVIDER` | server | P05 | adapter ids; unset ⇒ jobs fail closed with `PROVIDER_NOT_CONFIGURED` |
 | `ASR_PROVIDER` ∈ `pocketsphinx`, `faster_whisper`, `hosted_whisper` | worker | P03 | the engine; unset ⇒ `/ready` fails and a transcribe job is released back to the queue, never silently degraded |
 | `ASR_MODEL_DIR` | worker | P03 | PocketSphinx model directory; defaults to the model shipped in the wheel (en-US only) |

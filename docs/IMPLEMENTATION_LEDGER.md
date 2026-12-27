@@ -4,7 +4,7 @@ Single source of truth for requirement status. Vocabulary (`AGENTS.md` §3):
 `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `VERIFIED` · `BLOCKED` · `FAILED`.
 **`IMPLEMENTED` means code exists; `VERIFIED` means a test or executed check proves it.**
 
-Last updated: 2026-12-26 (Phase 04: translation engine with six providers, quality report, attributed review, measured evaluation; 246 web/API tests + 315 worker tests green locally).
+Last updated: 2026-12-27 (Phase 10: sandbox billing, entitlements and usage metering; 311 web/API tests + 468 worker tests green locally, billing suites 97/97 — see `docs/PHASE_10_BILLING_REPORT.md` and `docs/phase10/EVIDENCE.md`).
 
 ## Summary
 
@@ -18,12 +18,12 @@ Last updated: 2026-12-26 (Phase 04: translation engine with six providers, quali
 | MT (translation) | 10 | 8 | 1 | 0 | 0 | 1 | 0 |
 | CON (consent) | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
 | VOI (voices) | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
-| BIL (billing) | 8 | 1 | 1 | 0 | 5 | 1 | 0 |
+| BIL (billing) | 18 | 15 | 2 | 0 | 0 | 1 | 0 |
 | UI (product UX) | 10 | 4 | 0 | 0 | 6 | 0 | 0 |
 | OPS (operations) | 7 | 1 | 2 | 0 | 4 | 0 | 0 |
 | TST (testing) | 8 | 5 | 0 | 0 | 3 | 0 | 0 |
 | DOC (documentation) | 10 | 0 | 10 | 0 | 0 | 0 | 0 |
-| **Total** | 119 | 55 | 27 | 1 | 29 | 7 | 0 |
+| **Total** | 129 | 69 | 28 | 1 | 24 | 7 | 0 |
 
 ---
 
@@ -143,14 +143,24 @@ Last updated: 2026-12-26 (Phase 04: translation engine with six providers, quali
 
 | ID | Requirement | Phase | Status | Evidence / note |
 |---|---|---|---|---|
-| BIL-001 | Checkout via provider-hosted session (Stripe Checkout); no card data in this app | P07 | `NOT_STARTED` | Defect D-05. |
-| BIL-002 | Webhook signature verified, replay-safe (`webhook_events` unique), idempotent | P07 | `IMPLEMENTED` | `processed_webhooks` primary key `(provider, event_id)` makes payment events idempotent, with `payload_hash`, `processed_at` and `error`; service-role only (no policies). **Gap:** the Stripe webhook handler that writes it arrives with Phase 07. |
-| BIL-003 | Credits granted only by server-side verified payment events; clients cannot mutate balances | P07 | `VERIFIED` | Credits are granted only by server-side paths: `app.create_workspace` (signup grant) and, later, verified payment events; `credit_ledger` is append-only and no client role has insert/update/delete on it (RLS + grants). Balance is read-only in the UI (`src/contexts/SessionContext.tsx`) and derived in SQL. Tests: `tests/db/schema.test.ts`, `tests/db/tenant-isolation.test.ts` §billing. |
-| BIL-004 | Quota enforced at job creation (reserve) and settled on completion (consume/refund) | P07 | `NOT_STARTED` | Defect D-22. |
-| BIL-005 | Failed/cancelled jobs refund reserved minutes automatically | P07 | `NOT_STARTED` | |
-| BIL-006 | Price catalog is server-side and versioned; UI never computes chargeable amounts | P07 | `NOT_STARTED` | |
-| BIL-007 | Receipts/invoices, tax handling and subscription lifecycle states | P07 | `NOT_STARTED` | |
-| BIL-008 | Payment provider account + price authorization | P07 | `BLOCKED` | Requires explicit owner authorization (rule R7). |
+| BIL-001 | Checkout via provider-hosted session; no card data in this app | P10 | `VERIFIED` | `POST /api/billing/checkout` returns `{id,url,provider,livemode,mode,amount_cents,currency,sandbox}` and nothing else; `tests/billing-sandbox.test.ts` asserts the response and that no card field exists, `tests/e2e/billing.spec.ts` asserts the dialog has no card input. Sandbox sessions are `livemode: false`. |
+| BIL-002 | Webhook signature verified, replay-safe, idempotent | P10 | `VERIFIED` | Raw-body HMAC `t=…,v1=…` with 300 s tolerance (`server/billing/provider.js`, `server/kernel.js`); `payment_events` PK `(provider,id)`; a replay returns `{duplicate:true, applied:false}`. Four rejection tests: missing, wrong secret, tampered, stale — all 400 `SIGNATURE_INVALID` with `payment_events` unchanged. |
+| BIL-003 | Credits granted only by verified payment events; clients cannot mutate balances | P10 | `VERIFIED` | Grants keyed by invoice id with `credit_ledger_reference_once`; ledger UPDATE/DELETE rejected by the append-only trigger, `authenticated` insert rejected; no grant HTTP route exists. |
+| BIL-004 | Quota enforced at job creation (reserve) and settled on completion | P10 | `VERIFIED` | `POST /api/workspace/projects` checks concurrency + `availableMinutes` and writes the hold through `app.reserve_credits` (advisory lock, same-statement balance check); route test proves a second job is refused 402 and no row is created. The Python worker reserves/settles through the same SQL functions (468 worker tests). |
+| BIL-005 | Failed/cancelled jobs refund reserved minutes automatically | P10 | `VERIFIED` | `app.release_credits` writes `job_refund` only; `refund_charge` returns false when nothing is held; settlement releases before charging. Covered by `tests/billing-sandbox.test.ts` and worker reliability scenarios. |
+| BIL-006 | Price catalog server-side; UI never computes chargeable amounts | P10 | `VERIFIED` | `plans`/`credit_packs` rows with `provider_price_id`; `/api/billing/catalogue` is the only source for the pricing page, the settings panel and the server checks. Measured catalogue: `docs/phase10/catalogue.json`. |
+| BIL-007 | Receipts/invoices, tax handling and subscription lifecycle states | P10 | `IMPLEMENTED` | `invoices` (amounts/refunds/`hosted_invoice_url`) + `/api/billing/invoices`; upgrade/downgrade/cancel return `202 pending_provider` with a `subscription_changes` row. **Gap:** no tax computation and no refund-driven clawback — both documented as not delivered in `docs/PHASE_10_BILLING_REPORT.md` §5. |
+| BIL-008 | Payment provider account + live price authorization | P10 | `BLOCKED` | Sandbox only. Live mode requires `BILLING_MODE=live` **and** `BILLING_LIVE_OWNER_APPROVED=true`, and an authorized owner who has completed the provider's verification. |
+| BIL-009 | Configurable free/creator/professional/business plans with monthly allowances | P10 | `VERIFIED` | Four plan rows (30/300/1200/4000 minutes at $0/$19/$49/$149); `entitlementsFor` reads them; `tests/billing-entitlements.test.ts` proves the free tier is the floor and a subscription raises the ceiling. |
+| BIL-010 | Minute-based accounting settled on verified processing usage | P10 | `VERIFIED` | `balance = sum(delta_minutes)`; spendable = balance + unspent allowance − outstanding reservations; `job_consumption` is written only by `app.settle_credits` on measured minutes; `usage_events.billed_minutes`/`unit_cost_usd` record the metering. |
+| BIL-011 | Prevent duplicate deductions | P10 | `VERIFIED` | `credit_ledger_job_once`, `credit_ledger_job_reservation_once`, `credit_ledger_reference_once`; settlement short-circuits when a consumption row exists; sandbox suite asserts a re-settled job returns `settled: false` and the balance is unchanged. |
+| BIL-012 | Subscription upgrade/downgrade and cancellation | P10 | `VERIFIED` | `POST /api/billing/subscription` (`upgrade`/`downgrade`/`cancel`/`resume`) → `202 pending_provider`; the plan changes on the provider event, and cancel sets `cancel_at_period_end` without a clawback. |
+| BIL-013 | Invoice and transaction history | P10 | `VERIFIED` | `GET /api/billing/invoices` (workspace member) reads `invoices`; the settings panel and the pricing page render it with an honest empty state; `GET /api/wallet` remains the ledger view. |
+| BIL-014 | Provider cost tracking and administrative usage/billing reports | P10 | `VERIFIED` | `usage_events.unit_cost_usd` plus `billingReportRoute` (paid invoices, granted vs consumed minutes, provider cost by kind) and `reconciliationRoute` (`paid_cents` vs `granted_minutes`); both 403 for non-admins. |
+| BIL-015 | Spending limits and quota enforcement | P10 | `VERIFIED` | Upload ceiling 402, concurrency ceiling 402, insufficient minutes 402 at job creation, cancelled subscription 402 `PAYMENT_REQUIRED`; all server-side, none accepted from the client. |
+| BIL-016 | Reconciliation between payment records and the credit ledger | P10 | `VERIFIED` | `billing_reconciliation` view (paid invoices vs granted minutes per workspace) exposed at `/api/admin/reconciliation`; sandbox test asserts `paid_cents: 4900` and `granted_minutes ≥ 1200`. |
+| BIL-017 | Security: no card data, no real charges in tests, sandbox until owner approval | P10 | `VERIFIED` | No PAN column, field or input anywhere; the sandbox provider is a local HMAC signer with no network access; live mode is doubly gated. |
+| BIL-018 | Tax, refund and compliance requirements documented for review | P10 | `IMPLEMENTED` | `docs/PHASE_10_BILLING_REPORT.md` §5 (tax, refunds, chargebacks, PCI scope, consumer-protection, retention). Awaiting an authorized owner's review before live activation. |
 
 ## UI — Truthful product UX (visual identity preserved)
 

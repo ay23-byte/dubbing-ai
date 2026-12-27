@@ -116,7 +116,8 @@ describe('fresh installation', () => {
     const { rows } = await db.query<{ core_tables: number; rls_policies: number; private_buckets: number }>(
       'select * from schema_health',
     );
-    expect(Number(rows[0].core_tables)).toBe(34);
+    // 34 core tenancy/media tables + 7 commerce tables (0013).
+    expect(Number(rows[0].core_tables)).toBe(41);
     expect(Number(rows[0].rls_policies)).toBeGreaterThanOrEqual(40);
     expect(Number(rows[0].private_buckets)).toBe(2);
 

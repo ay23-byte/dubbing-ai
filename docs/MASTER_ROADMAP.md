@@ -2,11 +2,12 @@
 
 Ten phases. Each phase has **entry criteria**, a **scope**, and **exit criteria** that must be met
 and evidenced before the next phase starts. Requirement IDs refer to `docs/IMPLEMENTATION_LEDGER.md`.
-Status of the roadmap itself: **P01–P03 done**, P04, P05, P06 and P07 partially delivered (media ingest,
-validation, speech recognition, the translation stage, the voice engine, the audio timing/separation/mastering
-engine and the video rendering/export engine have shipped; remote-URL ingestion, quotas, length-aware lip-sync,
-the HTTP surface for mastering, the product image's FFmpeg, the `render` pipeline job and the dubbed-media
-preview in the UI have not), P08–P10 `NOT_STARTED`. Per-requirement status is in
+Status of the roadmap itself: **P01–P03 done**, P04–P10 partially delivered (media ingest, validation,
+speech recognition, the translation stage, the voice engine, the audio timing/separation/mastering engine, the
+video rendering/export engine, the durable orchestrator, the browser-tested studio and sandbox billing with
+server-side entitlements have shipped; remote-URL ingestion, length-aware lip-sync, the HTTP surface for
+mastering, the product image's FFmpeg, the `render` pipeline job, the dubbed-media preview in the UI, live
+payments and tax/refund automation have not). Per-requirement status is in
 `docs/IMPLEMENTATION_LEDGER.md`; the Phase 03 evidence is `docs/PHASE_03_REPORT.md`, the Phase 04 evidence is
 `docs/PHASE_04_MT_EVALUATION.md` the Phase 05 (voice) evidence is `docs/PHASE_05_VOICE_EVALUATION.md`, the Phase 06 (audio) evidence is
 `docs/PHASE_06_AUDIO_REPORT.md` with its artefacts in `docs/phase06/`, and the Phase 07 (render) evidence is
@@ -127,7 +128,15 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
   completion estimates that return `null` without samples, and a settings surface (account, team and
   permissions, usage, billing, activity, help) on live endpoints — with nine Playwright tests green in CI
   against the real API handlers. See `docs/PHASE_09_STUDIO_REPORT.md`.
-* **Not delivered:** FFmpeg (and ffprobe) in the product image rather than the dev virtualenv, HTTP endpoints for
+* **Delivered (Phase 10 — billing, entitlements and usage metering, sandbox only):** a provider-hosted checkout
+  with no card data in the app, HMAC-verified webhooks with replay detection (`payment_events`), four
+  configurable plans and two credit packs read from the database, monthly allowances, atomic reservations at
+  job creation, settlement on measured minutes, release on failure, duplicate-deduction guards in SQL,
+  subscription upgrade/downgrade/cancel, invoice history, provider cost tracking, reconciliation and admin
+  reports — with live payments doubly gated (`BILLING_MODE=live` **and** `BILLING_LIVE_OWNER_APPROVED=true`).
+  See `docs/PHASE_10_BILLING_REPORT.md` and the generated `docs/phase10/EVIDENCE.md`.
+* **Not delivered:** live payment activation (needs an authorized provider account), tax computation and
+  refund-driven clawback, FFmpeg (and ffprobe) in the product image rather than the dev virtualenv, HTTP endpoints for
   the new job actions, an SSE stream, a `render` pipeline job in the API, multi-host autoscaling,
   length-aware lip-sync (audited and refused, never simulated), background preservation at
   broadcast quality, an HTTP surface for mastering, the dubbed-media preview in the UI, and therefore an
@@ -141,13 +150,17 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⛔ blocked on a deci
 * **Exit criteria:** cloning is impossible without a consent record (API test); revoking consent
   removes the voice from synthesis and from the library.
 
-## P07 · Billing, entitlements & quotas — ⬜ ⛔ (needs Stripe account + price authorization)
+## P07 · Billing, entitlements & quotas — 🟡 sandbox delivered (live activation ⛔, needs an authorized provider account)
 
 * **Scope:** Stripe Checkout + signature-verified, idempotent webhook; server-side price catalog;
   credit reservation at job start and settlement on completion (refund on failure); invoice/receipt
   links; dunning-safe states (`BIL-001`…`BIL-008`).
 * **Exit criteria:** end-to-end test in Stripe test mode: session → webhook → ledger credit →
   dub → consumption; replaying the same webhook twice credits once; failed jobs refund.
+* **Delivered in sandbox (Phase 10):** session → signed webhook → ledger grant → reservation at job creation →
+  settlement/release, with replay and forged-signature tests, all against a local sandbox provider
+  (`docs/PHASE_10_BILLING_REPORT.md`). Remaining for live: a provider account verified by its owner, live price
+  ids, a live webhook secret, and the tax/refund decisions in §5 of that report.
 
 ## P08 · Frontend integration & truthful UX — ⬜
 

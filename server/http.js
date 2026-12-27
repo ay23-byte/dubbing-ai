@@ -19,6 +19,8 @@ export const unauthorized = (message = 'Authentication required') => new HttpErr
 export const forbidden = (message = 'Not allowed') => new HttpError(403, 'FORBIDDEN', message);
 export const notFound = (message = 'Not found') => new HttpError(404, 'NOT_FOUND', message);
 export const conflict = (message, details) => new HttpError(409, 'CONFLICT', message, details);
+export const paymentRequired = (message = 'Payment required', details) =>
+  new HttpError(402, 'PAYMENT_REQUIRED', message, details);
 export const tooLarge = (message) => new HttpError(413, 'PAYLOAD_TOO_LARGE', message);
 export const unprocessable = (message, details) => new HttpError(422, 'UNPROCESSABLE', message, details);
 export const tooManyRequests = (message = 'Too many requests', details) =>
@@ -78,6 +80,24 @@ const JSON_LIMIT_BYTES = 256 * 1024;
  * Reads and parses a JSON body with a hard size cap. The platform's own body parsing is not relied
  * upon (behaviour differs between runtimes and previously let oversized payloads through).
  */
+/**
+ * Read the body as text, unchanged.
+ *
+ * Webhook signature verification is over the *exact* bytes the provider sent: re-serialising the parsed
+ * object would change key order or spacing and make every genuine signature fail.
+ */
+export async function readRawText(req, limitBytes = JSON_LIMIT_BYTES) {
+  if (typeof req.rawBody === 'string') return req.rawBody;
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limitBytes) throw tooLarge('Request body is too large');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 export async function readJsonBody(req, limitBytes = JSON_LIMIT_BYTES) {
   if (req.body !== undefined && req.body !== null && typeof req.body === 'object') {
     // Already parsed by the platform adapter.

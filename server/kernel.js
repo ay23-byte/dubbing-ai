@@ -14,6 +14,7 @@
  */
 import { ConfigError, loadConfig } from './config.js';
 import {
+  readRawText,
   applyBaseHeaders,
   applyCors,
   getRequestId,
@@ -28,7 +29,7 @@ import { createAuthenticator, requireIdentityEmail, TokenRejected } from './auth
 import { RepositoryError } from './repository.js';
 import { AccessDenied, NotFound } from './tenancy.js';
 import { Conflict, StoreError } from './store-postgres.js';
-import { tooManyRequests } from './http.js';
+import { tooManyRequests, badRequest } from './http.js';
 import { API_VERSION, contractViolations } from './contracts.js';
 import { createLogger } from './log.js';
 
@@ -163,7 +164,19 @@ export function makeRoute(spec, options = {}) {
         await applyRateLimit(spec.rateLimit, { ctx, res, requestId, log });
       }
 
-      if (BODY_METHODS.has(req.method)) ctx.body = await readJsonBody(req);
+      if (BODY_METHODS.has(req.method)) {
+        if (spec.rawBody) {
+          // Signature-verified endpoints need the bytes as sent (SEC-011).
+          ctx.rawBody = await readRawText(req);
+          try {
+            ctx.body = ctx.rawBody.length === 0 ? {} : JSON.parse(ctx.rawBody);
+          } catch {
+            throw badRequest('Request body must be valid JSON');
+          }
+        } else {
+          ctx.body = await readJsonBody(req);
+        }
+      }
 
       const result = (await spec.run(ctx)) ?? {};
       const status = result.status ?? 200;

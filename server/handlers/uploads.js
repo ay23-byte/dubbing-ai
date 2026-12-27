@@ -19,6 +19,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { badRequest, notConfigured, notFound, unprocessable } from '../http.js';
+import { assertUploadWithinPlan } from '../entitlements.js';
 import { requireProjectAccess } from '../tenancy.js';
 import { parseOrThrow } from '../validation-tenancy.js';
 import {
@@ -107,6 +108,10 @@ export const uploadsRoute = {
     if (ctx.req.method === 'POST') {
       const input = parseOrThrow(uploadCreateSchema, ctx.body);
       const { project } = await requireProjectAccess(db, actor, input.project_id, 'editor');
+
+      // Plan ceilings are enforced here, on the server, before a session exists (P10 / ENT-002). A
+      // deployment without commerce tables (older schema) simply has no ceiling to apply.
+      if (db.billing) await assertUploadWithinPlan(db, project.workspace_id, input.bytes);
 
       let declaration;
       let objectKey;

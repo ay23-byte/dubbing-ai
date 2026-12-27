@@ -608,8 +608,6 @@ export const api = {
       body,
     }),
 
-  createCheckoutSession: (body: { kind: 'plan' | 'pack'; item_id: number; billing_cycle?: 'monthly' | 'yearly' }) =>
-    request<{ url: string }>('/api/billing/checkout', { method: 'POST', body }),
 };
 
 /** Team, audit and settings surface (Phase 09). Shapes mirror `server/contracts-tenancy.js`. */
@@ -688,3 +686,83 @@ export interface ExportRecord {
   bytes: number | null;
   created_at: string;
 }
+
+/** Billing and entitlement surface (P10). Provider-hosted checkout only — no card fields exist. */
+export interface BillingPlan {
+  code: string;
+  name: string;
+  monthly_minutes: number | string;
+  max_concurrent_jobs: number;
+  max_upload_bytes: number | string;
+  gpu_rendering: boolean;
+  price_cents: number;
+  currency: string;
+  features: Record<string, unknown>;
+}
+
+export interface BillingPack {
+  code: string;
+  name: string;
+  minutes: number | string;
+  price_cents: number;
+  currency: string;
+}
+
+export interface BillingSubscription {
+  plan_code: string | null;
+  plan_name: string | null;
+  status: string;
+  monthly_minutes: number | string | null;
+  cancel_at_period_end: boolean;
+  current_period_end: string | null;
+}
+
+export interface BillingInvoice {
+  id: number;
+  provider: string;
+  provider_invoice_id: string;
+  status: string;
+  amount_paid_cents: number;
+  amount_refunded_cents: number;
+  currency: string;
+  hosted_invoice_url: string | null;
+  paid_at: string | null;
+  created_at: string;
+}
+
+export interface CheckoutSession {
+  id: string;
+  url: string;
+  provider: string;
+  livemode: boolean;
+  mode: string;
+  amount_cents: number;
+  currency: string;
+  sandbox: boolean;
+}
+
+export const billingApi = {
+  getCatalogue: () => request<{ plans: BillingPlan[]; packs: BillingPack[] }>('/api/billing/catalogue'),
+  getSubscription: (workspaceId: string) =>
+    request<{
+      subscription: BillingSubscription | null;
+      allowance_minutes: number | string;
+      consumed_minutes: number | string;
+      balance_minutes: number | string;
+    }>(`/api/billing/subscription?workspace_id=${encodeURIComponent(workspaceId)}`),
+  createCheckout: (body: { workspace_id: string; kind: 'plan' | 'pack'; code: string; billing_cycle?: 'monthly' | 'yearly' }) =>
+    request<CheckoutSession>('/api/billing/checkout', { method: 'POST', body }),
+  changeSubscription: (body: {
+    workspace_id: string;
+    action: 'upgrade' | 'downgrade' | 'cancel' | 'resume';
+    plan_code?: string;
+  }) =>
+    request<{ status: 'pending_provider'; message: string }>('/api/billing/subscription', {
+      method: 'POST',
+      body,
+    }),
+  getInvoices: (workspaceId: string) =>
+    request<{ invoices: BillingInvoice[] }>(
+      `/api/billing/invoices?workspace_id=${encodeURIComponent(workspaceId)}`,
+    ),
+};

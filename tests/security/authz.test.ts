@@ -346,9 +346,11 @@ describe('billing fails closed (SEC-005)', () => {
     expect(response.json().error.code).toBe('FEATURE_NOT_CONFIGURED');
   });
 
-  it('returns 501 (not success) when configured but not implemented yet', async () => {
+  it('fails closed when billing is configured but no provider is available', async () => {
     const { route } = build(checkoutRoute, {});
-    const config: any = { ...TEST_CONFIG, billingConfigured: true };
+    // `billingConfigured` alone is not enough: without a resolvable provider (sandbox or live) the
+    // endpoint must refuse rather than invent a session.
+    const config: any = { ...TEST_CONFIG, billingConfigured: true, billingMode: 'sandbox' };
     const { deps } = makeDeps({ config });
     const configuredRoute = makeRoute(checkoutRoute, { getConfig: () => config, getDeps: () => deps });
     expect(route).toBeDefined();
@@ -357,7 +359,7 @@ describe('billing fails closed (SEC-005)', () => {
       token: TOKEN_A,
       body: { kind: 'plan', item_id: 1 },
     });
-    expect(response.statusCode).toBe(501);
-    expect(response.json().error.code).toBe('CHECKOUT_NOT_IMPLEMENTED');
+    expect(response.statusCode).toBe(503);
+    expect(response.json().error.code).toBe('FEATURE_NOT_CONFIGURED');
   });
 });

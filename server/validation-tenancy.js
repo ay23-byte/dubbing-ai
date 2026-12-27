@@ -64,6 +64,12 @@ export const projectCreateSchema = z
       .default('en'),
     target_language: z.string().regex(/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/),
     consent_attested: z.boolean().default(false),
+    /**
+     * What the caller expects the dub to cost in minutes. It is an *estimate the server reserves
+     * against*, not a charge: the worker settles the measured duration and the difference is
+     * released. Omitted means "unknown", and then nothing is held.
+     */
+    estimated_minutes: z.number().positive().max(600).optional(),
   })
   .strict();
 
