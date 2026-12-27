@@ -107,43 +107,53 @@ jobs:
         working-directory: worker
         run: |
           mkdir -p "$RUNNER_TEMP/mt"
-          "$RUNNER_TEMP/convert/bin/python" -m dubverse_worker.mt.fetch_nmt \
-            --convert --root "$RUNNER_TEMP/mt" --pairs "$MT_PAIRS" --json | tee "$RUNNER_TEMP/convert.json"
+          if ! "$RUNNER_TEMP/convert/bin/python" -m dubverse_worker.mt.fetch_nmt \
+              --convert --root "$RUNNER_TEMP/mt" --pairs "$MT_PAIRS" \
+              > "$RUNNER_TEMP/convert.json" 2> "$RUNNER_TEMP/convert.err"; then
+            cat "$RUNNER_TEMP/convert.err" | tail -15 | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//\%/%25}"
+            done
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/convert.json"
 
-      - name: Verify the pins
+      - name: Verify the pins and record what was built
         working-directory: worker
         run: |
-          "$RUNNER_TEMP/convert/bin/python" -m dubverse_worker.mt.fetch_nmt \
-            --check --root "$RUNNER_TEMP/mt" --require "$MT_PAIRS" | tee "$RUNNER_TEMP/check.txt"
-
-      - name: Record what was built
-        run: |
-          python - <<'PY'
-          import json, os, pathlib
-          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "mt"
-          summary = {"root": str(root), "pairs": {}}
-          for folder in sorted(root.iterdir()):
-              provenance = folder / "PROVENANCE.json"
-              if not provenance.exists():
-                  continue
+          if ! "$RUNNER_TEMP/convert/bin/python" -m dubverse_worker.mt.fetch_nmt \
+              --check --root "$RUNNER_TEMP/mt" --require "$MT_PAIRS" --json \
+              > "$RUNNER_TEMP/mt-summary.json" 2> "$RUNNER_TEMP/check.err"; then
+            cat "$RUNNER_TEMP/check.err" | tail -15 | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//\%/%25}"
+            done
+            exit 1
+          fi
+          "$RUNNER_TEMP/convert/bin/python" -c "
+          import json, pathlib, sys
+          payload = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          usable = payload['usable']
+          print('usable directions:', usable)
+          if len(usable) != 6:
+              raise SystemExit('expected 6 usable directions, got ' + repr(usable))
+          sizes = 0
+          for state in payload['pairs']:
+              provenance = pathlib.Path(state['directory']) / 'PROVENANCE.json'
               record = json.loads(provenance.read_text())
-              summary["pairs"][folder.name] = {
-                  "hub_id": record.get("hub_id"),
-                  "revision": record.get("revision"),
-                  "licence": record.get("licence"),
-                  "files": len(record.get("digests") or {}),
-                  "bytes": sum((record.get("sizes") or {}).values()),
-              }
-          out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "mt-summary.json"
-          out.write_text(json.dumps(summary, indent=2, sort_keys=True))
-          print(json.dumps(summary, indent=2, sort_keys=True))
-          if len(summary["pairs"]) != 6:
-              raise SystemExit(f"expected 6 directions, found {len(summary['pairs'])}")
-          PY
-          echo "### OPUS-MT checkpoints" >> "$GITHUB_STEP_SUMMARY"
-          echo '```json' >> "$GITHUB_STEP_SUMMARY"
-          cat "$RUNNER_TEMP/mt-summary.json" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+              sizes += sum((record.get('sizes') or {}).values())
+              print(state['pair'], record.get('hub_id'), record.get('licence'), state['detail'])
+          print('total bytes on disk:', sizes)
+          " "$RUNNER_TEMP/mt-summary.json"
+          cp "$RUNNER_TEMP/mt-summary.json" "$RUNNER_TEMP/mt/PROVENANCE-ALL.json"
+          {
+            echo '### OPUS-MT checkpoints'
+            echo '```json'
+            "$RUNNER_TEMP/convert/bin/python" -c "
+          import json, pathlib, sys
+          payload = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          print(json.dumps({state['pair']: state['detail'] for state in payload['pairs']}, indent=2))
+          " "$RUNNER_TEMP/mt-summary.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
