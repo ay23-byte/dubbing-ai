@@ -381,3 +381,56 @@ def test_the_pinned_voice_bank_is_the_canonical_archive():
     files = {item["name"]: item for item in kokoro["files"]}
     assert files["voices-v1.0.npz"]["role"].startswith("voice bank (canonical archive")
     assert "not reproducible" in kokoro["verification"]["method"]
+
+
+def test_a_directory_valued_model_variable_is_expanded_to_its_files(tmp_path):
+    """`FASTER_WHISPER_MODEL_PATH` names a directory; `TTS_KOKORO_MODEL` names a file. Both are model variables.
+
+    Treating the directory as a file made `models verify` inside the Phase 13 image report
+    "CTranslate2 weights is not present at /models/whisper" while the checkpoint sat in that very directory.
+    """
+    from dubverse_worker.models import load_manifest
+
+    checkpoint = tmp_path / "whisper"
+    checkpoint.mkdir()
+    (checkpoint / "model.bin").write_bytes(b"ct2" * 8)
+
+    entry = load_manifest().entry("faster-whisper-base")
+    assert entry is not None
+    paths = {str(path) for path in __import__("dubverse_worker.models", fromlist=["entry_paths"]).entry_paths(
+        entry, {"FASTER_WHISPER_MODEL_PATH": str(checkpoint)}
+    )}
+    assert str(checkpoint / "model.bin") in paths
+    assert str(checkpoint) not in paths, "the directory itself was treated as a model file"
+
+
+def test_the_asr_manifest_does_not_treat_a_size_label_as_a_path():
+    """`FASTER_WHISPER_MODEL=base` is a label, not a location. Listing it as a path invented a file called "base"."""
+    manifest = json.loads((WORKER / "dubverse_worker" / "model_manifest.json").read_text(encoding="utf-8"))
+    for entry in manifest["models"]:
+        if entry["stage"] != "asr" or entry.get("kind") != "weights":
+            continue
+        assert "FASTER_WHISPER_MODEL" not in entry["env"], entry["id"]
+        assert entry["env"] == ["FASTER_WHISPER_MODEL_PATH"], entry["id"]
+        assert entry.get("env_kind") == "directory", entry["id"]
+
+
+def test_a_real_file_is_never_shadowed_by_a_model_dir_guess(tmp_path):
+    """`MODEL_DIR=<dir>` contributes `<dir>/<name>` guesses; a guess must never win over a file that exists."""
+    from dubverse_worker.models import check_entry, load_manifest
+
+    checkpoint = tmp_path / "whisper"
+    checkpoint.mkdir()
+    (checkpoint / "model.bin").write_bytes(b"\x00" * 32)
+    guess = tmp_path / "flat"
+    guess.mkdir()
+
+    entry = load_manifest().entry("faster-whisper-base")
+    check = check_entry(
+        entry,
+        {"FASTER_WHISPER_MODEL_PATH": str(checkpoint), "MODEL_DIR": str(guess)},
+        verify_digest=False,
+    )
+    model_file = next(item for item in check.files if item.path.endswith("model.bin"))
+    assert model_file.path.startswith(str(checkpoint)), model_file.path
+    assert model_file.status != "missing", model_file.detail

@@ -207,14 +207,14 @@
       ],
       "language_scope": "multilingual (100 codes as enumerated by faster_whisper.tokenizer)",
       "env": [
-        "FASTER_WHISPER_MODEL",
         "FASTER_WHISPER_MODEL_PATH"
       ],
       "verified_on": "2026-12-26",
       "verification": {
         "method": "runtime enumeration of faster_whisper.tokenizer._LANGUAGE_CODES; digests emitted by the container evidence job",
         "evidence": "docs/PHASE_13_REPORT.md §2.2"
-      }
+      },
+      "env_kind": "directory"
     },
     {
       "id": "faster-whisper-base",
@@ -360,14 +360,14 @@
       ],
       "language_scope": "multilingual (100 codes as enumerated by faster_whisper.tokenizer)",
       "env": [
-        "FASTER_WHISPER_MODEL",
         "FASTER_WHISPER_MODEL_PATH"
       ],
       "verified_on": "2026-12-26",
       "verification": {
         "method": "runtime enumeration of faster_whisper.tokenizer._LANGUAGE_CODES; digests emitted by the container evidence job",
         "evidence": "docs/PHASE_13_REPORT.md §2.2"
-      }
+      },
+      "env_kind": "directory"
     },
     {
       "id": "faster-whisper-small",
@@ -513,14 +513,14 @@
       ],
       "language_scope": "multilingual (100 codes as enumerated by faster_whisper.tokenizer)",
       "env": [
-        "FASTER_WHISPER_MODEL",
         "FASTER_WHISPER_MODEL_PATH"
       ],
       "verified_on": "2026-12-26",
       "verification": {
         "method": "runtime enumeration of faster_whisper.tokenizer._LANGUAGE_CODES; digests emitted by the container evidence job",
         "evidence": "docs/PHASE_13_REPORT.md §2.2"
-      }
+      },
+      "env_kind": "directory"
     },
     {
       "id": "faster-whisper-medium",
@@ -666,14 +666,14 @@
       ],
       "language_scope": "multilingual (100 codes as enumerated by faster_whisper.tokenizer)",
       "env": [
-        "FASTER_WHISPER_MODEL",
         "FASTER_WHISPER_MODEL_PATH"
       ],
       "verified_on": "2026-12-26",
       "verification": {
         "method": "runtime enumeration of faster_whisper.tokenizer._LANGUAGE_CODES; digests emitted by the container evidence job",
         "evidence": "docs/PHASE_13_REPORT.md §2.2"
-      }
+      },
+      "env_kind": "directory"
     },
     {
       "id": "faster-whisper-large-v3",
@@ -819,14 +819,14 @@
       ],
       "language_scope": "multilingual (100 codes as enumerated by faster_whisper.tokenizer)",
       "env": [
-        "FASTER_WHISPER_MODEL",
         "FASTER_WHISPER_MODEL_PATH"
       ],
       "verified_on": "2026-12-26",
       "verification": {
         "method": "runtime enumeration of faster_whisper.tokenizer._LANGUAGE_CODES; digests emitted by the container evidence job",
         "evidence": "docs/PHASE_13_REPORT.md §2.2"
-      }
+      },
+      "env_kind": "directory"
     },
     {
       "id": "espeak-ng",

@@ -342,8 +342,19 @@ def entry_paths(entry: ModelEntry, env: Mapping[str, str] | None = None) -> list
     paths: list[Path] = []
     for name in entry.env:
         value = (source.get(name) or "").strip()
-        if value:
-            paths.append(Path(value))
+        if not value:
+            continue
+        candidate = Path(value)
+        # A variable can name a *file* (`TTS_KOKORO_MODEL=…/kokoro-v1.0-q8.onnx`) or a *directory*
+        # (`FASTER_WHISPER_MODEL_PATH=/models/whisper`, which is how faster-whisper is given a checkpoint).
+        # Treating the directory as if it were a file made `models verify` report
+        # "CTranslate2 weights is not present at /models/whisper" for a checkpoint sitting inside it — found by
+        # Phase 13's container job, which is why this expands rather than assumes.
+        if candidate.is_dir():
+            for spec in entry.files:
+                paths.append(candidate / spec.name)
+        else:
+            paths.append(candidate)
     if entry.kind == "weights":
         for spec in entry.files:
             if folder:
@@ -389,7 +400,13 @@ def check_entry(
 
     # An entry may be described by two explicit paths (model + voice bank). Map each file to the path that
     # carries it, by filename when possible, else by position for a single-file entry.
-    by_name = {path.name: path for path in paths}
+    by_name: dict[str, Path] = {}
+    for path in paths:
+        current = by_name.get(path.name)
+        # `MODEL_DIR` and an engine variable can both nominate `model.bin`; the one that actually exists wins, and
+        # ties go to the explicit variable (it is resolved first).
+        if current is None or (not current.exists() and path.exists()):
+            by_name[path.name] = path
     checks: list[FileCheck] = []
     for spec in entry.files:
         path = by_name.get(spec.name)

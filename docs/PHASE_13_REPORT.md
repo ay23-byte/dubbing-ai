@@ -205,6 +205,29 @@ evidence job probes the image, skips it. Two lessons, both now enforced:
 entrypoint against a temporary model tree, because the bug was in a shell script and text assertions would not have
 caught it.
 
+### 2.5c Model verification addressed the directory as if it were the file
+
+The next container run failed one layer deeper, inside `models verify`:
+
+```
+detail: "CTranslate2 weights is not present at /models/model.bin;
+         tokenizer is not present at /models/tokenizer.json"
+```
+
+Three separate resolution mistakes, all invisible until a real checkpoint was present:
+
+* `FASTER_WHISPER_MODEL_PATH` names a **directory** (`/models/whisper`), and `entry_paths` treated every model
+  variable as a file path, so the directory itself was looked up as if it were `model.bin`;
+* the whisper entries listed `FASTER_WHISPER_MODEL` among their paths, but that variable holds a **size label**
+  (`base`) — the resolver dutifully looked for a file called `base`;
+* `MODEL_DIR=/models` contributed the guess `/models/model.bin`, which then *shadowed* the real file when both
+  candidates mapped to the same filename.
+
+Now a directory-valued variable expands to `<dir>/<file>` for each file the entry declares, the ASR entries
+declare `env: ["FASTER_WHISPER_MODEL_PATH"]` with `env_kind: "directory"`, and when two candidates share a
+filename the one that exists wins (ties go to the explicit variable). Three tests in
+`test_phase13_locks.py` cover the directory expansion, the size-label regression and the shadowing rule.
+
 ### 2.5b A readiness detail that counted the wrong number
 
 `/ready` and the capability matrix described faster-whisper as `multilingual (99 languages, auto-detect)`. The

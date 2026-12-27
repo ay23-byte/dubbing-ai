@@ -184,7 +184,12 @@ jobs:
             -e LOG_LEVEL=info \
             -v "$PWD/evidence:/work/evidence" \
             dubverse-worker:cpu-evidence \
-            python -m dubverse_worker.evidence --out /work/evidence 2>&1 | tee evidence/evidence.log
+            python -m dubverse_worker.evidence --out /work/evidence 2>&1 | tee evidence/evidence.log || status=$?
+          # A failed gate is the interesting line, and this is the channel a reviewer can actually read.
+          grep -E '\[FAIL\]' evidence/evidence.log | while IFS= read -r line; do
+            printf '::error::%s\n' "${line//\%/%25}"
+          done
+          if [ -n "${status:-}" ]; then exit "$status"; fi
 
       # `--entrypoint python` deliberately bypasses the entrypoint: a tool must see the same wiring the server
       # sees. This is the step that caught `/models/whisper` being unwired, so it keeps running that way.

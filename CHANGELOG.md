@@ -56,6 +56,11 @@ by watching a build succeed. Every number below was measured; `docs/PHASE_13_REP
   file is unset). Four tests, including one that executes the shell script.
 - **`/ready` claimed "99 languages" for an engine that defines 100.** The count is now computed from
   `faster_whisper.tokenizer._LANGUAGE_CODES` instead of being a literal, and a test forbids the constant returning.
+- **Model verification addressed a directory as if it were a file, and looked for a checkpoint called `base`.**
+  `FASTER_WHISPER_MODEL_PATH` names a directory and `FASTER_WHISPER_MODEL` holds a size label, but both were
+  resolved as file paths — and a `MODEL_DIR` guess could shadow the real file. Directories now expand to the files
+  the entry declares, the ASR entries declare only the path variable (with `env_kind: directory`), and an existing
+  file always beats a guess. Three tests.
 - **The voice bank's pinned digest was not reproducible** (see below).
 
 ### Added
