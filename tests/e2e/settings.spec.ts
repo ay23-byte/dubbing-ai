@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { SEEDED_EMAIL, register, seed, signIn, watchConsole } from './helpers';
+import { SEEDED_EMAIL, seed, seededAccount, signIn, watchConsole } from './helpers';
 
 /** Account, team, usage, billing, activity and help — all reading real responses. */
 test('settings panels render live data and real errors', async ({ page, request }) => {
-  const account = await register(request, SEEDED_EMAIL);
+  const account = await seededAccount(request);
   await seed(request);
   await signIn(page, account);
   const problems = watchConsole(page);
@@ -35,7 +35,7 @@ test('settings panels render live data and real errors', async ({ page, request 
 });
 
 test('team invitations validate the address before calling the API', async ({ page, request }) => {
-  const account = await register(request, SEEDED_EMAIL);
+  const account = await seededAccount(request);
   await seed(request);
   await signIn(page, account);
 

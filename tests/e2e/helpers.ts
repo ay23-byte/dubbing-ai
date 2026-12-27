@@ -18,6 +18,24 @@ export async function register(request: APIRequestContext, email: string): Promi
   return { email, token: session.access_token, userId: session.user.id };
 }
 
+/**
+ * Sign in the seeded account, creating it on first use. Tests share the fixture, so registering the
+ * same address twice has to fall back to the password grant — that is the real sign-in path.
+ */
+export async function seededAccount(request: APIRequestContext): Promise<Account> {
+  const signup = await request.post('/auth/v1/signup', { data: { email: SEEDED_EMAIL, password: PASSWORD } });
+  if (signup.ok()) {
+    const session = await signup.json();
+    return { email: SEEDED_EMAIL, token: session.access_token, userId: session.user.id };
+  }
+  const token = await request.post('/auth/v1/token?grant_type=password', {
+    data: { email: SEEDED_EMAIL, password: PASSWORD },
+  });
+  if (!token.ok()) throw new Error(`sign-in failed: ${token.status()} ${await token.text()}`);
+  const session = await token.json();
+  return { email: SEEDED_EMAIL, token: session.access_token, userId: session.user.id };
+}
+
 /** Seed the fixture rows a completed pipeline would have written (transcript, translation, subtitles). */
 export async function seed(request: APIRequestContext) {
   const response = await request.post('/api/__e2e/seed');

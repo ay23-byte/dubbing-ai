@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { SEEDED_EMAIL, SEEDED_PROJECT, register, seed, signIn, uniqueEmail, watchConsole } from './helpers';
+import { SEEDED_PROJECT, register, seed, seededAccount, signIn, uniqueEmail, watchConsole } from './helpers';
 
 const STUDIO = /Dubbing studio/i;
 
@@ -15,7 +15,7 @@ test('a new account sees an honest empty studio, not sample projects', async ({ 
 });
 
 test('the seeded project lists, opens and can be deleted', async ({ page, request }) => {
-  const account = await register(request, SEEDED_EMAIL);
+  const account = await seededAccount(request);
   await seed(request);
   await signIn(page, account);
 

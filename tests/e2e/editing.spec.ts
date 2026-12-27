@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { SEEDED_EMAIL, SEEDED_PROJECT, register, seed, signIn } from './helpers';
+import { SEEDED_PROJECT, seed, seededAccount, signIn } from './helpers';
 
 /**
  * Editing through the timeline: the text a user types is written by the real API, read back from the
  * database, and undo replays the previous value through the same endpoint.
  */
 test('segment edits autosave, survive a reload and undo through the API', async ({ page, request }) => {
-  const account = await register(request, SEEDED_EMAIL);
+  const account = await seededAccount(request);
   await seed(request);
   await signIn(page, account);
 
@@ -48,7 +48,7 @@ test('segment edits autosave, survive a reload and undo through the API', async 
 });
 
 test('original and dubbed audio are distinguished, and the missing dubbed track is stated', async ({ page, request }) => {
-  const account = await register(request, SEEDED_EMAIL);
+  const account = await seededAccount(request);
   await seed(request);
   await signIn(page, account);
 
@@ -63,7 +63,7 @@ test('original and dubbed audio are distinguished, and the missing dubbed track 
 });
 
 test('upload validates the file before sending anything', async ({ page, request }) => {
-  const account = await register(request, SEEDED_EMAIL);
+  const account = await seededAccount(request);
   await seed(request);
   await signIn(page, account);
 
