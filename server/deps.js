@@ -12,6 +12,8 @@ import { createSupabaseRepository } from './repository.js';
 import { createPostgresStore } from './store-postgres.js';
 import { createSupabaseStorage } from './storage.js';
 import { verifierFromConfig } from './jwt.js';
+import { createBillingProvider } from './billing/provider.js';
+import { createLogger } from './log.js';
 
 const CLIENT_OPTIONS = {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -25,6 +27,8 @@ export function createProductionDeps(config) {
   let store = null;
   let storage = null;
   let verifier = null;
+  let billingProvider;
+  const logger = createLogger({ service: 'dubbing-ai-api' });
 
   const admin = () => {
     if (!config.databaseConfigured) throw new Error('Supabase admin client requested but SUPABASE_* is not configured');
@@ -39,6 +43,12 @@ export function createProductionDeps(config) {
   };
 
   return {
+    /** One provider instance per process: sandbox or live, resolved from config (never both). */
+    get billingProvider() {
+      if (billingProvider === undefined) billingProvider = createBillingProvider(config, logger);
+      return billingProvider;
+    },
+
     repository: createSupabaseRepository({ adminClient: admin, publicClient: publicReader }),
 
     /**

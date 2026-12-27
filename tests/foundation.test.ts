@@ -130,7 +130,18 @@ describe('API contract guardrails', () => {
     const { subtitlesRoute } = await import('../server/handlers/subtitles.js');
     const { walletRoute } = await import('../server/handlers/wallet.js');
     const { purchasesRoute } = await import('../server/handlers/purchases.js');
-    const { checkoutRoute } = await import('../server/handlers/billing.js');
+    const {
+      catalogueRoute: billingCatalogueRoute,
+      subscriptionRoute: billingSubscriptionRoute,
+      invoicesRoute: billingInvoicesRoute,
+      checkoutRoute,
+      webhookRoute: billingWebhookRoute,
+      sandboxEventRoute: billingSandboxEventRoute,
+    } = await import('../server/handlers/billing.js');
+    const { billingReportRoute, reconciliationRoute, billingEventsRoute } = await import(
+      '../server/handlers/billing-admin.js'
+    );
+    const { uploadsRoute } = await import('../server/handlers/uploads.js');
     const { systemStatusRoute } = await import('../server/handlers/system.js');
 
     for (const [name, spec] of Object.entries({
@@ -139,6 +150,15 @@ describe('API contract guardrails', () => {
       walletRoute,
       purchasesRoute,
       checkoutRoute,
+      billingCatalogueRoute,
+      billingSubscriptionRoute,
+      billingInvoicesRoute,
+      billingWebhookRoute,
+      billingSandboxEventRoute,
+      billingReportRoute,
+      reconciliationRoute,
+      billingEventsRoute,
+      uploadsRoute,
       systemStatusRoute,
       projectsRoute,
       healthRoute,

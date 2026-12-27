@@ -37,6 +37,16 @@ import { translationRoute, translationRequestRoute, translationRegenerateRoute, 
 import { uploadsRoute, uploadCompleteRoute } from '../server/handlers/uploads.js';
 import { voiceRoute, voiceRequestRoute, voiceRegenerateRoute, voiceCapabilitiesRoute, pronunciationRoute } from '../server/handlers/voice.js';
 import { workspaceProjectsRoute, workspaceProjectRoute, workspaceSubtitlesRoute, workspaceExportsRoute, projectCompleteRoute, mediaRoute, signedUrlRoute } from '../server/handlers/workspace-projects.js';
+import {
+  catalogueRoute as billingCatalogueRoute,
+  subscriptionRoute as billingSubscriptionRoute,
+  invoicesRoute as billingInvoicesRoute,
+  checkoutRoute as billingCheckoutRoute,
+  webhookRoute as billingWebhookRoute,
+  sandboxEventRoute as billingSandboxEventRoute,
+} from '../server/handlers/billing.js';
+import { billingReportRoute, reconciliationRoute } from '../server/handlers/billing-admin.js';
+import { createSandboxProvider } from '../server/billing/provider.js';
 import { workspacesRoute, workspaceRoute, membersRoute, invitesRoute, auditRoute, accountRoute, sessionRoute } from '../server/handlers/workspaces.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -211,7 +221,11 @@ const CONFIG = {
   databaseConfigured: true,
   tenancyConfigured: true,
   storageConfigured: true,
-  billingConfigured: false,
+  billingConfigured: true,
+  billingMode: 'sandbox',
+  billingLiveApproved: false,
+  sandboxWebhookSecret: 'e2e-sandbox-webhook-secret',
+  adminEmails: ['a@example.com'],
   resendConfigured: false,
   providers: { asr: '', mt: '', tts: '', separation: '' },
   pipelineConfigured: false,
@@ -230,6 +244,7 @@ const deps = {
     download: async () => Buffer.from(''),
   },
   /** Same signature/issuer/expiry checks the production verifier performs, against the shim's key. */
+  billingProvider: createSandboxProvider({ secret: 'e2e-sandbox-webhook-secret' }),
   verifyToken: async (token) => verifyJwt(token),
 };
 
@@ -277,6 +292,14 @@ const ROUTES = [
   ['/api/workspace/invites', invitesRoute, {}],
   ['/api/workspace/audit-logs', auditRoute, {}],
   ['/api/account', accountRoute, {}],
+  ['/api/billing/catalogue', billingCatalogueRoute, { auth: false }],
+  ['/api/billing/subscription', billingSubscriptionRoute, {}],
+  ['/api/billing/invoices', billingInvoicesRoute, {}],
+  ['/api/billing/checkout', billingCheckoutRoute, {}],
+  ['/api/billing/webhook', billingWebhookRoute, { auth: false }],
+  ['/api/billing/sandbox-events', billingSandboxEventRoute, {}],
+  ['/api/admin/billing-report', billingReportRoute, {}],
+  ['/api/admin/reconciliation', reconciliationRoute, {}],
   ['/api/auth/session', sessionRoute, {}],
 ];
 
@@ -376,6 +399,30 @@ async function seedFixture() {
       [projectId, segment.sequence, segment.start_ms, segment.end_ms, segment.text, text],
     );
   }
+  // A paid subscription and its invoice, so the billing panel reads real rows rather than an empty shell.
+  await db.query(
+    `insert into subscriptions
+       (workspace_id, plan_code, status, provider, provider_customer_id, provider_subscription_id,
+        current_period_start, current_period_end, billing_cycle)
+     values ($1, 'creator', 'active', 'stripe_sandbox', 'cus_e2e', 'sub_e2e', now(), now() + interval '30 days', 'monthly')
+     on conflict (workspace_id) do update set plan_code = 'creator', status = 'active'`,
+    [workspace],
+  );
+  await db.query(
+    `insert into invoices
+       (workspace_id, provider, provider_invoice_id, status, amount_due_cents, amount_paid_cents, currency, paid_at)
+     values ($1, 'stripe_sandbox', 'in_e2e_creator', 'paid', 1900, 1900, 'usd', now())
+     on conflict (provider, provider_invoice_id) do nothing`,
+    [workspace],
+  );
+  await db.query(
+    `insert into credit_ledger (workspace_id, delta_minutes, reason, reference_type, reference_id, note)
+     values ($1, 300, 'subscription_grant', 'invoice', 'in_e2e_creator', 'creator allowance')
+     on conflict (workspace_id, reason, reference_id)
+       where reason in ('subscription_grant', 'pack_purchase', 'signup_grant') do nothing`,
+    [workspace],
+  );
+
   return {
     projectId,
     workspace,

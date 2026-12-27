@@ -394,3 +394,57 @@ is not a claim about measured output and the response says so in `note`.
 Workspace-scoped (`201`), audited as `voice.pronunciation_saved`. A term mapped to itself is refused by the
 database (`422`), because a no-op entry hides a mistake. `kind` is `term | phoneme | literal`.
 
+
+## Phase 10 — billing, entitlements and usage metering
+
+All billing routes live under `/api/billing`, except the administrative reports. Prices and allowances are
+rows in `plans` / `credit_packs`; the API never accepts an amount from the client.
+
+### `GET /api/billing/catalogue` (public)
+
+```json
+{ "plans": [{ "code": "creator", "name": "Creator", "monthly_minutes": "300.00", "max_concurrent_jobs": 2,
+              "max_upload_bytes": 2147483648, "gpu_rendering": false, "price_cents": 1900,
+              "currency": "usd", "provider_price_id": "price_sandbox_creator_monthly", "features": {...} }],
+  "packs": [{ "code": "pack_60", "name": "60 minutes", "minutes": "60.00", "price_cents": 2900, ... }] }
+```
+
+### `GET /api/billing/subscription?workspace_id=…` · `POST /api/billing/subscription`
+
+`GET` requires membership and returns `{ subscription, allowance_minutes, consumed_minutes, balance_minutes }`.
+`POST` takes `{ workspace_id, action: "upgrade" | "downgrade" | "cancel" | "resume", plan_code? }` and answers
+`202 { status: "pending_provider", message }` — the plan changes when the provider's webhook says so, and a
+`subscription_changes` row records the request.
+
+### `POST /api/billing/checkout`
+
+```json
+{ "workspace_id": "…", "kind": "plan" | "pack", "code": "creator" | "pack_60", "billing_cycle": "monthly" }
+```
+
+Requires `editor`. Returns `201 { id, url, provider, livemode, mode, amount_cents, currency, sandbox }`. Sandbox
+sessions are `cs_sandbox_*` with `livemode: false` and a `.invalid` URL, which is why the UI reports
+"no card was taken" instead of redirecting. No request field accepts card data; the free plan is `422`.
+
+### `POST /api/billing/webhook`
+
+Provider-to-server only. Requires `t=…,v1=…` HMAC-SHA256 over `<t>.<raw body>` within 300 s. Verified events are
+recorded in `payment_events` (`(provider, id)` primary key); a replay returns
+`200 { duplicate: true, applied: false }`. Forged, tampered, stale or unsigned requests are `400 SIGNATURE_INVALID`
+and write nothing. `invoice.paid` grants the plan's minutes keyed by the invoice id.
+
+### `GET /api/billing/invoices?workspace_id=…`
+
+Membership-scoped list from `invoices` (`amount_paid_cents`, `amount_refunded_cents`, `hosted_invoice_url`,
+`status`). This is a copy of what the provider reported, not a tax document.
+
+### `GET /api/admin/billing-report` · `GET /api/admin/reconciliation`
+
+`PLATFORM_ADMIN_EMAILS` only (`403` otherwise). The report returns paid invoices, granted vs consumed minutes,
+provider cost by usage kind and per-workspace rows; reconciliation compares `paid_cents` with `granted_minutes`
+via the `billing_reconciliation` view.
+
+### Quota errors
+
+`402 QUOTA_EXCEEDED` (upload ceiling, concurrency ceiling, insufficient minutes — details carry the numbers) and
+`402 PAYMENT_REQUIRED` (subscription ended). Both are raised before any row is created or any job is queued.

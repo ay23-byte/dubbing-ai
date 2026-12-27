@@ -64,6 +64,30 @@ export function loadConfig(env = process.env) {
     }
   }
 
+  const stripeSecretKey = (env.STRIPE_SECRET_KEY ?? '').trim();
+  const stripeWebhookSecret = (env.STRIPE_WEBHOOK_SECRET ?? '').trim();
+  const billingMode = (env.BILLING_MODE ?? 'off').trim().toLowerCase();
+  const billingLiveApproved = (env.BILLING_LIVE_OWNER_APPROVED ?? '').trim() === 'true';
+  const sandboxWebhookSecret = (env.BILLING_SANDBOX_WEBHOOK_SECRET ?? '').trim();
+  const adminEmails = (env.PLATFORM_ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (!['off', 'sandbox', 'live'].includes(billingMode)) {
+    problems.push(`BILLING_MODE must be "off", "sandbox" or "live", got "${billingMode}"`);
+  }
+  // Commercial safeguard (COM-001): no live charge without an eligible, explicitly approving owner.
+  if (billingMode === 'live' && !billingLiveApproved) {
+    problems.push('BILLING_MODE=live requires BILLING_LIVE_OWNER_APPROVED=true from the authorised account owner');
+  }
+  if (billingMode === 'live' && !stripeSecretKey) {
+    problems.push('BILLING_MODE=live requires STRIPE_SECRET_KEY');
+  }
+  if (billingMode === 'sandbox' && !sandboxWebhookSecret && env.NODE_ENV === 'production') {
+    problems.push('BILLING_MODE=sandbox in production requires BILLING_SANDBOX_WEBHOOK_SECRET');
+  }
+
   if (problems.length > 0) throw new ConfigError(problems);
 
   const supabaseUrl = (env.SUPABASE_URL ?? '').trim();
@@ -72,8 +96,6 @@ export function loadConfig(env = process.env) {
 
   const jwtSecret = (env.SUPABASE_JWT_SECRET ?? '').trim();
   const databaseUrl = (env.DATABASE_URL ?? '').trim();
-  const stripeSecretKey = (env.STRIPE_SECRET_KEY ?? '').trim();
-  const stripeWebhookSecret = (env.STRIPE_WEBHOOK_SECRET ?? '').trim();
 
   const providers = {
     asr: (env.ASR_PROVIDER ?? '').trim(),
@@ -106,7 +128,14 @@ export function loadConfig(env = process.env) {
     // transaction-scoped functions in db/migrations/0005.
     tenancyConfigured: Boolean(databaseUrl),
     storageConfigured: Boolean(supabaseUrl && serviceRoleKey),
-    billingConfigured: Boolean(stripeSecretKey && stripeWebhookSecret),
+    // Billing is usable when a provider is selected; live additionally needs the owner approval above.
+    billingConfigured: billingMode !== 'off',
+    billingMode,
+    billingLiveApproved,
+    stripeSecretKey,
+    stripeWebhookSecret,
+    sandboxWebhookSecret,
+    adminEmails,
     resendConfigured: Boolean(env.RESEND_API_KEY),
     providers,
     // A dubbing job may only be accepted when every stage has a provider (DUB-012, rule R3).
@@ -122,6 +151,7 @@ export function describeCapabilities(config) {
     auth: config.authConfigured,
     database: config.databaseConfigured,
     billing: config.billingConfigured,
+    billingMode: config.billingMode ?? 'off',
     pipeline: config.pipelineConfigured,
     providers: config.providers,
     spendCapUsd: config.spendCapUsd,

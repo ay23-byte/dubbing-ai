@@ -249,37 +249,25 @@ SELECT id, status, attempts, created_at FROM dubbing_jobs
  WHERE workspace_id = %(workspace_id)s AND idempotency_key = %(idempotency_key)s;
 """
 
-#: One reservation per job: the unique index from 0004 makes the second insert a no-op, so a duplicate request
-#: cannot charge twice even if two workers race on it.
+#: Money moves through the same SQL functions the API uses (migration 0013), never through a bare
+#: insert: `app.reserve_credits` refuses a job the workspace cannot pay for and takes an advisory lock,
+#: so two workers racing for the last minutes cannot both be admitted. `created` distinguishes a new
+#: hold from a replay, which is what the duplicate-request test asserts.
 RESERVE_SQL = """
-INSERT INTO credit_ledger (workspace_id, delta_minutes, reason, reference_type, reference_id, note)
-VALUES (%(workspace_id)s, -%(minutes)s, 'job_reservation', 'dubbing_job', %(job_id)s, %(note)s)
-ON CONFLICT DO NOTHING
-RETURNING id;
+SELECT reserved, balance_after, created
+  FROM app.reserve_credits(%(workspace_id)s::uuid, %(job_id)s, %(minutes)s, %(note)s);
 """
 
-#: Delivery: release the hold and charge the real amount, in one transaction's worth of work. Both rows are
-#: idempotent (unique per job + reason), so a retried settle cannot charge twice — this is the money half of
-#: "duplicate requests do not produce duplicate charges".
-SETTLE_RELEASE_SQL = """
-INSERT INTO credit_ledger (workspace_id, delta_minutes, reason, reference_type, reference_id, note)
-VALUES (%(workspace_id)s, %(minutes)s, 'job_refund', 'dubbing_job', %(job_id)s, 'reservation released on delivery')
-ON CONFLICT DO NOTHING
-RETURNING id;
-"""
-
-SETTLE_CONSUME_SQL = """
-INSERT INTO credit_ledger (workspace_id, delta_minutes, reason, reference_type, reference_id, note)
-VALUES (%(workspace_id)s, -%(minutes)s, 'job_consumption', 'dubbing_job', %(job_id)s, %(note)s)
-ON CONFLICT DO NOTHING
-RETURNING id;
+#: Settlement releases the hold and charges the measured amount in one transaction. `settled` is false
+#: on a replay, so a retried settle cannot charge twice.
+SETTLE_SQL = """
+SELECT charged, balance_after, settled
+  FROM app.settle_credits(%(workspace_id)s::uuid, %(job_id)s, %(minutes)s, %(note)s);
 """
 
 REFUND_SQL = """
-INSERT INTO credit_ledger (workspace_id, delta_minutes, reason, reference_type, reference_id, note)
-VALUES (%(workspace_id)s, %(minutes)s, 'job_refund', 'dubbing_job', %(job_id)s, %(note)s)
-ON CONFLICT DO NOTHING
-RETURNING id;
+SELECT released, balance_after, released_now
+  FROM app.release_credits(%(workspace_id)s::uuid, %(job_id)s, %(note)s);
 """
 
 REGISTER_WORKER_SQL = """
@@ -640,29 +628,27 @@ class PipelineStore:
     # ---------------------------------------------------------------- money
     def reserve_charge(self, *, workspace_id: str, job_id: str, minutes: float, note: str = "") -> bool:
         """Reserve credits for a job. Returns True only when this call created the reservation."""
-        return bool(
-            self._one(
-                RESERVE_SQL,
-                {"workspace_id": workspace_id, "job_id": job_id, "minutes": minutes, "note": note},
-            )
+        row = self._one(
+            RESERVE_SQL,
+            {"workspace_id": workspace_id, "job_id": job_id, "minutes": minutes, "note": note or None},
         )
+        return bool(row and row.get("created"))
 
     def settle_charge(self, *, workspace_id: str, job_id: str, minutes: float, note: str = "") -> bool:
         """Release the reservation and charge the real amount. True only when this call charged."""
-        self._one(SETTLE_RELEASE_SQL, {"workspace_id": workspace_id, "job_id": job_id, "minutes": minutes})
-        return bool(
-            self._one(
-                SETTLE_CONSUME_SQL, {"workspace_id": workspace_id, "job_id": job_id, "minutes": minutes, "note": note}
-            )
+        row = self._one(
+            SETTLE_SQL,
+            {"workspace_id": workspace_id, "job_id": job_id, "minutes": minutes, "note": note or None},
         )
+        return bool(row and row.get("settled"))
 
     def refund_charge(self, *, workspace_id: str, job_id: str, minutes: float, note: str = "job cancelled") -> bool:
-        return bool(
-            self._one(
-                REFUND_SQL,
-                {"workspace_id": workspace_id, "job_id": job_id, "minutes": minutes, "note": note},
-            )
+        """Release a reservation for a job that will never complete. False when nothing was held."""
+        row = self._one(
+            REFUND_SQL,
+            {"workspace_id": workspace_id, "job_id": job_id, "note": note or None},
         )
+        return bool(row and row.get("released_now"))
 
     def ledger_for_job(self, job_id: str) -> list[dict]:
         return self._all(

@@ -5,9 +5,12 @@ speaker's voice, the timing of the original delivery, and the background audio, 
 subtitles.
 
 > **Status: real speech recognition (Phase 03), a real translation stage (Phase 04), a real voice engine
-> (Phase 05), a real audio timing/separation/mastering engine (Phase 06) and a real video rendering/export
-> engine (Phase 07) and a durable twelve-stage orchestrator (Phase 08); the product image has no FFmpeg, the
-> job actions are not exposed over HTTP yet, and the player still shows the original video.** Uploads are resumable, a
+> (Phase 05), a real audio timing/separation/mastering engine (Phase 06), a real video rendering/export
+> engine (Phase 07), a durable twelve-stage orchestrator (Phase 08), a browser-tested studio (Phase 09) and
+> sandbox billing with server-side entitlements (Phase 10); the product image has no FFmpeg, the
+> job actions are not exposed over HTTP yet, the player still shows the original video, and no live
+> payment can be taken — checkout runs against a local sandbox provider until the account owner approves
+> live activation.** Uploads are resumable, a
 > source file is validated by its bytes (not its name) and decoded in a sandboxed subprocess, and the
 > transcript the UI shows is recognition output persisted with word timings, per-segment confidence,
 > provider/model provenance and speaker labels — or nothing at all. Translation is a worker job with six
@@ -45,6 +48,7 @@ cp .env.example .env.local   # required for sign-in and for any /api/* route to 
 npm run dev                  # SPA on http://localhost:5173 (proxies /api)
 npm run dev:api              # API on http://localhost:8787 (/api/health, /api/ready)
 npm run verify               # typecheck + lint ratchet + tests + licences + build
+node scripts/phase10-evidence.mjs   # regenerate docs/phase10 (migrations, catalogue, test counts)
 
 # Python media worker (separate process)
 python -m venv worker/.venv
@@ -137,6 +141,10 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
     copy-versus-encode decisions, subtitle formats, verification gates, and what is not shipped.
 19. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — versioned API contract, error taxonomy, worker surface.
 20. [`docs/DEPENDENCY_LICENSES.md`](docs/DEPENDENCY_LICENSES.md) — generated dependency licence inventory.
+21. [`docs/PHASE_10_BILLING_REPORT.md`](docs/PHASE_10_BILLING_REPORT.md) — billing as measured: signature-verified
+    webhooks (forged/stale/tampered all rejected), plan entitlements enforced at job creation, atomic credit
+    reservations, idempotent settlement and reconciliation, with the generated evidence in
+    [`docs/phase10/EVIDENCE.md`](docs/phase10/EVIDENCE.md). Sandbox only; tax/refund/compliance gaps are listed.
 
 ## Quality gates
 

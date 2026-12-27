@@ -1,0 +1,59 @@
+{
+  "generatedAt": "2026-12-27T07:07:38.690Z",
+  "migrationRunner": [
+    "applied 0013_billing_commerce.sql",
+    "schema is at 13 migrations (13 applied this run)",
+    "schema_health: {\"core_tables\":41,\"rls_policies\":72,\"rls_tables\":44,\"private_buckets\":2}"
+  ],
+  "migrationCount": 13,
+  "migrations": [
+    "0001_identity_and_tenancy.sql",
+    "0002_projects_and_media.sql",
+    "0003_dubbing_jobs.sql",
+    "0004_billing_and_usage.sql",
+    "0005_workspace_operations.sql",
+    "0006_storage_private.sql",
+    "0007_service_grants.sql",
+    "0008_transcripts_and_uploads.sql",
+    "0009_translation_engine.sql",
+    "0010_voice_engine.sql",
+    "0011_render_exports.sql",
+    "0012_durable_pipeline.sql",
+    "0013_billing_commerce.sql"
+  ],
+  "schemaHealth": {
+    "core_tables": 41,
+    "rls_policies": 72,
+    "rls_tables": 44,
+    "private_buckets": 2
+  },
+  "billingTables": [
+    "billing_customers",
+    "checkout_sessions",
+    "credit_ledger",
+    "credit_packs",
+    "invoices",
+    "payment_events",
+    "plans",
+    "subscription_changes",
+    "subscriptions",
+    "usage_events"
+  ],
+  "billingFunctions": [
+    "release_credits",
+    "reserve_credits",
+    "settle_credits",
+    "workspace_consumed_minutes",
+    "workspace_monthly_allowance",
+    "workspace_reserved_minutes"
+  ],
+  "creditLedgerIndexes": [
+    "credit_ledger_job_once",
+    "credit_ledger_pkey",
+    "credit_ledger_reference_once",
+    "credit_ledger_workspace_idx"
+  ],
+  "billingViews": [
+    "billing_reconciliation"
+  ]
+}
