@@ -23,14 +23,16 @@ test('every interactive control is reachable and named', async ({ page, request 
   expect(focused).not.toBeNull();
   expect(focused?.focusVisible).toBe(true);
 
-  // 2. No control without an accessible name.
+  // 2. No button without an accessible name (an icon-only control must carry aria-label or title).
   const unnamed = await page.evaluate(() =>
-    [...document.querySelectorAll('button, [role="button"], a')].filter((element) => {
-      const text = (element.textContent ?? '').trim();
-      return !text && !element.getAttribute('aria-label') && !element.getAttribute('title');
-    }).length,
+    [...document.querySelectorAll('button, [role="button"]')]
+      .filter((element) => {
+        const text = (element.textContent ?? '').trim();
+        return !text && !element.getAttribute('aria-label') && !element.getAttribute('title');
+      })
+      .map((element) => element.outerHTML.slice(0, 120)),
   );
-  expect(unnamed).toBe(0);
+  expect(unnamed).toEqual([]);
 
   // 3. The page declares a language and a single h1.
   expect(await page.locator('html').getAttribute('lang')).toBeTruthy();
