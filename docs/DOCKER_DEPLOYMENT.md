@@ -142,9 +142,85 @@ distribution, which wants a compiler and cmake that a slim image does not have. 
 `python:3.11-slim` to match the lock's provenance, and `worker/tests/test_container_lock.py` fails if the two
 drift apart again.
 
-**Synthesis extras are not in this image.** `worker/requirements-tts.txt` (~200 MB: kokoro-onnx, onnxruntime,
-misaki) is an optional install for a deployment that renders speech; a transcribe/translate-only worker must not
-carry it. As of this release that extras file is also **not installable as written** (`mojimoji==0.1.8` does not
-exist on PyPI — the newest published version is 0.1.3b1), so it is not baked in. A deployment that synthesises
-locally needs a worker image built from a corrected, lock-verified extras set; a deployment that uses a hosted
-TTS provider does not. Recorded as `P-11` in `docs/PHASE_12_RELEASE_REPORT.md`.
+### The image now contains the engines (Phase 13)
+
+`worker/requirements-tts.txt` (~200 MB: kokoro-onnx, onnxruntime, misaki …) is the *synthesis* closure and
+`worker/requirements-asr.txt` (~150 MB: faster-whisper, CTranslate2, av …) is the *recognition* closure. Both ship
+as locks — `requirements.tts.lock.txt` (21 pins) and `requirements.asr.lock.txt` (24 pins) — and the image installs
+them on top of the runtime lock. A transcribe/translate-only worker can drop the synthesis closure with
+`--build-arg INSTALL_TTS=0`; `INSTALL_ASR=0` does the same for recognition.
+
+The extras file that Phase 12 recorded as broken (`mojimoji==0.1.8`, which does not exist on PyPI — and neither
+does `0.1.3b1`, the version the Dockerfile claimed was newest) is repaired: the pin is `mojimoji==0.0.13`, the
+newest published release, and `misaki` is installed **without** the `[en]` extra, which would otherwise pull
+spaCy → torch → CUDA (~2.5 GB) into a process that never imports them. `worker/tests/test_phase13_locks.py` fails
+if either imaginary version ever comes back.
+
+```bash
+# CPU image with the Kokoro weights baked in (digest-verified at build time)
+docker build -f worker/Dockerfile --target cpu --build-arg FETCH_MODELS=1 -t dubverse-worker:0.13.0 .
+
+# the same image without weights: they are mounted at MODEL_DIR, or fetched by `tts.fetch_models`
+docker build -f worker/Dockerfile --target cpu -t dubverse-worker:0.13.0-nomodels .
+
+# bitexact provenance, printable and verifiable
+docker run --rm dubverse-worker:0.13.0 python -m dubverse_worker.models verify
+docker run --rm dubverse-worker:0.13.0 python -m dubverse_worker.capabilities --json
+```
+
+`FETCH_MODELS=1` runs `tts.fetch_models --download` and then `models verify` against
+`model_manifest.json`; a rebuild that produced different bytes fails the **build**, not a customer's job.
+`--emit-pins` prints the exact `faster-whisper` revision and per-file digests so a `WHISPER_REVISION` bump can be
+pinned in the manifest instead of "whatever the hub serves today".
+
+### Warm-up and readiness
+
+The entrypoint (`worker/docker-entrypoint.sh`) never invents a model: it exports `TTS_KOKORO_MODEL` /
+`TTS_KOKORO_VOICES` only when the files exist, then `exec`s the command. The worker process warms each
+*configured* engine at boot (`warmup.py`, bounded by `WORKER_WARMUP=1`), so the first job does not pay the
+1.3 – 1.5 s session load. `/ready` now includes two checks beyond the Phase 12 seven:
+
+| Check | Blocking? | What it proves |
+|---|---|---|
+| `models` | only on corruption | every configured model's size and SHA-256 match `model_manifest.json` |
+| `accelerator` | no | which device CTranslate2 sees, and whether GPU inference has actually been verified |
+
+```bash
+docker exec worker-cpu wget -qO- localhost:8081/ready | jq '.checks[] | {name, ok, detail}'
+# "accelerator": "cpu · gpu_inference=unverified"   <- correct on a CPU host
+```
+
+### The GPU image is built and unverified — on purpose
+
+`--target gpu` adds `requirements.cuda.lock.txt` (cuBLAS 12.9.3.13, cuDNN 9.29.0.40), `LD_LIBRARY_PATH` and
+`FASTER_WHISPER_DEVICE=cuda/float16`. **No transcription has been executed on a GPU in this repository**, because
+no GPU exists in the build or CI environment. Promoting it is a procedure, not a flag:
+
+```bash
+# on a host with a device
+docker build -f worker/Dockerfile --target gpu -t dubverse-worker:0.13.0-gpu .
+docker run --rm --gpus all -e ASR_PROVIDER=faster-whisper -e ASR_MODEL=small \
+  dubverse-worker:0.13.0-gpu python -m dubverse_worker.evidence --out /tmp/gpu-evidence
+# only if that passes, and only on that host, set GPU_INFERENCE_VERIFIED=1
+```
+
+Until then the capability matrix reports `gpu_inference: "unverified"`, `docker-compose.yml` leaves
+`GPU_INFERENCE_VERIFIED=0`, and the GPU CI job records `cuda_devices_visible: 0` as an artefact rather than a
+claim.
+
+### FFmpeg and the licence question
+
+The image installs Debian's `ffmpeg` **and** `ffprobe`; Debian builds them with `libx264`/`libx265`, which are
+GPL. `docs/PHASE_13_REPORT.md` §8 states the obligation (ship the corresponding source, or a written offer, and
+keep the notices) and the licence-compliant alternative (an LGPL build with `--disable-gpl --disable-libx264
+--disable-libx265`, shipped as its own layer and selected with `FFMPEG_BIN`/`FFPROBE_BIN`, which
+`render/bin.py` already honours). `docs/DEPENDENCY_LICENSES.md` marks ffmpeg `requires_review` and lists the
+models' licences alongside the packages'.
+
+### Proving it, rather than assuming it
+
+`.github/workflows/phase13-inference.yml` is the evidence job: it installs the three closures in a clean
+interpreter, builds the CPU image with the weights, and then **inside the container** runs the capability matrix,
+`models verify`, and `python -m dubverse_worker.evidence` — synthesis in eight languages, recognition with
+language auto-detection, and a real H.264/AAC render that must pass the renderer's seven gates. Its artefacts
+(evidence JSON, WAVs, MP4, subtitles, `binaries.txt`, `container.log`) are attached to the run.

@@ -133,10 +133,29 @@ jobs:
 
       - name: Build the CPU image with the weights baked in
         run: |
-          docker build -f worker/Dockerfile --target cpu \
+          set -o pipefail
+          docker build --progress=plain -f worker/Dockerfile --target cpu \
             --build-arg FETCH_MODELS=1 \
             --build-arg WHISPER_MODEL="$WHISPER_MODEL" \
-            -t dubverse-worker:cpu-evidence .
+            -t dubverse-worker:cpu-evidence . 2>&1 | tee "$RUNNER_TEMP/build-cpu.log"
+
+      # The runner's raw log is not readable from every environment that has to audit this job, but check-run
+      # annotations are. So a failed build republishes its own tail as annotations: the error text is part of the
+      # record instead of being buried in a log nobody downstream can open.
+      - name: Publish the build failure where it can be read
+        if: failure()
+        run: |
+          log="$RUNNER_TEMP/build-cpu.log"
+          if [ ! -f "$log" ]; then echo "::error::no build log was captured"; exit 0; fi
+          echo "::error::docker build (cpu) failed; last $(grep -c . "$log") log lines follow"
+          tail -30 "$log" | while IFS= read -r line; do
+            line="${line//\%/%25}"
+            printf '::error::%s\n' "$line"
+          done
+          echo "### docker build (cpu) — tail" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -80 "$log" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record the binaries and versions inside the image
         run: |
@@ -252,7 +271,7 @@ jobs:
     name: GPU image builds (inference unverified)
     runs-on: ubuntu-latest
     needs: locks
-    if: github.event_name != 'workflow_dispatch' || github.inputs.keep_gpu_build != 'false'
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.keep_gpu_build != 'false'
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -260,9 +279,20 @@ jobs:
       - name: Build the GPU target
         run: |
           mkdir -p evidence
-          docker build -f worker/Dockerfile --target gpu \
+          set -o pipefail
+          docker build --progress=plain -f worker/Dockerfile --target gpu \
             --build-arg FETCH_MODELS=0 \
-            -t dubverse-worker:gpu-evidence .
+            -t dubverse-worker:gpu-evidence . 2>&1 | tee "$RUNNER_TEMP/build-gpu.log"
+
+      - name: Publish the build failure where it can be read
+        if: failure()
+        run: |
+          log="$RUNNER_TEMP/build-gpu.log"
+          if [ ! -f "$log" ]; then echo "::error::no build log was captured"; exit 0; fi
+          tail -30 "$log" | while IFS= read -r line; do
+            line="${line//\%/%25}"
+            printf '::error::%s\n' "$line"
+          done
 
       - name: Record the honest verdict
         run: |

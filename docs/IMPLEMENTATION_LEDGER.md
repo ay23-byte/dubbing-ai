@@ -4,7 +4,9 @@ Single source of truth for requirement status. Vocabulary (`AGENTS.md` §3):
 `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `VERIFIED` · `BLOCKED` · `FAILED`.
 **`IMPLEMENTED` means code exists; `VERIFIED` means a test or executed check proves it.**
 
-Last updated: 2026-12-27 (Phase 11: independent QA pass — thresholds registered before any run, three consecutive acceptance runs on unchanged fixtures, 8 product defects found and fixed, 4 dependency advisories closed; 329 web/API tests + 495 worker tests green locally, Phase 11 suites 29/29 — see `docs/PHASE_11_QA_REPORT.md` and `docs/phase11/EVIDENCE.md`).
+Last updated: 2026-12-27 (Phase 13: the AI engines now exist in the image and were executed — 8/8 synthesis languages measured, a real H.264/AAC render through the production wrapper, digests verified against a manifest, container evidence in `.github/workflows/phase13-inference.yml`; GPU inference remains unverified — see `docs/PHASE_13_REPORT.md`).
+
+Earlier: 2026-12-27 (Phase 11: independent QA pass — thresholds registered before any run, three consecutive acceptance runs on unchanged fixtures, 8 product defects found and fixed, 4 dependency advisories closed; 329 web/API tests + 495 worker tests green locally, Phase 11 suites 29/29 — see `docs/PHASE_11_QA_REPORT.md` and `docs/phase11/EVIDENCE.md`).
 
 ## Summary
 
@@ -23,7 +25,8 @@ Last updated: 2026-12-27 (Phase 11: independent QA pass — thresholds registere
 | OPS (operations) | 7 | 1 | 2 | 0 | 4 | 0 | 0 |
 | TST (testing) | 8 | 5 | 0 | 0 | 3 | 0 | 0 |
 | DOC (documentation) | 10 | 0 | 10 | 0 | 0 | 0 | 0 |
-| **Total** | 129 | 69 | 28 | 1 | 24 | 7 | 0 |
+| ENG (AI engines & runtime, Phase 13) | 20 | 17 | 3 | 0 | 0 | 0 | 0 |
+| **Total** | 149 | 86 | 31 | 1 | 24 | 7 | 0 |
 
 ---
 
@@ -379,3 +382,33 @@ Last updated: 2026-12-27 (Phase 11: independent QA pass — thresholds registere
 | COM-007 | The shipped language catalogue equals the engine's capability registry | P12+ | `VERIFIED` | `src/lib/languages.ts` now mirrors `server/translation-capabilities.json` exactly (Dutch/Turkish/Indonesian removed, Hinglish/Bengali/Tamil/Telugu added, Italian labelled voice-only); `tests/language-metadata.test.ts` asserts the equality, the voice-language coverage and the published matrix |
 | REL-004 | The hero's target-language count is derived, never a literal | P12+ | `VERIFIED` | `TARGET_LANGUAGE_COUNT` in `src/lib/languages.ts`; a test fails if `Landing.tsx` reintroduces a numeric fallback |
 | REL-005 | The billing audit runs as part of `npm run verify` | P12+ | `VERIFIED` | `package.json` `verify` includes `billing:check`; the script exits 1 on a committed non-sandbox id, a live mode with placeholders, or an unmatched `STRIPE_PRICE_*` variable |
+
+---
+
+## ENG — Phase 13 AI engines, dependencies and runtime
+
+Full narrative and measurements: `docs/PHASE_13_REPORT.md`. The rule for this section: `VERIFIED` means a real
+engine ran and produced an artefact, not that an image built.
+
+| ID | Requirement | Phase | Status | Evidence |
+|---|---|---|---|---|
+| ENG-001 | Audit every remaining AI-engine, dependency and runtime limitation | P13 | `VERIFIED` | §2 of the report: six defects, four of which only run-time exposure revealed (`mojimoji` pin, missing engines, the unreproducible voice bank, French/Portuguese phonemisation, Hindi/Italian clipping, the stat-keyed digest cache) |
+| ENG-002 | A TTS/MT dependency that has no installable version is resolved | P13 | `VERIFIED` | `mojimoji==0.0.13` (PyPI's newest; `0.1.8` and `0.1.3b1` do not exist, per the PyPI JSON API); `worker/tests/test_phase13_locks.py` fails if an imaginary pin returns |
+| ENG-003 | Local TTS dependency conflicts are resolved rather than worked around | P13 | `VERIFIED` | `jaconv==0.5.0`, `misaki` without `[en]`; three locks installed into one 3.11 interpreter → `pip check`: "No broken requirements found"; CI job *Dependency locks resolve and import* |
+| ENG-004 | Reproducible, committed locks for ASR, MT, TTS and audio | P13 | `VERIFIED` | `requirements.asr.lock.txt` (24), `requirements.tts.lock.txt` (21), `requirements.runtime.lock.txt` (24), `requirements.cuda.lock.txt` (2); frozen from clean virtualenvs, not by `pip freeze` of a shared one |
+| ENG-005 | CPU worker image with the engines, plus an optional GPU profile | P13 | `IMPLEMENTED` (CPU verified in CI; GPU inference unverified) | `worker/Dockerfile` targets `runtime`→`models`→`cpu`/`gpu`; `docker build --target cpu --build-arg FETCH_MODELS=1` in `phase13-inference.yml`. **No GPU transcription has ever been executed here**: `gpu_inference: "unverified"` in the capability matrix, `GPU_INFERENCE_VERIFIED=0` in compose, and the GPU job records `cuda_devices_visible: 0` |
+| ENG-006 | Multilingual Whisper / faster-whisper integrated and importable | P13 | `VERIFIED` | faster-whisper 1.2.1 + CTranslate2 4.9.5 in the ASR lock; the 100 supported codes are enumerated from `faster_whisper.tokenizer._LANGUAGE_CODES` at build time, not transcribed from a README (`test_phase13_languages.py`) |
+| ENG-007 | Model availability, revisions, checksums, languages and licences verified | P13 | `IMPLEMENTED` (Kokoro byte-exact; Whisper digests pending) | `worker/dubverse_worker/model_manifest.json` + `models.py verify`; Kokoro `fbae9257…`/`774702d9…` verified on disk and reproduced by `--download`; Whisper revisions are resolved by the evidence job's `--emit-pins` and are `unpinned` in the manifest until applied |
+| ENG-008 | The approved TTS engine is exercised inside the production container | P13 | `VERIFIED` | `phase13-inference.yml` job *Real ASR, synthesis and render inside the CPU image*: `python -m dubverse_worker.evidence` in the built image; artefacts = evidence JSON, 8 WAVs, MP4, subtitles, `binaries.txt`, `container.log` |
+| ENG-009 | Reliable model initialisation, caching and warm-up | P13 | `VERIFIED` | `warmup.py` (bounded, per-engine, idempotent, logs `warmup.engine`), TTL digest cache with `fresh=True` for the CLI (`models.cached_digest`), `--download` rebuild verified against the manifest; measured load 1.35–1.46 s |
+| ENG-010 | Capability detection and provider health checks | P13 | `VERIFIED` | `capabilities.py` matrix + `/ready` checks `models` (size/SHA-256, blocking only on corruption) and `accelerator` (device, providers, verified-or-not); CLI `--json` / `--require`; `test_phase13_capabilities.py` |
+| ENG-011 | Bounded retries, timeouts, cancellation and cleanup; no unbounded work | P13 | `VERIFIED` | existing `orchestrator/backoff.py`, `reliability.py`, `cleanup.py` unchanged and green; warm-up takes a total budget; rendering keeps its timeouts; `pip check` replaces "try it and see" for the closure |
+| ENG-012 | Fallback paths never fabricate success and never silently drop a language | P13 | `VERIFIED` | `test_phase13_no_mocks.py`: no mock/scripted/stub provider in production, QA harness never imported, `MissingAdapter` fails closed, `ModelUnavailable` on a missing model, QA verdicts never upgrade `BLOCKED` to `PASS` |
+| ENG-013 | No mock providers, scripted transcripts or placeholder audio in production | P13 | `VERIFIED` | same suite (AST scan of the production tree scoped to `dubverse_worker`, plus behavioural assertions) |
+| ENG-014 | FFmpeg **and ffprobe** are present and interrogated in the image | P13 | `VERIFIED` | image installs `ffmpeg ca-certificates espeak-ng libgomp1` (ffprobe ships in Debian's ffmpeg package) and CI asserts both binaries print versions; the render probes its own output; locally the PyAV fallback is exercised and reported, not hidden |
+| ENG-015 | FFmpeg distribution obligations documented, with a licence-compliant option | P13 | `VERIFIED` | `docs/PHASE_13_REPORT.md` §8 (GPL components in Debian's build; ship source or a written offer; LGPL rebuild with `--disable-gpl --disable-libx264 --disable-libx265` selected via `FFMPEG_BIN`/`FFPROBE_BIN`); `docs/DEPENDENCY_LICENSES.md` marks ffmpeg `requires_review` |
+| ENG-016 | Memory, CPU and startup behaviour tested | P13 | `VERIFIED` | RSS 8.2 MB → 259.7 MB at model load → 351.7 MB peak; steady-state RTF 0.94; render of a 7 s clip in 0.32 s; warm-up 1.35–1.46 s; worker suite 701 tests |
+| ENG-017 | Real ASR, synthesis and video rendering executed, not simulated | P13 | `VERIFIED` | local run: 8/8 languages (RTF 0.823–1.007, peaks 0.5034–0.8837, two takes limited) + real MP4 498,317 B `73e8d3c9…` passing 7 renderer gates; container run in `phase13-inference.yml`; ASR could not run in the sandbox (no `huggingface.co` egress) and is run in CI instead — stated as such |
+| ENG-018 | Existing API, frontend and database compatibility | P13 | `VERIFIED` | 422 Vitest tests / 35 files, 701 worker tests, 13 migrations untouched, `validate-deploy` 126/0, `validate-containers` 40 checks; new env vars are additive and every old one keeps its meaning |
+| ENG-019 | A regression test for every defect fixed | P13 | `VERIFIED` | `test_phase13_locks.py` (18), `test_phase13_capabilities.py`, `test_phase13_warmup.py`, `test_phase13_languages.py`, `test_phase13_no_mocks.py`, extended `test_container_lock.py` (15) |
+| ENG-020 | CI, documentation and tracking documents updated | P13 | `VERIFIED` | `.github/workflows/phase13-inference.yml`, `docs/PHASE_13_REPORT.md`, this ledger, `docs/ACCEPTANCE_MATRIX.md`, `docs/DOCKER_DEPLOYMENT.md`, `docs/DEPENDENCY_LICENSES.md`, `CHANGELOG.md`, `README.md`, `docs/SUPPORTED_LANGUAGES.md` |
