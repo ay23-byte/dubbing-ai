@@ -14,6 +14,11 @@
 #   * **Deploy steps fail closed.** Every action that needs a cluster credential checks for it first and
 #     exits with a message naming the missing secret. There is no "deploy anyway" default.
 #
+#   * **A pushed tag builds; a human deploys.** `push: tags` exists so a release candidate's images are built
+#     (and proven buildable) before anyone promises they are. `migrate`, `deploy` and `smoke` are reachable only
+#     from `workflow_dispatch`, so tagging a release can never migrate a production database on its own. Phase 12
+#     found this the hard way: the first tag push ran the whole pipeline and failed in the image build job.
+#
 # Secrets this workflow expects, set as *environment* secrets so staging and production cannot share them:
 #   KUBE_CONFIG_B64, KUBE_CONTEXT, DATABASE_URL, PUBLIC_BASE_URL, SMOKE_ADMIN_TOKEN, SLACK_WEBHOOK_URL.
 
@@ -136,6 +141,8 @@ jobs:
           echo "api=$(cat api.digest)" >> "$GITHUB_OUTPUT"
 
   migrate:
+    # Build-and-verify only on a tag push; a database migration is a human decision.
+    if: github.event_name == 'workflow_dispatch'
     name: Migrate database
     needs: [gate, build]
     runs-on: ubuntu-latest
@@ -161,6 +168,7 @@ jobs:
         run: npm run db:migrate:postgres
 
   deploy:
+    if: github.event_name == 'workflow_dispatch'
     name: Deploy
     needs: [build, migrate]
     runs-on: ubuntu-latest
@@ -211,6 +219,7 @@ jobs:
           kubectl --context "${{ secrets.KUBE_CONTEXT }}" -n dubverse rollout status deployment/dubverse-worker-cpu --timeout=300s
 
   smoke:
+    if: github.event_name == 'workflow_dispatch'
     name: Smoke test
     needs: [deploy]
     runs-on: ubuntu-latest

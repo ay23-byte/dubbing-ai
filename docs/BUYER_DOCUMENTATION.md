@@ -25,7 +25,7 @@ render but their transcription quality has not been measured; one (Japanese) fai
 | API | ~11 000 lines JavaScript (Node 22, no framework) | 51 route modules, Zod contracts, one route kernel |
 | Worker | ~19 000 lines Python 3.12 | ASR, MT, TTS, render, orchestration, QA harness |
 | Migrations | 13 SQL files | RLS on every tenant table, checksummed |
-| Tests | 420 Vitest (35 files) + 505 pytest + 14 Playwright specs | see §6 |
+| Tests | 420 Vitest (35 files) + 511 pytest + 14 Playwright specs | see §6 |
 
 No web framework on the API side is a deliberate choice: the auth, tenancy and response-contract rules are
 implemented once in `server/kernel.js` and cannot be bypassed by adding a handler.

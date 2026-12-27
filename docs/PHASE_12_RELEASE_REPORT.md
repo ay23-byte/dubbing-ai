@@ -1,8 +1,9 @@
-# Phase 12 — Release Report: `v0.12.0-rc.2`
+# Phase 12 — Release Report: `v0.12.0-rc.3`
 
 **Product:** DubVerse — an open, self-hostable dubbing pipeline (video in, translated and re-voiced video out).
-**Release:** `v0.12.0-rc.2` (release candidate, not a general-availability release). `rc.2` is `rc.1` plus the
-follow-up in §11: the three gaps this report originally listed as partial, and one the new tests found.
+**Release:** `v0.12.0-rc.3` (release candidate, not a general-availability release). `rc.2` closed the three gaps
+this report originally listed as partial (and one the new tests found, §11); `rc.3` fixes what the first real image
+build exposed (§12) and stops a tag push from being able to deploy.
 **Branch:** `arena/501947aa-dubbing-ai`, based on `main` at `01a92d1`.
 **Commit under test:** `f2a124a` (CI run [52115881506](https://github.com/ay23-byte/dubbing-ai/actions/runs/52115881506), all four jobs
 green). `rc.2` is `rc.1` plus §11, so this report describes the release that exists now; the earlier `rc.1` evidence
@@ -177,6 +178,7 @@ branch. What follows is partial *capability*, which is different from a broken o
 | P-8 | Automatic retention purge | **PARTIAL** | `deleted_at` + a hardcoded 30-day window; no scheduled job deletes objects yet |
 | P-9 | Landing language count | **FIXED (see §11.3)** | the count is derived (`TARGET_LANGUAGE_COUNT`, 12) with no numeric fallback, and the catalogue now equals the engine's generated capability registry — which it did not: three languages were offered that no engine implements |
 | P-10 | Visible or perceptual watermark | **NOT IMPLEMENTED** | metadata disclosure only; the landing page says so |
+| P-11 | Local synthesis inside the worker image | **BLOCKED** | `worker/requirements-tts.txt` is not installable (`mojimoji==0.1.8` does not exist on PyPI) so the extras are not baked in; see §12.1 |
 
 ### 3.1 The quality numbers in one table (Phase 11 artefacts, unchanged)
 
@@ -224,6 +226,7 @@ prepared and validated, never "deployed".
 | 52112095039 | `599e122` | **success** | all four jobs: typecheck + lint ratchet + 380 tests + licences + build; Playwright against the real handlers; Docker configuration validity; worker lint + 505 tests + startup |
 | 52115588797 | `b1723fb` | **failure** | the studio deletion browser spec timed out at its "confirm if visible" click (the flake, fixed in `f2a124a`) |
 | 52115881506 | `f2a124a` | **success** | all four jobs on `rc.2`: 420 tests, the fixed browser spec, worker suite, docker validation |
+| 52116390219 | tag `v0.12.0-rc.2` | **failure (useful)** | the `Deploy` workflow ran on a tag push: release gate passed, **API image built and pushed**, worker image failed at `pip install -r requirements.lock.txt` — see §12 |
 
 The pipeline jobs are: **Typecheck, lint ratchet, tests, licence inventory, build**, **Browser tests (Playwright against the real API
 handlers)**, **Docker configuration is valid**, **Worker lint, tests and startup (Python)**. The database schema is installed from zero
@@ -264,8 +267,9 @@ or `BLOCKED`, and "PASS" always cites the artefact.
 | `COM-05` Whole-account data export | **PASS** | `GET /api/account/export`; `tests/account-export.test.ts` (11) + `tests/frontend/account-export.test.ts` (6) |
 | `COM-06` Price ids configurable; placeholders cannot be sold live | **PASS (mechanism)** | `server/billing/prices.js`; `tests/billing-prices.test.ts` (15) + 2 route cases; `npm run billing:check` |
 | `COM-07` Language catalogue equals the engine registry | **PASS** | `tests/language-metadata.test.ts` asserts equality with both generated capability files |
-| `INF-01` Production compose file is runnable as written | **BLOCKED** | no daemon; 126 structural checks pass instead |
+| `INF-01` Production compose file is runnable as written | **PARTIAL** | 126 structural checks pass; the API image is now built and pushed by CI, the worker image is fixed and awaiting its first successful build (§12) |
 | `INF-02` Live deployment on a public domain | **NOT DEPLOYED** | Section 4 |
+| `INF-03` A tag cannot deploy | **PASS** | `migrate`/`deploy`/`smoke` require `workflow_dispatch`; asserted by `worker/tests/test_container_lock.py` |
 
 ---
 
@@ -312,8 +316,9 @@ privileged one-shot rather than a long-lived service.
 | Stage | State | Evidence |
 | --- | --- | --- |
 | Production API image definition | written | `Dockerfile.api.prod`; structural checks pass |
-| Image built and pushed | **not done** | no container daemon in this environment |
-| Compose stack brought up | **not done** | same |
+| API image built and pushed | **done in CI** | run `52116390219`, job "Build and push images": `docker/build-push-action` pushed to GHCR |
+| Worker image built | **fixed, awaiting first green build** | the same run failed at `pip install`; `rc.3` replaces the dev lock with a runtime lock on a Python that has wheels (§12) |
+| Compose stack brought up | **not done** | no container daemon in this environment |
 | Kubernetes manifests | written, 126 checks pass | `deploy/k8s/*` parsed with `parseAllDocuments` |
 | Applied to a cluster | **not done** | no cluster, no `kubectl` |
 | Migrations on a real database | run in CI against a fresh Postgres | CI job "Install the schema from zero" |
@@ -447,6 +452,46 @@ published matrix in `docs/SUPPORTED_LANGUAGES.md`.
 Two lint-ratchet violations and a stale worker version assertion surfaced while re-running `npm run verify`; both
 were fixed in code (typed payloads in a test instead of `any`, a package-relative version assertion) rather than by
 raising the budget, which rule R11 forbids.
+
+---
+
+## 12. What the first real build found
+
+`rc.2` was the first release whose tag pushed after the deploy workflow existed, so it was the first time the
+worker image was ever built. CI run `52116390219`: the release gate passed, the **API image built and pushed** to
+GHCR, and the worker image failed at `pip install --no-cache-dir -r requirements.lock.txt` (exit 1).
+
+Two causes, both structural rather than incidental:
+
+1. **The image installed the developer's lock.** `requirements.lock.txt` is a `pip freeze` of the development
+   virtualenv, so it carries pytest, ruff, httpx, pgserver and iniconfig into a container that runs customer media.
+2. **The interpreter did not match the lock's provenance.** The lock was frozen on Python 3.11; the image said
+   `python:3.12-slim`. `pocketsphinx==5.1.1` publishes cp311 wheels only, so pip fell back to the source
+   distribution and asked for a compiler and cmake that a slim image does not have.
+
+`rc.3` fixes both: `worker/requirements.runtime.lock.txt` (24 runtime pins, frozen from a clean 3.11 virtualenv),
+`python:3.11-slim`, and `worker/tests/test_container_lock.py` — six offline tests that fail if the image lock
+gains a dev tool, if the two locks disagree about a version, if a declared runtime dependency is unpinned, if the
+Dockerfile installs the wrong lock or moves to an interpreter without wheels, or if the synthesis extras appear
+silently. The development lock also gained `opentelemetry-api==1.46.2`, a `fastapi==0.168.5` dependency its old
+freeze predated.
+
+**A safety defect surfaced at the same time.** The deploy workflow triggered on `push: tags`, so with environment
+secrets configured, tagging a release would have migrated and deployed production with nobody deciding to. `migrate`,
+`deploy` and `smoke` now require `workflow_dispatch`: a tag builds, a person deploys. The rule is asserted by a
+test rather than by a comment, because comments do not fail builds.
+
+### 12.1 `P-11`: the synthesis extras are not installable as written
+
+Attempting to resolve `worker/requirements-tts.txt` — the ~200 MB of ONNX runtime a local-speech deployment needs —
+fails at `mojimoji==0.1.8`: that version does not exist on PyPI (the newest published version is `0.1.3b1`). The
+extras are therefore not baked into the worker image, and this release does not pretend otherwise: the Dockerfile
+says so, `docs/DOCKER_DEPLOYMENT.md` says so, and this row exists so a buyer sees it before discovering it.
+
+What it means in practice: a deployment that synthesises speech locally needs either a corrected, lock-verified
+extras set (someone must resolve it on a machine with disk to spare and re-run the TTS suite) or a hosted TTS
+provider (`TTS_PROVIDER` pointing at one). Transcription, translation, rendering and every quality gate work
+without the extras.
 
 ---
 

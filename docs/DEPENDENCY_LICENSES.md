@@ -14,7 +14,7 @@ Model weights, datasets and media binaries are inventoried separately in
 * CI runs `node scripts/license-inventory.mjs --check` and fails on any violation or any
   Python dependency missing from the inventory map.
 
-## Summary — 242 npm packages, 32 Python packages
+## Summary — 242 npm packages, 33 Python packages
 
 | Licence | npm |
 |---|---|
@@ -64,6 +64,7 @@ Model weights, datasets and media binaries are inventoried separately in
 | iniconfig | 2.3.1 | MIT |
 | num2words | 0.5.14 | LGPL-2.1 |
 | numpy | 2.4.6 | BSD-3-Clause |
+| opentelemetry-api | 1.46.2 | Apache-2.0 |
 | packaging | 26.4 | Apache-2.0 OR BSD-2-Clause |
 | pluggy | 1.7.0 | MIT |
 | pocketsphinx | 5.1.1 | BSD-2-Clause |

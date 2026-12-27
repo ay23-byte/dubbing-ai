@@ -1,7 +1,7 @@
 {
   "name": "dubbing-ai",
   "private": true,
-  "version": "0.12.0-rc.2",
+  "version": "0.12.0-rc.3",
   "type": "module",
   "description": "AI video dubbing SaaS \u2014 genuine transcription, translation, voice synthesis and video re-rendering.",
   "engines": {

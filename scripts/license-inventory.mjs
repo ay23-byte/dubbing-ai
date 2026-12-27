@@ -62,6 +62,8 @@ const PYTHON_LICENSES = {
   docopt: 'MIT',
   num2words: 'LGPL-2.1',
   numpy: 'BSD-3-Clause',
+  // Pulled in by fastapi>=0.168 (OpenTelemetry trace context); Apache-2.0 is compatible with this project's terms.
+  'opentelemetry-api': 'Apache-2.0',
   'pocketsphinx': 'BSD-2-Clause',
   pycparser: 'BSD-3-Clause',
   sounddevice: 'MIT',

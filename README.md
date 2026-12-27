@@ -75,7 +75,7 @@ for sign-in. Startup fails closed with `CONFIG_INVALID` rather than serving with
 | Persistence | Supabase Postgres (or any managed Postgres) + private object storage; 13 checksummed migrations with RLS |
 | Pipeline | Long-running Python worker: ingest, ASR, translation, TTS, render, seven gates — claimed from a durable Postgres queue, never run in a request |
 | Observability | Prometheus `/metrics` on the worker, `/api/admin/health` + a console, 9 alert rules, structured JSON logs |
-| Tests | Vitest (420), pytest (505), Playwright (14 specs), an acceptance harness with pre-registered thresholds |
+| Tests | Vitest (420), pytest (511), Playwright (14 specs), an acceptance harness with pre-registered thresholds |
 | CI/CD | GitHub Actions: CI (typecheck, lint ratchet, tests, worker suite, browser suite, docker validation) and a gated deploy pipeline (`gate → build → migrate → deploy → smoke`) |
 
 ## Repository layout

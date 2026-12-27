@@ -7,7 +7,7 @@ The honest matrix. It distinguishes four different claims that are easy to confu
 * **verified** — Phase 11 measured it end to end and the result met the pre-registered thresholds;
 * **release quality** — verified *and* good enough to put in front of a paying customer without a caveat.
 
-Last updated at release candidate `v0.12.0-rc.2`; measurements are from
+Last updated at release candidate `v0.12.0-rc.3`; measurements are from
 `docs/PHASE_11_QA_REPORT.md` (commit `b59e360`).
 
 ## Source language

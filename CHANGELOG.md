@@ -1,12 +1,58 @@
 # Changelog
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/); the release
-candidate in this file is `v0.12.0-rc.2`, produced by Phase 12 and its follow-up.
+candidate in this file is `v0.12.0-rc.3`, produced by Phase 12 and its follow-up.
 
 The rule for this file: **a version is only listed as released when the release gate passed for it**, and a
 number that was measured is written as a number. Where something is unverified, it says so.
 
 ---
+
+## [v0.12.0-rc.3] — 2026-12-27 — release candidate (the image actually builds)
+
+The `rc.2` tag triggered the deploy workflow for the first time. It ran the release gate, then failed building
+the worker image — which is exactly what a build job is for. Two defects, both fixed here, plus a safety guard
+the failure exposed.
+
+### Fixed — the worker image could not build
+
+- **`worker/requirements.runtime.lock.txt`** (new): 24 runtime pins, frozen from a clean Python 3.11 virtualenv
+  containing only `requirements.txt`. The image was installing the *development* lock, which drags pytest, ruff,
+  httpx, pgserver and iniconfig into a container that runs customer media.
+- **`worker/Dockerfile`** now uses `python:3.11-slim` — the interpreter the lock was frozen from. On 3.12,
+  `pocketsphinx==5.1.1` has no wheel, so pip falls back to a source build that needs a compiler a slim image does
+  not have. That is the exact failure CI reported (`pip install -r requirements.lock.txt` → exit 1).
+- **`opentelemetry-api==1.46.2`** added to the development lock: it is a transitive dependency of
+  `fastapi==0.168.5` that the old freeze predates. The two locks now agree on every shared pin.
+- **`worker/tests/test_container_lock.py`** (6 tests): exact pins, no development tools in the image lock,
+  agreement between the two locks, every declared runtime dependency pinned, the Dockerfile installs the runtime
+  lock on a base image that has wheels for it, synthesis extras are absent *and* the Dockerfile says why.
+
+### Fixed — a tag push could have migrated a production database
+
+- `.github/workflows/deploy.yml` ran `gate → build → migrate → deploy → smoke` on `push: tags`. With environment
+  secrets configured, tagging a release would have migrated and deployed production with nobody deciding to.
+  `migrate`, `deploy` and `smoke` now carry `if: github.event_name == 'workflow_dispatch'`: **a tag builds, a
+  person deploys.** Asserted by a test, not a comment.
+
+### Known, and stated as known
+
+- `worker/requirements-tts.txt` is **not installable as written** (`mojimoji==0.1.8` does not exist on PyPI; the
+  newest published version is 0.1.3b1). The synthesis extras are therefore not baked into the worker image, and a
+  local-speech deployment needs either a corrected, lock-verified extras set or a hosted TTS provider. Recorded
+  as `P-11` in `docs/PHASE_12_RELEASE_REPORT.md`.
+- The API image built and pushed successfully in CI run `52116390219`; the worker image has not yet completed a
+  build with these fixes.
+
+### Verified
+
+| Check | Result |
+| --- | --- |
+| `npm run verify` | PASS |
+| Vitest | 420 passed in 35 files |
+| Worker pytest | **511 passed, 1 skipped** (505 + 6 container-lock tests) |
+| `worker/Dockerfile` build | pending CI run for this tag; the API image already builds |
+| `node scripts/release-gate.mjs` | 42/42 gates, READY for `0.12.0-rc.3` |
 
 ## [v0.12.0-rc.2] — 2026-12-27 — release candidate (follow-up)
 

@@ -8,7 +8,7 @@ specifics; the topology and the release procedure are in `docs/DEPLOYMENT.md`.
 | Image | Built from | Base | User | Port | Size (approx, uncompressed) |
 |---|---|---|---|---|---|
 | `dubverse-api` | `Dockerfile.api.prod` | `node:22-slim` | 10001 | 8787 | ~320 MB |
-| `dubverse-worker` | `worker/Dockerfile` | `python:3.12-slim` | `worker` (10001) | 8081 | ~1.2 GB (models mounted, not baked) |
+| `dubverse-worker` | `worker/Dockerfile` | `python:3.11-slim` | `worker` (10001) | 8081 | ~1.2 GB (models mounted, not baked) |
 | `dubverse-web` | `Dockerfile` | `nginxinc/nginx-unprivileged:1.27-alpine` | 101 | 8080 | ~55 MB |
 
 Development images (`Dockerfile.api` with the dev adapter, `web.Dockerfile` with Vite) are not used in
@@ -129,3 +129,22 @@ to un-apply a schema change. If a migration is wrong, fix it forward with a new 
 | `migrate` exits 1 | checksum drift in `db/migrations` | `npm run db:check`, read the checked-in checksum list |
 | `web` 502 on `/api` | API not up, or the proxy target differs | `docker exec web wget -qO- http://api:8787/api/health` |
 | GPU worker starts but claims nothing | `WORKER_POOL` not `gpu`, or no `nvidia` runtime | `docker inspect` → `DeviceRequests`, worker log |
+
+## The worker image, and why it has its own lock
+
+The image installs `worker/requirements.runtime.lock.txt`, not `requirements.lock.txt`. The latter is a freeze
+of the development virtualenv and carries pytest, ruff, httpx and pgserver — tools that have no place in a
+container that runs customer media — and the first real build of this image failed on exactly that file.
+
+It also failed for a second reason worth recording: the lock was frozen on Python 3.11 while the image said
+`python:3.12-slim`, and `pocketsphinx==5.1.1` publishes cp311 wheels only. On 3.12 pip falls back to the source
+distribution, which wants a compiler and cmake that a slim image does not have. The base image is now
+`python:3.11-slim` to match the lock's provenance, and `worker/tests/test_container_lock.py` fails if the two
+drift apart again.
+
+**Synthesis extras are not in this image.** `worker/requirements-tts.txt` (~200 MB: kokoro-onnx, onnxruntime,
+misaki) is an optional install for a deployment that renders speech; a transcribe/translate-only worker must not
+carry it. As of this release that extras file is also **not installable as written** (`mojimoji==0.1.8` does not
+exist on PyPI — the newest published version is 0.1.3b1), so it is not baked in. A deployment that synthesises
+locally needs a worker image built from a corrected, lock-verified extras set; a deployment that uses a hosted
+TTS provider does not. Recorded as `P-11` in `docs/PHASE_12_RELEASE_REPORT.md`.

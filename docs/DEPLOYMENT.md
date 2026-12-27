@@ -168,7 +168,7 @@ the CSP with your project URL — a CSP that blocks the auth service is a login 
 # 1. gate (same as CI, plus the release gate)
 npm run verify && node scripts/release-gate.mjs
 
-# 2. build and push the three images (the workflow does this on a tag)
+# 2. build and push the three images (a tag push runs gate + build; only a manual dispatch deploys)
 docker build -f Dockerfile.api.prod -t ghcr.io/<owner>/dubverse-api:<tag> .
 docker build -f worker/Dockerfile -t ghcr.io/<owner>/dubverse-worker:<tag> .
 docker build -t ghcr.io/<owner>/dubverse-web:<tag> .
@@ -182,6 +182,11 @@ docker compose -f deploy/production/docker-compose.production.yml --env-file .en
 # 5. smoke: liveness, readiness, and that a worker is alive
 BASE_URL=https://app.example.com ADMIN_TOKEN=... node scripts/smoke-deploy.mjs
 ```
+
+**A tag builds; a person deploys.** `.github/workflows/deploy.yml` triggers on `workflow_dispatch` and on
+`push: tags`, but `migrate`, `deploy` and `smoke` carry `if: github.event_name == 'workflow_dispatch'`. Pushing
+`v0.12.0-rc.3` therefore proves the three images build and push to GHCR without touching a database. Phase 12
+learned this the expensive way: before the guard existed, the first tag push ran the whole pipeline.
 
 **Rollback.** `kubectl rollout undo` (or `docker compose up -d` with the previous image tag) restores the
 previous code. Schema changes are additive, so the previous code runs against the new schema; that is the

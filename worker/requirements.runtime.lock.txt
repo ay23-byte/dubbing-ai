@@ -1,0 +1,41 @@
+# Runtime dependency lock for the **worker image** (rule R9 made practical).
+#
+# Why this file exists in addition to `requirements.lock.txt`:
+#
+#   * `requirements.lock.txt` is a `pip freeze` of the *development* virtualenv. It therefore contains
+#     pytest, ruff, iniconfig, pluggy, httpx and pgserver — tools a production image has no business
+#     carrying, and 200 MB of attack surface in a container.
+#   * The Phase 12 deploy workflow proved the difference the hard way: the worker image build failed at
+#     `pip install -r requirements.lock.txt`, because `pocketsphinx==5.1.1` publishes cp311 wheels only and
+#     the image was `python:3.12-slim`, so pip fell back to the source distribution and needed a compiler
+#     that a slim image does not have.
+#
+# Provenance: frozen with `python -m pip freeze` in a clean Python **3.11.2** virtualenv containing only
+# `requirements.txt`. `worker/Dockerfile` pins `python:3.11-slim` to match, and
+# `worker/tests/test_container_lock.py` fails if these two facts drift apart.
+#
+# Regenerate: python3.11 -m venv /tmp/rt && /tmp/rt/bin/pip install -r requirements.txt && /tmp/rt/bin/pip freeze
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+av==18.1.1
+cffi==2.1.1
+click==8.5.1
+docopt==0.6.2
+fastapi==0.168.5
+h11==0.16.0
+idna==3.22
+num2words==0.5.14
+numpy==2.4.6
+opentelemetry-api==1.46.2
+pocketsphinx==5.1.1
+psycopg==3.2.3
+psycopg-binary==3.2.3
+pycparser==3.12
+pydantic==2.14.4
+pydantic_core==2.50.5
+sounddevice==0.5.6
+starlette==1.11.2
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+uvicorn==0.34.0
