@@ -77,7 +77,10 @@ SOURCES: dict[str, Source] = {
         id="kokoro-ja",
         language="ja",
         files=(PHASE05_AUDIO / "ja.wav",),
-        scripts=("おはようございます。オーロラサポートのプリヤです。ご注文番号48213は三月十二日に発送しました。ありがとうございます。領収書をメールでお願いします。",),
+        scripts=(
+            "おはようございます。オーロラサポートのプリヤです。ご注文番号48213は三月十二日に発送しました。"
+            "ありがとうございます。領収書をメールでお願いします。",
+        ),
         licence="Kokoro-82M (Apache-2.0) output rendered by this repository in Phase 05",
         conditions=("clean", "single-speaker", "24 kHz mono"),
     ),
@@ -85,7 +88,10 @@ SOURCES: dict[str, Source] = {
         id="kokoro-es",
         language="es",
         files=(PHASE05_AUDIO / "es.wav",),
-        scripts=("Buenos días, le llamo de Atención al Cliente de Aurora. Su pedido 48213 se envió el doce de marzo. Gracias. Por favor, envíe el recibo por correo electrónico.",),
+        scripts=(
+            "Buenos días, le llamo de Atención al Cliente de Aurora. Su pedido 48213 se envió el doce de "
+            "marzo. Gracias. Por favor, envíe el recibo por correo electrónico.",
+        ),
         licence="Kokoro-82M (Apache-2.0) output rendered by this repository in Phase 05",
         conditions=("clean", "single-speaker", "24 kHz mono"),
     ),
@@ -146,7 +152,7 @@ def build_source_audio(language: str, target_seconds: float, destination: Path) 
     clips: list[np.ndarray] = []
     scripts: list[str] = []
     inputs: list[dict] = []
-    for path, script in zip(source.files, source.scripts):
+    for path, script in zip(source.files, source.scripts, strict=False):
         samples, rate = read_wav(path)
         samples = _resample(samples, rate, SOURCE_RATE_HZ)
         clips.append(samples)
@@ -160,7 +166,7 @@ def build_source_audio(language: str, target_seconds: float, destination: Path) 
     spoken: list[tuple[float, float, str]] = []
     cursor = 0
     for _ in range(repeats):
-        for clip, script in zip(clips, scripts):
+        for clip, script in zip(clips, scripts, strict=False):
             pieces.append(clip)
             start = cursor / SOURCE_RATE_HZ
             end = (cursor + clip.size) / SOURCE_RATE_HZ
@@ -267,7 +273,10 @@ def build_condition_audio(condition: str, destination: Path, seconds: float = 30
             "path": str(destination),
             "sha256": digest(destination),
             "condition": "noisy",
-            "construction": f"{base['construction']} plus deterministic pink noise at a measured ~{target_snr_db:.0f} dB SNR",
+            "construction": (
+                f"{base['construction']} plus deterministic pink noise at a measured "
+                f"~{target_snr_db:.0f} dB SNR"
+            ),
             "measured_snr_db": round(
                 20 * np.log10(speech_rms / (float(np.sqrt(np.mean(scaled**2))) or 1e-6)), 2
             ),

@@ -22,7 +22,6 @@ from ..orchestrator import production
 from ..orchestrator.stages import StageContext, StageFailed, StageUnavailable
 from . import metrics as qa_metrics
 from .fixtures import (
-    SOURCES,
     build_condition_audio,
     build_source_audio,
     build_source_video,
@@ -176,7 +175,7 @@ def run_case(
                 "seconds": round(time.perf_counter() - started, 3),
             }
             return None
-        except Exception as error:  # noqa: BLE001 - a crash is a QA finding, not a script error
+        except Exception as error:
             result.stages[name] = {
                 "status": "ERROR",
                 "reason": f"{type(error).__name__}: {error}",
@@ -413,7 +412,10 @@ def _measure(
         else:
             measured["synthesis"]["lexical"] = {
                 "status": "BLOCKED",
-                "reason": "no recogniser for this language; re-recognising English over it would be a false measurement",
+                "reason": (
+                    "no recogniser for this language; re-recognising English over it would be a false "
+                    "measurement"
+                ),
             }
     else:
         status = result.stages.get("synthesize", {}).get("status", "BLOCKED")
@@ -444,7 +446,10 @@ def _measure(
         measured["render"] = {
             "status": "MEASURED",
             # The render stage already reduces its gates to booleans; `verify` re-runs them and keeps detail.
-            "gates": {name: (gate.get("passed") if isinstance(gate, dict) else bool(gate)) for name, gate in gates.items()},
+            "gates": {
+                name: (gate.get("passed") if isinstance(gate, dict) else bool(gate))
+                for name, gate in gates.items()
+            },
             "container_duration": probe_duration(video),
             "video_sha256": digest(video),
             "bytes": video.stat().st_size,
@@ -527,7 +532,16 @@ def evaluate(result: CaseResult, thresholds: dict) -> dict:
 
 def _blocked_reason(metrics: dict, name: str) -> str:
     """Why a metric has no number, in the product's own words rather than "n/a"."""
-    for group in ("asr", "translation", "synthesis", "alignment", "audio", "render", "speaker_consistency", "operation"):
+    for group in (
+        "asr",
+        "translation",
+        "synthesis",
+        "alignment",
+        "audio",
+        "render",
+        "speaker_consistency",
+        "operation",
+    ):
         reason = (metrics.get(group) or {}).get("reason")
         if reason:
             return str(reason)

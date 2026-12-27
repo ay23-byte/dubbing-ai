@@ -2,5 +2,5 @@
 -r requirements.txt
 httpx==0.28.1
 pgserver==0.1.4  # real PostgreSQL for the Phase 08 reliability harness (dev/evidence only)
-pytest==8.3.4
+pytest==9.2.0  # 8.3.4 carries PYSEC-2026-1845; the suite passes on 9.x
 ruff==0.8.4

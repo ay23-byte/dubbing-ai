@@ -55,6 +55,7 @@ const NOTES = {
  * what keeps the inventory complete when someone adds a dependency.
  */
 const PYTHON_LICENSES = {
+  'annotated-doc': 'MIT',
   'annotated-types': 'MIT',
   av: 'BSD-3-Clause',
   cffi: 'MIT-0',

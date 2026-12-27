@@ -18,7 +18,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
 from dubverse_worker.audio import loudness
 from dubverse_worker.qa import fixtures, metrics, runner
 from dubverse_worker.qa.runner import CaseResult
@@ -115,7 +114,11 @@ def test_educational_fixture_loops_its_reference_with_the_audio(tmp_path):
 @pytest.mark.parametrize(
     ("reference", "hypothesis", "expected"),
     [
-        ("Your order 48213 was shipped on 12 March.", "your order forty eight thousand two hundred thirteen was shipped on twelve march", 1.0),
+        (
+            "Your order 48213 was shipped on 12 March.",
+            "your order forty eight thousand two hundred thirteen was shipped on twelve march",
+            1.0,
+        ),
         ("Order 48213.", "order 48213.", 1.0),
         ("Order 48213.", "order 48218.", 0.0),
         ("मार्च १२ को भेजा गया।", "मार्च १२ को भेजा गया।", 1.0),

@@ -23,11 +23,11 @@ import platform
 import shutil
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import fixtures
-from .runner import CaseResult, evaluate, evaluate_duration, persist, run_case
+from .runner import evaluate, evaluate_duration, persist, run_case
 
 REPO_ROOT = fixtures.REPO_ROOT
 DEFAULT_OUT = REPO_ROOT / "docs" / "phase11" / "acceptance"
@@ -120,7 +120,7 @@ def run(
 
     manifest = {
         "run_id": run_id,
-        "started_at": datetime.now(timezone.utc).isoformat(),
+        "started_at": datetime.now(UTC).isoformat(),
         "thresholds": {"path": str(THRESHOLDS.relative_to(REPO_ROOT)), "sha256": _sha256(THRESHOLDS)},
         "fixtures": fixtures.manifest(),
         "environment": _environment(),
