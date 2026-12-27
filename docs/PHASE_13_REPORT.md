@@ -236,6 +236,39 @@ enumerates. The string is now computed from that table — `multilingual (100 la
 literal-free fallback when the engine is not installed, and a test forbids the claim form from coming back as a
 constant. A number in a customer-facing readiness probe that no engine produces is just a sentence.
 
+### 2.5d A local voice engine was treated as metered, and the probe blamed the operator for it
+
+The same container run showed `[FAIL] asr/asr_available: ASR_PROVIDER is not set` for a container that was given
+`-e ASR_PROVIDER=faster_whisper`. It was not set *any more*: `load_config` had rejected the environment, because
+`MONTHLY_SPEND_CAP_USD=0` plus a named TTS provider trips rule R7 — and `metered_stages()` treated **every** TTS
+provider as metered, including Kokoro, which is an ONNX graph executed in this process and cannot spend money. Two
+defects, one behind the other:
+
+* **Kokoro and Piper are not metered.** `UNMETERED_TTS_PROVIDERS = {kokoro, piper, espeak-ng}` now exists, mirroring
+  the ASR rule that already treated local engines as free. An unrecognised voice engine is still metered — "I have
+  never heard of it" must not mean "it is free" — and Chatterbox stays metered because its weights are unverified.
+* **A rejected configuration now says so.** `capabilities.config_probe()` returns the configuration *and* the reason
+  it is empty; the matrix carries a `configuration` block (`{"ok": false, "detail": "ConfigError: … MONTHLY_SPEND_CAP_USD
+  is 0 …"}`) and the ASR report reads *"the worker configuration was rejected, so no provider is selected"* instead of
+  *"ASR_PROVIDER is not set"*. A readiness probe that blames the wrong setting sends an operator hunting in the wrong
+  place, which is how this cost three CI cycles.
+
+### 2.5e The render duration gate measured the subtitle padding, and the fixture was the wrong length
+
+`[FAIL] render/render_verification_gates: {… 'duration_consistency': False …}` — the only gate that failed. Two
+reasons, both real, both invisible while the probe was PyAV:
+
+* the renderer compared the **container** duration with the plan. In this file the container is 7.00 s while the
+  picture is 6.40 s, because two `mov_text` subtitle tracks run to the end of the plan and AAC pads a frame. The
+  gate now measures the **video stream** duration and keeps the container duration only for the A/V consistency
+  check, so a correct render is not failed for its subtitle padding.
+* the synthetic source clip was built with `-shortest`, which cuts it to the length of the voice take: a 7.0 s plan
+  produced a 6.4 s fixture. `synthetic_video_command(…, pad_to_seconds=…)` pads the audio with `apad -t` instead,
+  and the evidence uses it. The gate now compares like with like: the render's picture against the source's.
+
+That is the value of running the evidence twice, in two different readers: the local PyAV run passed, the container
+ffprobe run did not, and the difference was a genuine defect in the fixture and in the gate.
+
 ### 2.6 A digest cache that a swapped checkpoint could slip past
 
 `models.py` caches model digests because `/ready` is polled every 30 s and hashing 92 MB per poll is a

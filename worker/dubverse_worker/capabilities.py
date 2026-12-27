@@ -218,44 +218,60 @@ def model_report(env: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
 # --------------------------------------------------------------------------- pipeline stages
 
 
-def probe_config(env: Mapping[str, str] | None):
+def config_probe(env: Mapping[str, str] | None = None) -> tuple[Any, str | None]:
+    """Return the worker configuration **and** why it is empty, when it is empty.
+
+    Reporting "ASR_PROVIDER is not set" for a box whose configuration was rejected outright is a small lie with a
+    large consequence: Phase 13's container job did exactly that (`MONTHLY_SPEND_CAP_USD=0` fails rule R7 for a
+    named provider), and the capability matrix blamed the operator's provider setting instead of the actual fault.
+    """
     from .config import WorkerConfig, load_config
 
     try:
-        return load_config(dict(_env(env)))
-    except Exception:
-        # A capability report must work on a half-configured box: that is exactly when it is most useful.
-        return WorkerConfig(
-            database_url="",
-            providers={},
-            provider_keys={},
-            spend_cap_usd=0.0,
-            worker_id="capability-probe",
-            port=0,
-            host="127.0.0.1",
-            log_level="warning",
-            lease_seconds=60,
-            max_attempts=3,
-            poll_interval_seconds=2.0,
-            work_dir="/tmp",
-            ffmpeg_bin="",
-            ffprobe_bin="",
-            run_loop=False,
+        return load_config(dict(_env(env))), None
+    except Exception as error:
+        return (
+            WorkerConfig(
+                database_url="",
+                providers={},
+                provider_keys={},
+                spend_cap_usd=0.0,
+                worker_id="capability-probe",
+                port=0,
+                host="127.0.0.1",
+                log_level="warning",
+                lease_seconds=60,
+                max_attempts=3,
+                poll_interval_seconds=2.0,
+                work_dir="/tmp",
+                ffmpeg_bin="",
+                ffprobe_bin="",
+                run_loop=False,
+            ),
+            f"{type(error).__name__}: {error}",
         )
+
+
+def probe_config(env: Mapping[str, str] | None):
+    config, _ = config_probe(env)
+    return config
 
 
 def asr_reports(env: Mapping[str, str] | None = None) -> list[EngineReport]:
     from .asr.registry import KNOWN_PROVIDERS, asr_capability
 
-    config = probe_config(env)
+    config, config_error = config_probe(env)
     capability = asr_capability(config, env=dict(_env(env)))
     selected = (config.providers.get("asr") or "").strip()
+    reason = capability.reason
+    if config_error and not capability.available:
+        reason = f"the worker configuration was rejected, so no provider is selected: {config_error}"
     reports = [
         EngineReport(
             "asr",
             capability.provider,
             capability.available,
-            capability.reason if not capability.available else f"{capability.languages}",
+            reason if not capability.available else f"{capability.languages}",
             () if capability.available else (capability.provider,),
             {"configured": capability.configured, "engine": capability.engine, "selected": selected},
         )
@@ -339,8 +355,15 @@ def matrix(env: Mapping[str, str] | None = None) -> dict[str, Any]:
     }
     models = model_report(source)
     accelerator = accelerator_report(source)
+    _config, config_error = config_probe(source)
     return {
         "verified_on": VERIFIED_ON,
+        # A rejected configuration is a first-class finding: without it every stage below reads "not
+        # configured", and the report blames the operator's provider settings instead of the actual fault.
+        "configuration": {
+            "ok": config_error is None,
+            "detail": config_error or "the worker environment is valid",
+        },
         "stages": {
             stage: {
                 "available": available[stage],

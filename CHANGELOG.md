@@ -61,6 +61,14 @@ by watching a build succeed. Every number below was measured; `docs/PHASE_13_REP
   resolved as file paths — and a `MODEL_DIR` guess could shadow the real file. Directories now expand to the files
   the entry declares, the ASR entries declare only the path variable (with `env_kind: directory`), and an existing
   file always beats a guess. Three tests.
+- **A local voice engine was treated as metered.** `TTS_PROVIDER=kokoro` with `MONTHLY_SPEND_CAP_USD=0` was
+  rejected by rule R7, so a local-only worker could not boot without a fake budget; `UNMETERED_TTS_PROVIDERS`
+  ({kokoro, piper, espeak-ng}) now mirrors the ASR rule. An unrecognised voice engine stays metered.
+- **A rejected configuration was reported as "ASR_PROVIDER is not set".** The capability matrix now carries a
+  `configuration` block naming the actual `ConfigError`, and the ASR report says the configuration was rejected.
+- **The render duration gate measured subtitle padding, and the evidence fixture was shorter than its plan.**
+  The gate compares the *video stream* duration (container duration is kept for A/V consistency), and
+  `synthetic_video_command(…, pad_to_seconds=…)` pads the fixture instead of cutting it with `-shortest`.
 - **The voice bank's pinned digest was not reproducible** (see below).
 
 ### Added

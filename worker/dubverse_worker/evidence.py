@@ -471,7 +471,16 @@ def render(evidence: Evidence, out_dir: Path) -> None:
     dub_seconds = float(next(row["audio_seconds"] for row in evidence.synthesis if row.get("wav") == str(dub)))
     seconds = max(2.0, dub_seconds + 0.6)
     args = cmd.synthetic_video_command(
-        tools.ffmpeg, out=source, width=640, height=360, fps=25, seconds=seconds, audio_in=dub
+        tools.ffmpeg,
+        out=source,
+        width=640,
+        height=360,
+        fps=25,
+        seconds=seconds,
+        audio_in=dub,
+        # Pad the take to the plan rather than cutting the clip to the take: the renderer's duration gate compares
+        # the render with its source, and a fixture that is shorter than the plan makes that comparison meaningless.
+        pad_to_seconds=seconds,
     )
     built = bin_mod.run(args, timeout=180)
     if built.returncode != 0:
@@ -493,8 +502,8 @@ def render(evidence: Evidence, out_dir: Path) -> None:
     evidence.gate(
         "render_source",
         source.exists() and source.stat().st_size > 0 and bool(source_info.get("video")),
-        f"source clip {source.stat().st_size if source.exists() else 0} bytes, {seconds:.2f}s, "
-        f"probed with {source_info.get('reader')}",
+        f"source clip {source.stat().st_size if source.exists() else 0} bytes, planned {seconds:.2f}s, "
+        f"probed {source_info.get('duration_seconds')}s with {source_info.get('reader')}",
         stage="render",
     )
 

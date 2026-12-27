@@ -180,6 +180,8 @@ jobs:
           docker run --rm \
             -e ASR_PROVIDER=faster_whisper \
             -e TTS_PROVIDER=kokoro \
+            # Both engines are local, so no budget is involved — and since Phase 13 a local voice engine no longer
+            # trips rule R7, which means this line also proves that a local-only worker boots with no fake cap.
             -e MONTHLY_SPEND_CAP_USD=0 \
             -e LOG_LEVEL=info \
             -v "$PWD/evidence:/work/evidence" \

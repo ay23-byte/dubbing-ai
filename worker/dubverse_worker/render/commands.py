@@ -370,6 +370,7 @@ def synthetic_video_command(
     audio_in: Pathish | None = None,
     tone_hz: float | None = 440.0,
     crf: int = 26,
+    pad_to_seconds: float | None = None,
 ) -> list[str]:
     """Build a source clip with FFmpeg's own `testsrc2` and (optionally) a real audio file.
 
@@ -377,11 +378,20 @@ def synthetic_video_command(
     generated test pattern. It is a genuine H.264 file that FFmpeg writes and FFmpeg reads back, which is what
     the renderer is exercised against; the words on screen come from burned-in captions later, and the audio is
     the Phase 05/06 fixture mix where a case needs speech.
+
+    `pad_to_seconds` pads the audio with silence (`apad -t`) instead of cutting the clip to the shortest input.
+    Phase 13 needs it: with a 6.4 s voice take and a 7.0 s plan, `-shortest` produced a 6.4 s source, so the
+    duration gate compared a 7.0 s render against a 6.4 s source — a 0.6 s difference manufactured by the fixture,
+    which only showed up once the same evidence ran with ffprobe inside the image.
     """
     args: list[str] = [_s(ffmpeg), "-v", "error", "-nostdin", "-y"]
     args += ["-f", "lavfi", "-i", f"testsrc2=size={width}x{height}:rate={fps}:duration={seconds:.3f}"]
     if audio_in is not None:
-        args += ["-i", _s(audio_in), "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "160k", "-shortest"]
+        args += ["-i", _s(audio_in), "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "160k"]
+        if pad_to_seconds is None:
+            args += ["-shortest"]
+        else:
+            args += ["-af", "apad", "-t", f"{float(pad_to_seconds):.3f}"]
     elif tone_hz is not None:
         args += [
             "-f",

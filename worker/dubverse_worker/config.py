@@ -97,6 +97,12 @@ class WorkerConfig:
 #: Translation providers that cost nothing per call: a local checkpoint and the in-repo transliterator.
 UNMETERED_MT_PROVIDERS = frozenset({"madlad", "script_variant", "none", "disabled"})
 
+#: Voice engines that run on our own hardware at no per-call cost. Kokoro is an ONNX graph executed by
+#: onnxruntime in this process and Piper is a local binary; naming either of them does not create spend, so
+#: demanding a budget cap for them would only teach operators to set a fake one. Everything else — including an
+#: unrecognised name — stays metered, because "I have never heard of it" must not mean "it is free".
+UNMETERED_TTS_PROVIDERS = frozenset({"kokoro", "piper", "espeak-ng", "espeak_ng"})
+
 
 def metered_stages(providers: dict[str, str]) -> list[str]:
     """Which named stages bill per call. Local ASR engines do not; anything unrecognised does."""
@@ -107,7 +113,8 @@ def metered_stages(providers: dict[str, str]) -> list[str]:
     mt = (providers.get("mt") or "").strip()
     if mt and mt not in UNMETERED_MT_PROVIDERS:
         stages.append("mt")
-    if (providers.get("tts") or "").strip():
+    tts = (providers.get("tts") or "").strip()
+    if tts and tts not in UNMETERED_TTS_PROVIDERS:
         stages.append("tts")
     return stages
 
