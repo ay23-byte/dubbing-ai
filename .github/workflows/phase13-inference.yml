@@ -289,44 +289,49 @@ jobs:
       - name: Diagnose the failure
         if: failure()
         run: |
-          set -o pipefail || true
+          # GitHub keeps at most ten annotations per step and drops the rest silently, so this publishes the
+          # *most* informative lines first: the evidence run's own tail (a crash or a [FAIL] gate), then the
+          # gate table, then what is on disk under /models. Everything longer goes to the step summary.
           {
-            echo "--- /models ---"
-            docker run --rm --entrypoint sh dubverse-worker:cpu-evidence -c 'ls -la /models /models/kokoro /models/whisper 2>&1 | head -30; env | grep -E "KOKORO|WHISPER|TTS_|MODEL_DIR" | sort' || true
-            echo "--- engine view ---"
+            echo '--- evidence.log (tail) ---'
+            [ -s evidence/evidence.log ] && tail -40 evidence/evidence.log || echo 'no evidence.log'
+            echo '--- /models ---'
+            docker run --rm --entrypoint sh dubverse-worker:cpu-evidence -c 'ls -la /models /models/kokoro /models/whisper 2>&1 | head -30' || true
+            echo '--- capability matrix ---'
             docker run --rm --entrypoint python dubverse-worker:cpu-evidence -m dubverse_worker.capabilities --json || true
           } > "$RUNNER_TEMP/diagnose.log" 2>&1
-          tail -50 "$RUNNER_TEMP/diagnose.log" | while IFS= read -r line; do
-            printf '::error::%s\n' "${line//\%/%25}"
-          done
-          # The evidence run's own output is the first place a crash shows up, so it is published first.
-          if [ -s evidence/evidence.log ]; then
-            { echo "--- evidence.log (tail) ---"; tail -60 evidence/evidence.log; } > "$RUNNER_TEMP/evidence-tail.log"
-            tail -60 "$RUNNER_TEMP/evidence-tail.log" | while IFS= read -r line; do
-              printf '::error::%s\n' "${line//\%/%25}"
-            done
-          fi
           python - <<'PY' > "$RUNNER_TEMP/gates.log" 2>&1 || true
           import json, pathlib
           path = pathlib.Path("evidence/phase13-evidence.json")
           if not path.exists():
               raise SystemExit("no evidence record was produced")
           report = json.loads(path.read_text())
+          print("passed:", report["summary"]["passed"], "failed:", report["summary"]["failed"])
           for gate in report["gates"]:
               if not gate["ok"]:
                   print("FAILED GATE", gate.get("name"), "::", gate.get("detail"))
           for row in report.get("recognition") or []:
               if not row.get("ok"):
                   print("RECOGNITION", row.get("language"), "::", row.get("error"))
-          for row in (report.get("warmup") or {}).get("warmed") or []:
-              print("WARM", row.get("stage"), row.get("ok"), row.get("elapsed_ms"), row.get("detail"))
           render = report.get("render") or {}
           print("RENDER gates", json.dumps(render.get("gates")))
-          print("RENDER report", json.dumps(render.get("report"))[:1200])
           PY
-          tail -50 "$RUNNER_TEMP/gates.log" | while IFS= read -r line; do
+          {
+            echo '--- gates ---'
+            cat "$RUNNER_TEMP/gates.log" 2>/dev/null || true
+            echo '--- evidence.log tail ---'
+            grep -E '\\[FAIL\\]|Traceback|Error|error:' evidence/evidence.log 2>/dev/null | tail -5 || true
+            tail -5 evidence/evidence.log 2>/dev/null || true
+          } > "$RUNNER_TEMP/short.log" 2>&1
+          # at most ten annotations: five from the gate table, five from the evidence tail
+          { grep -E 'passed:|FAILED GATE|RECOGNITION|RENDER gates' "$RUNNER_TEMP/short.log" | head -5 || true;
+            tail -5 "$RUNNER_TEMP/short.log" || true; } | while IFS= read -r line; do
             printf '::error::%s\n' "${line//\%/%25}"
           done
+          { echo '### Diagnose: evidence log'; echo '```'; tail -80 evidence/evidence.log 2>/dev/null; echo '```';
+            echo '### Diagnose: gates'; echo '```'; cat "$RUNNER_TEMP/gates.log" 2>/dev/null; echo '```';
+            echo '### Diagnose: environment and /models'; echo '```'; tail -80 "$RUNNER_TEMP/diagnose.log" 2>/dev/null; echo '```';
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
