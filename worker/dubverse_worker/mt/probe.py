@@ -102,6 +102,48 @@ def probe(pair: str, text: str, *, root: str | None = None, device: str = "cpu")
     _notice("probe source", f"{len(tokens)} pieces: {' '.join(tokens)}")
     _notice("probe target pieces", str(target_spm.encode("Good morning", out_type=str)))
 
+    # ---- the pipeline, not just the provider: this is what a job actually runs, and it is where the text was
+    # being replaced by a second translation.
+    try:
+        from ..adapters import Segment, TranslationAdapter
+        from ..config import load_config
+        from ..mt.providers.base import FallbackChain, RetryPolicy
+        from ..mt.registry import build_provider
+
+        chain = FallbackChain(
+            [build_provider(load_config())], policy=RetryPolicy(attempts=1), sleep=lambda _s: None
+        )
+        adapter = TranslationAdapter(chain)
+        out = adapter.translate(
+            [
+                Segment(index=0, start_seconds=0.0, end_seconds=4.0, source_text=SAMPLE),
+                Segment(
+                    index=1,
+                    start_seconds=4.0,
+                    end_seconds=9.0,
+                    source_text="Your order 48213 was shipped on 12 March.",
+                ),
+            ],
+            source=source,
+            target=target,
+            glossary={"name": "probe", "terms": [{"source": "Aurora Support", "do_not_translate": True}]},
+        )
+        _notice("probe pipeline", " || ".join(f"{item.index}:{item.translated_text[:160]}" for item in out))
+        outcome = adapter.last_outcome
+        if outcome is not None:
+            for check in outcome.report.checks:
+                _notice(
+                    f"probe check {check.name}",
+                    f"executed={check.executed} flagged={check.flagged} {check.detail}",
+                )
+            for segment in outcome.segments:
+                _notice(
+                    f"probe segment {segment.segment_id}",
+                    f"flags={segment.flags} qa={list(segment.qa)} text={segment.text[:160]}",
+                )
+    except Exception as error:
+        _fail("probe pipeline", error)
+
     for compute_type in ("int8", "float32"):
         try:
             translator = ctranslate2.Translator(str(model_dir), device=device, compute_type=compute_type)
