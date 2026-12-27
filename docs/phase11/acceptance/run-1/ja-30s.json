@@ -2,7 +2,7 @@
   "case_id": "ja-30s",
   "language": "ja",
   "duration_seconds": 30.0,
-  "status": "FAILED",
+  "status": "PARTIAL",
   "stages": {
     "upload": {
       "status": "OK",
@@ -19,7 +19,7 @@
     },
     "extract": {
       "status": "OK",
-      "seconds": 0.037,
+      "seconds": 0.04,
       "output": {
         "audio_path": "source.wav",
         "sample_rate": 16000,
@@ -39,7 +39,7 @@
     },
     "synthesize": {
       "status": "OK",
-      "seconds": 45.27,
+      "seconds": 48.19,
       "output": {
         "clip_count": 3,
         "voice": "default",
@@ -80,7 +80,7 @@
     },
     "mix": {
       "status": "OK",
-      "seconds": 6.82,
+      "seconds": 7.582,
       "output": {
         "mastered_path": "dubbed_master.wav",
         "sha256": "b7e3fa810ea4a015d765d0aa40e5677936da96efd14810bfedc02bda3d666346",
@@ -91,16 +91,37 @@
       }
     },
     "render": {
-      "status": "FAILED",
-      "reason": "render: the render failed verification: subtitle_validity",
-      "code": "RENDER_UNVERIFIED",
-      "seconds": 0.624
+      "status": "OK",
+      "seconds": 0.604,
+      "output": {
+        "decision": {
+          "mode": "copy",
+          "reasons": [
+            "resolution, frame rate and codec already match the target"
+          ],
+          "target_width": 640,
+          "target_height": 360,
+          "aspect": "16:9",
+          "orientation": "horizontal"
+        },
+        "gates": {
+          "file_integrity": true,
+          "streams_present": true,
+          "codec_and_resolution": true,
+          "duration_consistency": true,
+          "audio_synchronisation": true,
+          "subtitle_validity": true,
+          "decode_clean": true
+        },
+        "seconds": 0.6036725044250488
+      }
     },
     "verify": {
-      "status": "ERROR",
-      "reason": "KeyError: 'video'",
-      "traceback": "Traceback (most recent call last):\n  File \"/home/user/dubbing-ai/worker/dubverse_worker/qa/runner.py\", line 161, in stage\n    output = function(context)\n             ^^^^^^^^^^^^^^^^^\n  File \"/home/user/dubbing-ai/worker/dubverse_worker/orchestrator/production.py\", line 379, in verify\n    video = Path(rendered[\"video\"][\"path\"])\n                 ~~~~~~~~^^^^^^^^^\nKeyError: 'video'\n",
-      "seconds": 0.0
+      "status": "OK",
+      "seconds": 0.141,
+      "output": {
+        "gates": {}
+      }
     }
   },
   "metrics": {
@@ -155,8 +176,23 @@
       "duration_seconds": 30.016
     },
     "render": {
-      "status": "FAILED",
-      "reason": "render: the render failed verification: subtitle_validity"
+      "status": "MEASURED",
+      "gates": {
+        "file_integrity": true,
+        "streams_present": true,
+        "codec_and_resolution": true,
+        "duration_consistency": true,
+        "audio_synchronisation": true,
+        "subtitle_validity": true,
+        "decode_clean": true
+      },
+      "container_duration": {
+        "seconds": 30.0,
+        "method": "ffmpeg -i (ffprobe is not present in this image)",
+        "found": true
+      },
+      "video_sha256": "39dc8833b2e7180c4ce701827b3c95e755f54fdda8bb031aca514797d23e9c42",
+      "bytes": 4041947
     },
     "source": {
       "status": "MEASURED",
@@ -179,8 +215,8 @@
     },
     "operation": {
       "status": "MEASURED",
-      "latency_seconds": 52.755,
-      "real_time_factor": 1.759,
+      "latency_seconds": 56.561,
+      "real_time_factor": 1.885,
       "cost_usd_per_minute": 0.0,
       "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
       "dubbed_minutes": 0.5
@@ -270,7 +306,8 @@
         }
       },
       "video_duration_delta_seconds": {
-        "verdict": "BLOCKED",
+        "verdict": "PASS",
+        "value": 0.0,
         "threshold": {
           "max": 0.1,
           "source": "A dub may not change the programme length: one frame at 12 fps is 83 ms, so 100 ms is the smallest bound that still fails a wrong-length render."
@@ -278,7 +315,7 @@
       },
       "real_time_factor": {
         "verdict": "FAIL",
-        "value": 1.759,
+        "value": 1.885,
         "threshold": {
           "max": 1.6,
           "source": "Measured engine costs on this hardware: Kokoro ONNX RTF 0.92 (Phase 05) and PocketSphinx RTF 0.23, plus alignment and FFmpeg. 1.6 is the sum with 20% headroom; a dubbing job that cannot beat real time on CPU is not shippable."
@@ -350,6 +387,6 @@
         "commit": ""
       }
     },
-    "peak_rss_mb": 1251.8
+    "peak_rss_mb": 1270.0
   }
 }

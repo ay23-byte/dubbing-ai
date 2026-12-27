@@ -153,6 +153,8 @@ def run(
             persist(result, run_dir / f"{result.case_id}.json")
             cases[f"{language}-{duration}s"] = {
                 "case_id": result.case_id,
+                "metric_failures": result.metrics.get("metric_failures"),
+                "reason": result.metrics.get("reason"),
                 "language": language,
                 "duration_seconds": float(duration),
                 "status": _cell_status(result),
@@ -211,6 +213,18 @@ def _cell_status(result) -> str:
     file keeps every stage record either way, and the reason travels with the cell.
     """
     if result.status != "FAILED":
+        # A stage can complete and the result still be unacceptable: a metric that misses its registered
+        # threshold is a failure of the case, not a footnote. Without this, a run whose only problem was
+        # 1.885 seconds of CPU per second of Japanese audio would report zero failures in the counts.
+        if result.metrics.get("overall") == "FAIL":
+            failing = [
+                name
+                for name, row in (result.metrics.get("verdicts") or {}).items()
+                if row.get("verdict") == "FAIL"
+            ]
+            result.metrics["reason"] = "metric(s) missed the registered threshold: " + ", ".join(failing)
+            result.metrics["metric_failures"] = failing
+            return "FAILED"
         return result.status
     blocked = [
         name
@@ -262,6 +276,7 @@ def _matrix(cases: dict) -> dict:
                     "duration_seconds": duration,
                     "status": status,
                     "case_id": case.get("case_id"),
+                    "metric_failures": case.get("metric_failures"),
                     "overall": case.get("overall"),
                     "verdicts": case.get("verdicts"),
                     "reason": case.get("reason"),
@@ -273,8 +288,10 @@ def _matrix(cases: dict) -> dict:
         "cells": cells,
         "counts": counts,
         "note": (
-            "MEASURED means every stage ran; PARTIAL means a stage or metric was BLOCKED (the reason is in "
-            "the case file); FAILED means a stage or threshold failed. BLOCKED cells were not executed."
+            "MEASURED means every stage ran and no registered metric failed; PARTIAL means a stage or "
+            "metric was BLOCKED and nothing failed (the reason is in the case file); FAILED means a stage "
+            "failed or a metric missed its threshold (`metric_failures` names it). BLOCKED cells were not "
+            "executed, and carry the reason they were not."
         ),
     }
 

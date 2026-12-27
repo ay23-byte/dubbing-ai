@@ -1,0 +1,340 @@
+{
+  "languages": [
+    "en-US",
+    "hi",
+    "hi-Latn",
+    "ja",
+    "es"
+  ],
+  "durations": [
+    30,
+    120,
+    300,
+    900,
+    1800
+  ],
+  "cells": [
+    {
+      "language": "en-US",
+      "duration_seconds": 30,
+      "status": "COMPLETE",
+      "case_id": "enus-30s",
+      "overall": "PASS",
+      "verdicts": {
+        "wer": "PASS",
+        "cer": "PASS",
+        "number_recall": "NOT_APPLICABLE",
+        "name_recall": "NOT_APPLICABLE",
+        "tts_lexical_cer": "PASS",
+        "alignment_mean_error_ms": "PASS",
+        "max_drift_ms": "PASS",
+        "integrated_lufs": "PASS",
+        "true_peak_dbtp": "PASS",
+        "clipped_samples": "PASS",
+        "video_duration_delta_seconds": "PASS",
+        "real_time_factor": "PASS",
+        "cost_usd_per_minute": "PASS"
+      },
+      "reason": null
+    },
+    {
+      "language": "en-US",
+      "duration_seconds": 120,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "en-US",
+      "duration_seconds": 300,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "en-US",
+      "duration_seconds": 900,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "en-US",
+      "duration_seconds": 1800,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "hi",
+      "duration_seconds": 30,
+      "status": "PARTIAL",
+      "case_id": "hi-30s",
+      "overall": "PARTIAL",
+      "verdicts": {
+        "wer": "BLOCKED",
+        "cer": "BLOCKED",
+        "number_recall": "BLOCKED",
+        "name_recall": "BLOCKED",
+        "tts_lexical_cer": "BLOCKED",
+        "alignment_mean_error_ms": "PASS",
+        "max_drift_ms": "PASS",
+        "integrated_lufs": "PASS",
+        "true_peak_dbtp": "PASS",
+        "clipped_samples": "PASS",
+        "video_duration_delta_seconds": "PASS",
+        "real_time_factor": "PASS",
+        "cost_usd_per_minute": "PASS"
+      },
+      "reason": null
+    },
+    {
+      "language": "hi",
+      "duration_seconds": 120,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "hi",
+      "duration_seconds": 300,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "hi",
+      "duration_seconds": 900,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "hi",
+      "duration_seconds": 1800,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "hi-Latn",
+      "duration_seconds": 30,
+      "status": "PARTIAL",
+      "case_id": "hilatn-30s",
+      "overall": "PARTIAL",
+      "verdicts": {
+        "wer": "BLOCKED",
+        "cer": "BLOCKED",
+        "number_recall": "BLOCKED",
+        "name_recall": "BLOCKED",
+        "tts_lexical_cer": "BLOCKED",
+        "alignment_mean_error_ms": "PASS",
+        "max_drift_ms": "PASS",
+        "integrated_lufs": "PASS",
+        "true_peak_dbtp": "PASS",
+        "clipped_samples": "PASS",
+        "video_duration_delta_seconds": "PASS",
+        "real_time_factor": "PASS",
+        "cost_usd_per_minute": "PASS"
+      },
+      "reason": null
+    },
+    {
+      "language": "hi-Latn",
+      "duration_seconds": 120,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "hi-Latn",
+      "duration_seconds": 300,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "hi-Latn",
+      "duration_seconds": 900,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "hi-Latn",
+      "duration_seconds": 1800,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "ja",
+      "duration_seconds": 30,
+      "status": "PARTIAL",
+      "case_id": "ja-30s",
+      "overall": "FAIL",
+      "verdicts": {
+        "wer": "BLOCKED",
+        "cer": "BLOCKED",
+        "number_recall": "BLOCKED",
+        "name_recall": "BLOCKED",
+        "tts_lexical_cer": "BLOCKED",
+        "alignment_mean_error_ms": "PASS",
+        "max_drift_ms": "PASS",
+        "integrated_lufs": "PASS",
+        "true_peak_dbtp": "PASS",
+        "clipped_samples": "PASS",
+        "video_duration_delta_seconds": "PASS",
+        "real_time_factor": "FAIL",
+        "cost_usd_per_minute": "PASS"
+      },
+      "reason": null
+    },
+    {
+      "language": "ja",
+      "duration_seconds": 120,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "ja",
+      "duration_seconds": 300,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "ja",
+      "duration_seconds": 900,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "ja",
+      "duration_seconds": 1800,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "es",
+      "duration_seconds": 30,
+      "status": "PARTIAL",
+      "case_id": "es-30s",
+      "overall": "PARTIAL",
+      "verdicts": {
+        "wer": "BLOCKED",
+        "cer": "BLOCKED",
+        "number_recall": "BLOCKED",
+        "name_recall": "BLOCKED",
+        "tts_lexical_cer": "BLOCKED",
+        "alignment_mean_error_ms": "PASS",
+        "max_drift_ms": "PASS",
+        "integrated_lufs": "PASS",
+        "true_peak_dbtp": "PASS",
+        "clipped_samples": "PASS",
+        "video_duration_delta_seconds": "PASS",
+        "real_time_factor": "PASS",
+        "cost_usd_per_minute": "PASS"
+      },
+      "reason": null
+    },
+    {
+      "language": "es",
+      "duration_seconds": 120,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "es",
+      "duration_seconds": 300,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "es",
+      "duration_seconds": 900,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    },
+    {
+      "language": "es",
+      "duration_seconds": 1800,
+      "status": "NOT_RUN",
+      "reason": "not in the executed subset of this run; see the report for the plan"
+    }
+  ],
+  "counts": {
+    "MEASURED": 1,
+    "BLOCKED": 20,
+    "FAILED": 0,
+    "PARTIAL": 4
+  },
+  "note": "MEASURED means every stage ran; PARTIAL means a stage or metric was BLOCKED (the reason is in the case file); FAILED means a stage or threshold failed. BLOCKED cells were not executed.",
+  "conditions": {
+    "multi_speaker": {
+      "case_id": "enus-30s-multi_speaker",
+      "language": "en-US",
+      "duration_seconds": 30.0,
+      "condition": "multi_speaker",
+      "status": "COMPLETE",
+      "overall": "FAIL",
+      "verdicts": {
+        "wer": "PASS",
+        "cer": "FAIL",
+        "number_recall": "FAIL",
+        "name_recall": "FAIL",
+        "tts_lexical_cer": "PASS",
+        "alignment_mean_error_ms": "PASS",
+        "max_drift_ms": "PASS",
+        "integrated_lufs": "PASS",
+        "true_peak_dbtp": "PASS",
+        "clipped_samples": "PASS",
+        "video_duration_delta_seconds": "PASS",
+        "real_time_factor": "PASS",
+        "cost_usd_per_minute": "PASS"
+      },
+      "latency_seconds": 32.427,
+      "real_time_factor": 1.081,
+      "peak_rss_mb": 1272.6
+    },
+    "noisy": {
+      "case_id": "enus-30s-noisy",
+      "language": "en-US",
+      "duration_seconds": 30.0,
+      "condition": "noisy",
+      "status": "COMPLETE",
+      "overall": "PASS",
+      "verdicts": {
+        "wer": "PASS",
+        "cer": "PASS",
+        "number_recall": "NOT_APPLICABLE",
+        "name_recall": "NOT_APPLICABLE",
+        "tts_lexical_cer": "PASS",
+        "alignment_mean_error_ms": "PASS",
+        "max_drift_ms": "PASS",
+        "integrated_lufs": "PASS",
+        "true_peak_dbtp": "PASS",
+        "clipped_samples": "PASS",
+        "video_duration_delta_seconds": "PASS",
+        "real_time_factor": "PASS",
+        "cost_usd_per_minute": "PASS"
+      },
+      "latency_seconds": 32.783,
+      "real_time_factor": 1.093,
+      "peak_rss_mb": 1286.2
+    },
+    "educational": {
+      "case_id": "enus-30s-educational",
+      "language": "en-US",
+      "duration_seconds": 30.0,
+      "condition": "educational",
+      "status": "COMPLETE",
+      "overall": "FAIL",
+      "verdicts": {
+        "wer": "FAIL",
+        "cer": "FAIL",
+        "number_recall": "PASS",
+        "name_recall": "PASS",
+        "tts_lexical_cer": "PASS",
+        "alignment_mean_error_ms": "PASS",
+        "max_drift_ms": "PASS",
+        "integrated_lufs": "PASS",
+        "true_peak_dbtp": "PASS",
+        "clipped_samples": "PASS",
+        "video_duration_delta_seconds": "PASS",
+        "real_time_factor": "PASS",
+        "cost_usd_per_minute": "PASS"
+      },
+      "latency_seconds": 38.591,
+      "real_time_factor": 1.286,
+      "peak_rss_mb": 1293.6
+    }
+  }
+}
