@@ -450,6 +450,15 @@ export interface Translation {
   counts: TranslationCounts;
 }
 
+export interface TranslationEdit {
+  id: number;
+  translation_segment_id: number;
+  previous_text: string;
+  text: string;
+  actor: string | null;
+  created_at: string;
+}
+
 export interface QueuedJob {
   job: { id: string; status: string; created_at: string };
   message: string;
@@ -537,6 +546,12 @@ export const api = {
       method: 'PATCH',
       body,
     }),
+  getTranslationHistory: (projectId: number | string, language: string, segmentId?: number) =>
+    request<{ project_id: number; language: string; edits: TranslationEdit[] }>(
+      `/api/workspace/translations/history?project_id=${encodeURIComponent(String(projectId))}` +
+        `&language=${encodeURIComponent(language)}` +
+        (segmentId ? `&segment_id=${segmentId}` : ''),
+    ),
   requestTranslation: (body: {
     project_id: number;
     target_languages: string[];

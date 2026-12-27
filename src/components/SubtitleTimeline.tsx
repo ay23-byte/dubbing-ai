@@ -10,7 +10,7 @@
  * provider the server's refusal is displayed verbatim, so the user sees *why* nothing was produced.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, type TranslationSegment } from '../lib/api';
+import { api, ApiError, type TranslationEdit, type TranslationSegment } from '../lib/api';
 import { useAutosave } from '../hooks/useAutosave';
 import { useUndoRedo } from '../hooks/useUndoRedo';
 
@@ -45,6 +45,49 @@ export default function SubtitleTimeline({
   const [notice, setNotice] = useState<string | null>(null);
   const [regenerating, setRegenerating] = useState<number | null>(null);
   const [pronunciation, setPronunciation] = useState<{ segment: TranslationSegment; spoken: string } | null>(null);
+  const [historyFor, setHistoryFor] = useState<number | null>(null);
+  const [versions, setVersions] = useState<Record<number, TranslationEdit[]>>({});
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const loadHistory = useCallback(
+    async (segmentId: number) => {
+      if (historyFor === segmentId) {
+        setHistoryFor(null);
+        return;
+      }
+      setHistoryFor(segmentId);
+      setHistoryError(null);
+      try {
+        const response = await api.getTranslationHistory(projectId, language, segmentId);
+        setVersions((current) => ({ ...current, [segmentId]: response.edits }));
+      } catch (cause) {
+        setHistoryError(cause instanceof ApiError ? `${cause.code}: ${cause.message}` : 'Could not load version history');
+      }
+    },
+    [historyFor, language, projectId],
+  );
+
+  /** Restore a stored version: the previous text the server recorded, written back through the API. */
+  const restoreVersion = useCallback(
+    async (segment: TranslationSegment, version: TranslationEdit) => {
+      setHistoryError(null);
+      try {
+        const patched = await api.editTranslation({
+          project_id: projectId,
+          segment_id: segment.id,
+          language,
+          text: version.previous_text,
+        });
+        onChanged(segments.map((row) => (row.id === segment.id ? { ...row, ...patched.segment } : row)));
+        setDrafts((current) => ({ ...current, [segment.id]: version.previous_text }));
+        const response = await api.getTranslationHistory(projectId, language, segment.id);
+        setVersions((current) => ({ ...current, [segment.id]: response.edits }));
+      } catch (cause) {
+        setHistoryError(cause instanceof ApiError ? `${cause.code}: ${cause.message}` : 'Could not restore that version');
+      }
+    },
+    [language, onChanged, projectId, segments],
+  );
   const undoTarget = useRef<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const history = useUndoRedo((cause) => setError(cause instanceof Error ? cause.message : 'Edit failed'));
@@ -306,12 +349,54 @@ export default function SubtitleTimeline({
                   >
                     Pronunciation…
                   </button>
+                  <button
+                    type="button"
+                    className="rounded border px-2 py-1"
+                    data-testid="history-toggle"
+                    aria-expanded={historyFor === segment.id}
+                    onClick={() => void loadHistory(segment.id)}
+                  >
+                    Version history
+                  </button>
                   {dirty && (
                     <button type="button" className="rounded border px-2 py-1" onClick={() => void autosave.flush()}>
                       Save now
                     </button>
                   )}
                 </div>
+                {historyFor === segment.id && (
+                  <div data-testid="version-history" className="mt-2 rounded border border-slate-200 bg-slate-50 p-2 text-xs">
+                    <p className="font-semibold text-slate-700">Version history (from the server)</p>
+                    {historyError && (
+                      <p role="alert" className="text-red-700">
+                        {historyError}
+                      </p>
+                    )}
+                    {(versions[segment.id] ?? []).length === 0 ? (
+                      <p className="text-slate-500">No earlier version was recorded for this segment.</p>
+                    ) : (
+                      <ol className="mt-1 space-y-1">
+                        {(versions[segment.id] ?? []).map((edit) => (
+                          <li key={edit.id} className="flex items-start justify-between gap-2">
+                            <span>
+                              <span className="text-slate-500">{new Date(edit.created_at).toLocaleString()} · {edit.actor ?? 'unknown'}</span>
+                              <br />
+                              <span className="italic">“{edit.previous_text}”</span> → “{edit.text}”
+                            </span>
+                            <button
+                              type="button"
+                              className="shrink-0 rounded border px-2 py-1 disabled:opacity-40"
+                              disabled={!canEdit}
+                              onClick={() => void restoreVersion(segment, edit)}
+                            >
+                              Restore
+                            </button>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}

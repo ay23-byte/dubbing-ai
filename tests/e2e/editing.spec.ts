@@ -37,7 +37,13 @@ test('segment edits autosave, survive a reload and undo through the API', async 
   await page.getByRole('button', { name: /timeline/i }).click();
   await expect(page.getByTestId('segment-input').first()).toHaveValue(edited, { timeout: 20_000 });
 
-  // Undo replays the previous text through the same endpoint.
+  // Version history is read back from `translation_edits`, so it survives the reload too.
+  await page.getByTestId('history-toggle').first().click();
+  const versions = page.getByTestId('version-history');
+  await expect(versions).toBeVisible({ timeout: 20_000 });
+  await expect(versions).toContainText(original);
+
+  // Undo replays the previous text through the same endpoint (in-session stack).
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByTestId('segment-input').first()).toHaveValue(original, { timeout: 20_000 });
   await expect

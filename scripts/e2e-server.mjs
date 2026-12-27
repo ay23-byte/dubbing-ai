@@ -33,7 +33,7 @@ import { purchasesRoute } from '../server/handlers/purchases.js';
 import { languagesRoute, plansRoute, voicesRoute, creditPacksRoute, testimonialsRoute } from '../server/handlers/catalog.js';
 import { systemStatusRoute, healthRoute, readyRoute } from '../server/handlers/system.js';
 import { transcriptRoute, transcriptRegenerateRoute } from '../server/handlers/transcripts.js';
-import { translationRoute, translationRequestRoute, translationRegenerateRoute } from '../server/handlers/translations.js';
+import { translationRoute, translationRequestRoute, translationRegenerateRoute, translationHistoryRoute } from '../server/handlers/translations.js';
 import { uploadsRoute, uploadCompleteRoute } from '../server/handlers/uploads.js';
 import { voiceRoute, voiceRequestRoute, voiceRegenerateRoute, voiceCapabilitiesRoute, pronunciationRoute } from '../server/handlers/voice.js';
 import { workspaceProjectsRoute, workspaceProjectRoute, workspaceSubtitlesRoute, workspaceExportsRoute, projectCompleteRoute, mediaRoute, signedUrlRoute } from '../server/handlers/workspace-projects.js';
@@ -261,6 +261,7 @@ const ROUTES = [
   ['/api/workspace/transcript', transcriptRoute, {}],
   ['/api/workspace/transcript/regenerate', transcriptRegenerateRoute, {}],
   ['/api/workspace/translations', translationRoute, {}],
+  ['/api/workspace/translations/history', translationHistoryRoute, {}],
   ['/api/workspace/translations/request', translationRequestRoute, {}],
   ['/api/workspace/translations/regenerate', translationRegenerateRoute, {}],
   ['/api/workspace/voice', voiceRoute, {}],
@@ -302,14 +303,17 @@ async function seedFixture() {
   const email = 'a@example.com';
   const projectId = 1;
   const owner = (await db.query('select id from auth.users where email = $1', [email])).rows[0].id;
-  const workspace = (
-    await db.query('select (app.create_workspace($1::uuid, $2, $3, $4)).id as workspace', [
-      owner,
-      'Browser test workspace',
-      'ws-browser-test',
-      'seed',
-    ])
-  ).rows[0].workspace;
+  const existing = await db.query('select id from workspaces where slug = $1', ['ws-browser-test']);
+  const workspace =
+    existing.rows[0]?.id ??
+    (
+      await db.query('select (app.create_workspace($1::uuid, $2, $3, $4)).id as workspace', [
+        owner,
+        'Browser test workspace',
+        'ws-browser-test',
+        'seed',
+      ])
+    ).rows[0].workspace;
   await db.query(
     `insert into projects (id, workspace_id, created_by, title, target_language, source_language, consent_attested)
      values ($1, $2, $3, 'Seeded project', 'hi', 'en', true)
