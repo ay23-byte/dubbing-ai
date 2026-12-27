@@ -2,7 +2,7 @@
 
 Whisper's weights are MIT-licensed, faster-whisper is MIT, and the CTranslate2 runtime is MIT — the
 combination passes the licence gate in `docs/ARCHITECTURE.md` §2.3. It gives what the product needs:
-99-language coverage, automatic language identification, word-level timestamps and an internal VAD.
+100-language coverage, automatic language identification, word-level timestamps and an internal VAD.
 
 Loading is lazy and strict. In an environment without the model weights (no network, no cache) this
 provider raises `AsrEngineUnavailable` with the reason, and the pipeline surfaces that as "ASR not

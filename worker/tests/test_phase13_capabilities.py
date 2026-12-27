@@ -158,3 +158,32 @@ def test_the_cli_fails_when_a_required_stage_cannot_run(capsys):
         assert code == 0
     else:
         assert code == 1
+
+
+def test_the_asr_coverage_string_counts_the_engines_own_table():
+    """`/ready` said "99 languages" while the tokenizer defines 100 — a literal cannot stay true.
+
+    13.06: the number a customer-facing readiness probe reports has to come from the engine that will do the work.
+    """
+    pytest.importorskip("faster_whisper")
+    from dubverse_worker.asr.registry import _faster_whisper_coverage
+    from faster_whisper.tokenizer import _LANGUAGE_CODES
+
+    text = _faster_whisper_coverage()
+    assert str(len(_LANGUAGE_CODES)) in text, text
+    assert "auto-detect" in text
+
+
+def test_no_module_hard_codes_a_language_count_for_whisper():
+    """The stale literal, kept out. If it comes back, the readiness detail and the docs disagree again."""
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[1] / "dubverse_worker"
+    offenders = []
+    for path in source.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        for line in text.splitlines():
+            # the claim form, not the historical note in the docstring that explains it
+            if "multilingual (99" in line:
+                offenders.append(f"{path.name}: {line.strip()}")
+    assert not offenders, offenders

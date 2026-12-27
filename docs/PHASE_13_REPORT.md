@@ -172,6 +172,47 @@ The Hindi and Italian voices overshoot full scale on ordinary sentences; the 16-
 The provider now limits to 0.99 and records `peak`, `peak_out` and `peak_limited_db` in the take's detail, so the
 limiter is a measured, reported decision rather than hidden distortion.
 
+### 2.5a The image baked a checkpoint the engine could not find
+
+The container job found this one, which is the argument for running the evidence inside the image rather than
+believing a build log. The `cpu` stage set
+
+```
+WHISPER_MODEL_DIR=/models/whisper
+```
+
+…and no Python module in the repository reads `WHISPER_MODEL_DIR`. The provider reads
+`FASTER_WHISPER_MODEL_PATH` (and `FASTER_WHISPER_MODEL` for the size label), so an image that had just downloaded a
+145 MB Whisper checkpoint reported, from the capability matrix inside that image:
+
+```
+can_transcribe: False
+```
+
+The entrypoint did set `FASTER_WHISPER_MODEL_PATH` — but only when the weights were present *and* the command went
+through the entrypoint. `docker run --entrypoint python … -m dubverse_worker.capabilities`, which is how the
+evidence job probes the image, skips it. Two lessons, both now enforced:
+
+* **the stage sets its own wiring** — `FASTER_WHISPER_MODEL_PATH`, `FASTER_WHISPER_MODEL`,
+  `TTS_KOKORO_MODEL`, `TTS_KOKORO_VOICES` are `ENV` in both `cpu` and `gpu`, so every entry path agrees;
+* **the entrypoint repairs rather than creates** — an operator's existing path wins, a genuine file at the mount
+  point is adopted, and a default that points at a file this image does not contain is *unset*, so "configured"
+  always means "openable".
+
+`test_container_lock.py::test_the_image_wires_the_models_it_bakes`,
+`test_the_gpu_target_wires_the_same_models`, `test_every_model_variable_the_image_sets_is_read_somewhere` and
+`test_the_entrypoint_adopts_a_present_model_and_drops_a_missing_one` keep all of that true. The last test runs the
+entrypoint against a temporary model tree, because the bug was in a shell script and text assertions would not have
+caught it.
+
+### 2.5b A readiness detail that counted the wrong number
+
+`/ready` and the capability matrix described faster-whisper as `multilingual (99 languages, auto-detect)`. The
+engine defines **100** codes (`faster_whisper.tokenizer._LANGUAGE_CODES`), which Phase 13's own language test
+enumerates. The string is now computed from that table — `multilingual (100 languages, auto-detect)` — with a
+literal-free fallback when the engine is not installed, and a test forbids the claim form from coming back as a
+constant. A number in a customer-facing readiness probe that no engine produces is just a sentence.
+
 ### 2.6 A digest cache that a swapped checkpoint could slip past
 
 `models.py` caches model digests because `/ready` is polled every 30 s and hashing 92 MB per poll is a
@@ -405,9 +446,11 @@ container job records `decode_seconds` and RTF per language instead. That is a g
   0 problems; `node scripts/validate-containers.mjs` → 40 checks across 3 Dockerfiles.
 * **Readiness contract:** two checks added (`models`, `accelerator`), both informational unless a digest is
   corrupt. `tests/test_runtime.py` was updated to assert the new contract instead of the old name set.
-* **Operators:** every existing environment variable keeps its meaning. New ones are additive:
-  `MODEL_DIR`, `WORKER_WARMUP`, `WORKER_FETCH_MODELS`, `WORKER_WHISPER_MODEL`, `GPU_INFERENCE_VERIFIED`,
-  `WHISPER_MODEL_DIR`.
+* **Operators:** every existing environment variable keeps its meaning. New ones are additive and are the same
+  names the engines already read: `TTS_KOKORO_MODEL`, `TTS_KOKORO_VOICES`, `FASTER_WHISPER_MODEL_PATH`,
+  `FASTER_WHISPER_MODEL`, `MODEL_DIR` (which directory to verify against), `WORKER_WARMUP`, `GPU_INFERENCE_VERIFIED`.
+  `TTS_MODEL_DIR` / `WHISPER_MODEL_DIR` remain the *mount* locations the entrypoint reads, not engine settings —
+  §2.5a is why that distinction is now tested.
 
 ---
 

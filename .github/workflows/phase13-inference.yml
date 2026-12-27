@@ -176,6 +176,7 @@ jobs:
       - name: Run the evidence command in the container
         run: |
           chmod 0777 "$PWD/evidence"
+          set -o pipefail
           docker run --rm \
             -e ASR_PROVIDER=faster_whisper \
             -e TTS_PROVIDER=kokoro \
@@ -183,17 +184,32 @@ jobs:
             -e LOG_LEVEL=info \
             -v "$PWD/evidence:/work/evidence" \
             dubverse-worker:cpu-evidence \
-            python -m dubverse_worker.evidence --out /work/evidence | tee evidence/evidence.log
+            python -m dubverse_worker.evidence --out /work/evidence 2>&1 | tee evidence/evidence.log
 
+      # `--entrypoint python` deliberately bypasses the entrypoint: a tool must see the same wiring the server
+      # sees. This is the step that caught `/models/whisper` being unwired, so it keeps running that way.
       - name: Capability matrix and model verification inside the container
         run: |
           docker run --rm -e ASR_PROVIDER=faster_whisper -e TTS_PROVIDER=kokoro \
             --entrypoint python dubverse-worker:cpu-evidence \
             -m dubverse_worker.capabilities --json --require asr --require tts --require render \
-            > evidence/capabilities.json
+            > evidence/capabilities.json 2> evidence/capabilities.err || {
+              echo "capability probe failed: $(cat evidence/capabilities.err)"; exit 1; }
           docker run --rm -e ASR_PROVIDER=faster_whisper -e TTS_PROVIDER=kokoro \
             --entrypoint python dubverse-worker:cpu-evidence -m dubverse_worker.models verify --json \
-            > evidence/models.json
+            > evidence/models.json 2> evidence/models.err
+          python - <<'PY'
+          import json, pathlib
+          matrix = json.loads(pathlib.Path("evidence/capabilities.json").read_text())
+          summary = matrix["summary"]
+          print("can_transcribe:", summary["can_transcribe"], "can_synthesise:", summary["can_synthesise"],
+                "can_render:", summary["can_render"], "gpu_inference:", summary["gpu_inference"])
+          for stage in ("asr", "tts", "render"):
+              assert summary[f"can_{'synthesise' if stage == 'tts' else 'transcribe' if stage == 'asr' else 'render'}"], (
+                  stage + " is unavailable in an image that shipped with the engine and the weights")
+          models = json.loads(pathlib.Path("evidence/models.json").read_text())
+          print("models:", models["summary"]["counts"])
+          PY
 
       - name: The worker server starts and answers on its real port
         run: |
@@ -226,6 +242,30 @@ jobs:
           assert 'gpu' in checks['accelerator']['detail'].lower(), checks['accelerator']
           print('health/ready ok')
           "
+
+      - name: Publish the failure where it can be read
+        if: failure()
+        run: |
+          for file in evidence/capabilities.err evidence/models.err evidence/ready.json evidence/container.log; do
+            if [ -s "$file" ]; then
+              echo "::error::--- $file (tail) ---"
+              tail -20 "$file" | while IFS= read -r line; do
+                printf '::error::%s\n' "${line//\%/%25}"
+              done
+            fi
+          done
+          if [ -s evidence/evidence.log ]; then
+            tail -20 evidence/evidence.log | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//\%/%25}"
+            done
+          fi
+          for file in evidence/*.err evidence/*.log; do
+            [ -s "$file" ] || continue
+            echo "### $file" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -40 "$file" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
 
       - name: Summarise the evidence
         if: always()

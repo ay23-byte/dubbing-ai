@@ -175,10 +175,19 @@ pinned in the manifest instead of "whatever the hub serves today".
 
 ### Warm-up and readiness
 
-The entrypoint (`worker/docker-entrypoint.sh`) never invents a model: it exports `TTS_KOKORO_MODEL` /
-`TTS_KOKORO_VOICES` only when the files exist, then `exec`s the command. The worker process warms each
-*configured* engine at boot (`warmup.py`, bounded by `WORKER_WARMUP=1`), so the first job does not pay the
-1.3 – 1.5 s session load. `/ready` now includes two checks beyond the Phase 12 seven:
+The image states where its engines' weights live in the stage's `ENV` — `TTS_KOKORO_MODEL`,
+`TTS_KOKORO_VOICES`, `FASTER_WHISPER_MODEL_PATH`, `FASTER_WHISPER_MODEL` — so the server, the capability CLI and
+anything else started with `docker run --entrypoint …` all see the same wiring. (They did not: the stage set
+`WHISPER_MODEL_DIR`, which no Python module reads, and the capability matrix inside an image containing a Whisper
+checkpoint reported "ASR unavailable". `docs/PHASE_13_REPORT.md` §2.5a.)
+
+The entrypoint (`worker/docker-entrypoint.sh`) then *repairs* that wiring: an operator's existing path wins, a file
+actually present at the mount point (`TTS_MODEL_DIR`, `WHISPER_MODEL_DIR`) is adopted, and a default that points at
+something this image does not contain is unset — "configured" has to mean "openable". It never downloads anything
+at start-up and never invents a model.
+
+The worker process warms each *configured* engine at boot (`warmup.py`, bounded by `WORKER_WARMUP=1`), so the first
+job does not pay the 1.3 – 1.5 s session load. `/ready` includes two checks beyond the Phase 12 seven:
 
 | Check | Blocking? | What it proves |
 |---|---|---|

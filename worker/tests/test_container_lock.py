@@ -247,3 +247,98 @@ def test_the_deploy_workflow_cannot_deploy_from_a_tag_push():
         assert any("github.event_name == 'workflow_dispatch'" in line for line in block), (
             f"{job} must be reachable only from a manual dispatch, not from a tag push"
         )
+
+
+def _cpu_stage_environment() -> dict[str, str]:
+    """The ENV block of the `cpu` stage, parsed as a mapping."""
+    text = (WORKER / "Dockerfile").read_text(encoding="utf-8")
+    start = text.index("FROM models AS cpu")
+    end = text.index("FROM models AS gpu")
+    block = text[start:end]
+    env: dict[str, str] = {}
+    for statement in re.finditer(r"^ENV ((?:.|\n)*?)(?=\n[A-Z]|\n\n|\n#)", block, re.MULTILINE):
+        for token in statement.group(1).replace("\\\n", " ").split():
+            if "=" in token:
+                name, value = token.split("=", 1)
+                env[name] = value
+    return env
+
+
+def test_the_image_wires_the_models_it_bakes():
+    """A baked checkpoint the engine cannot find is a very expensive way to ship nothing.
+
+    Phase 13's own container job found this: the image downloaded faster-whisper and stored it in
+    `/models/whisper`, set `WHISPER_MODEL_DIR` — a name no Python module reads — and the capability matrix then
+    reported ASR unavailable *inside an image that contained the model*. The wiring variables are now declared in
+    the stage's ENV, so a tool that bypasses the entrypoint sees them too.
+    """
+    env = _cpu_stage_environment()
+    assert env.get("FASTER_WHISPER_MODEL_PATH") == "/models/whisper"
+    assert env.get("TTS_KOKORO_MODEL", "").endswith("kokoro-v1.0-q8.onnx")
+    assert env.get("TTS_KOKORO_VOICES", "").endswith("voices-v1.0.npz")
+    # the size label the provider reports comes from the build arg, not from a hard-coded default
+    assert env.get("FASTER_WHISPER_MODEL") == "${WHISPER_MODEL}"
+
+
+def test_the_gpu_target_wires_the_same_models():
+    text = (WORKER / "Dockerfile").read_text(encoding="utf-8")
+    gpu = text[text.index("FROM models AS gpu"):]
+    for variable in ("TTS_KOKORO_MODEL", "TTS_KOKORO_VOICES", "FASTER_WHISPER_MODEL_PATH"):
+        assert f"{variable}=" in gpu, f"the gpu target does not set {variable}"
+
+
+def test_every_model_variable_the_image_sets_is_read_somewhere():
+    """No variable that nothing reads. `WHISPER_MODEL_DIR` was exactly that kind of dead letter."""
+    names = {name for name in _cpu_stage_environment() if "MODEL" in name or "VOICES" in name}
+    assert names, "the cpu stage sets no model variables at all"
+    sources = [path.read_text(encoding="utf-8") for path in (WORKER / "dubverse_worker").rglob("*.py")]
+    sources.append((WORKER / "docker-entrypoint.sh").read_text(encoding="utf-8"))
+    haystack = "\n".join(sources)
+    unread = sorted(name for name in names if name not in haystack)
+    assert not unread, f"{unread} are set by the image but read by nobody"
+
+
+def test_the_entrypoint_adopts_a_present_model_and_drops_a_missing_one(tmp_path):
+    """The entrypoint is the second layer: it repairs a default that does not match what is actually mounted."""
+    import os
+    import subprocess
+
+    script = WORKER / "docker-entrypoint.sh"
+    kokoro = tmp_path / "kokoro"
+    kokoro.mkdir()
+    (kokoro / "kokoro-v1.0-q8.onnx").write_bytes(b"onnx")
+    (kokoro / "voices-v1.0.npz").write_bytes(b"npz")
+    whisper = tmp_path / "whisper"
+    whisper.mkdir()
+    (whisper / "model.bin").write_bytes(b"ct2")
+
+    def run(**env):
+        merged = {
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "TTS_MODEL_DIR": str(kokoro),
+            "WHISPER_MODEL_DIR": str(whisper),
+        }
+        merged.update(env)
+        completed = subprocess.run(
+            ["/bin/sh", str(script), "env"],
+            env={k: v for k, v in merged.items() if v is not None},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return dict(line.split("=", 1) for line in completed.stdout.splitlines() if "=" in line)
+
+    adopted = run()
+    assert adopted["TTS_KOKORO_MODEL"] == str(kokoro / "kokoro-v1.0-q8.onnx")
+    assert adopted["TTS_KOKORO_VOICES"] == str(kokoro / "voices-v1.0.npz")
+    assert adopted["FASTER_WHISPER_MODEL_PATH"] == str(whisper)
+
+    # an operator's working path wins over the default layout
+    explicit = run(TTS_KOKORO_MODEL=str(whisper / "model.bin"))
+    assert explicit["TTS_KOKORO_MODEL"] == str(whisper / "model.bin")
+
+    # a stale default must not survive: "configured" has to mean "openable"
+    empty = tmp_path / "nothing-here"
+    empty.mkdir()
+    stale = run(TTS_MODEL_DIR=str(empty), TTS_KOKORO_MODEL="/models/kokoro/kokoro-v1.0-q8.onnx")
+    assert "TTS_KOKORO_MODEL" not in stale, "a default pointing at an absent file was kept"

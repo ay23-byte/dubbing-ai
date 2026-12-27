@@ -1,28 +1,46 @@
 #!/bin/sh
 # Point the engines at the weights that are actually in the image, and only at those.
 #
-# Why a shell entrypoint instead of ENV: whether the CPU image carries weights at all is a *build* decision
-# (`--build-arg FETCH_MODELS=1`). A Dockerfile cannot conditionally set an environment variable, and hard-coding
-# `TTS_KOKORO_MODEL=/models/kokoro/kokoro-v1.0-q8.onnx` would make `available()` return true-by-path-existence on
-# an image that does not contain the file — the exact class of lie Phase 13 removes. So the entrypoint looks, and
-# sets a variable only when the file is genuinely there. An operator's explicit value always wins.
+# Two layers, because one was not enough:
 #
-# It also never *invents* a model: no download at start-up, no fallback to a smaller checkpoint, no silent
+#   * the image sets ENV defaults for the *standard* layout (`/models/kokoro`, `/models/whisper`), so a tool that
+#     bypasses this script — `docker run --entrypoint python … -m dubverse_worker.capabilities`, which is exactly
+#     how Phase 13's container job probes the image — sees the same wiring the server does;
+#   * this script then repairs those values: an operator's explicit path that exists wins, a genuine file at the
+#     mount point is adopted, and a default that points at a file this image does not contain is *unset* so the
+#     engines report the missing model instead of a path that cannot be opened.
+#
+# It never *invents* a model: no download at start-up, no fallback to a smaller checkpoint, no silent
 # substitution. If nothing is present the engines report themselves unavailable and the worker refuses work.
 set -eu
 
 KOKORO_DIR="${TTS_MODEL_DIR:-/models/kokoro}"
 WHISPER_DIR="${WHISPER_MODEL_DIR:-/models/whisper}"
 
-if [ -z "${TTS_KOKORO_MODEL:-}" ] && [ -f "${KOKORO_DIR}/kokoro-v1.0-q8.onnx" ]; then
-    export TTS_KOKORO_MODEL="${KOKORO_DIR}/kokoro-v1.0-q8.onnx"
-fi
-if [ -z "${TTS_KOKORO_VOICES:-}" ] && [ -f "${KOKORO_DIR}/voices-v1.0.npz" ]; then
-    export TTS_KOKORO_VOICES="${KOKORO_DIR}/voices-v1.0.npz"
-fi
-if [ -z "${FASTER_WHISPER_MODEL_PATH:-}" ] && [ -f "${WHISPER_DIR}/model.bin" ]; then
-    export FASTER_WHISPER_MODEL_PATH="${WHISPER_DIR}"
-fi
+# point <variable> <path that must exist>: keep a working explicit value, adopt the default when it is there,
+# otherwise drop a stale/defaulted value so "configured" always means "openable". `-e` rather than `-f` because a
+# faster-whisper checkpoint is a *directory* (`/models/whisper/model.bin`), and the provider's own `available()`
+# uses the same rule.
+point() {
+    name="$1"
+    target="$2"
+    eval "current=\${$name:-}"
+    if [ -n "$current" ] && [ -e "$current" ]; then
+        return 0
+    fi
+    if [ -e "$target" ]; then
+        export "$name=$target"
+        return 0
+    fi
+    if [ -n "$current" ]; then
+        unset "$name"
+    fi
+    return 0
+}
+
+point TTS_KOKORO_MODEL "${KOKORO_DIR}/kokoro-v1.0-q8.onnx"
+point TTS_KOKORO_VOICES "${KOKORO_DIR}/voices-v1.0.npz"
+point FASTER_WHISPER_MODEL_PATH "${WHISPER_DIR}"
 
 # MODEL_DIR lets the model manifest verify files by directory even when a per-engine variable is unset.
 if [ -z "${MODEL_DIR:-}" ]; then

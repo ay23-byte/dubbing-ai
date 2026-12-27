@@ -46,6 +46,18 @@ by watching a build succeed. Every number below was measured; `docs/PHASE_13_REP
 - **Model digests are cached with a TTL, not a stat key.** A same-length rewrite preserved `st_mtime_ns` here, so
   the tamper test saw a modified checkpoint verify "ok"; `models verify` always re-hashes.
 
+### Fixed — defects the container job found by running inside the image
+
+- **The image baked a Whisper checkpoint that the engine could not find.** The `cpu` stage set
+  `WHISPER_MODEL_DIR`, a name no Python module reads, instead of `FASTER_WHISPER_MODEL_PATH`; the capability matrix
+  inside the image therefore reported `can_transcribe: False` while carrying a 145 MB checkpoint. The wiring is now
+  `ENV` in both the `cpu` and `gpu` stages, so a `docker run --entrypoint python …` probe sees what the server sees,
+  and the entrypoint *repairs* rather than creates it (an existing path wins, a stale default pointing at an absent
+  file is unset). Four tests, including one that executes the shell script.
+- **`/ready` claimed "99 languages" for an engine that defines 100.** The count is now computed from
+  `faster_whisper.tokenizer._LANGUAGE_CODES` instead of being a literal, and a test forbids the constant returning.
+- **The voice bank's pinned digest was not reproducible** (see below).
+
 ### Added
 
 - `worker/dubverse_worker/model_manifest.json` + `models.py` — source, revision, size, SHA-256, licence and

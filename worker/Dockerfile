@@ -113,8 +113,22 @@ RUN if [ "$FETCH_MODELS" = "1" ]; then \
 # ---------------------------------------------------------------------------------------------------------------------
 FROM models AS cpu
 
+# The engine variables are set *here*, not only in the entrypoint, because a tool that bypasses the entrypoint
+# (`docker run --entrypoint python … -m dubverse_worker.capabilities`) has to see the same wiring the server sees.
+# Phase 13's container job caught exactly that: the capability matrix reported "ASR unavailable" for an image with
+# a Whisper checkpoint baked into it, because `--entrypoint python` skipped the script that exported the path.
+#
+# This does not create a "true by path existence" lie: `faster-whisper` and Kokoro both check that the file is
+# actually there before they claim availability, so an image built with FETCH_MODELS=0 reports the exact missing
+# path instead of pretending. `TTS_MODEL_DIR`/`WHISPER_MODEL_DIR` remain the mount points the entrypoint reads, so
+# weights mounted somewhere else still work.
+ARG WHISPER_MODEL=base
 ENV TTS_MODEL_DIR=/models/kokoro \
     WHISPER_MODEL_DIR=/models/whisper \
+    TTS_KOKORO_MODEL=/models/kokoro/kokoro-v1.0-q8.onnx \
+    TTS_KOKORO_VOICES=/models/kokoro/voices-v1.0.npz \
+    FASTER_WHISPER_MODEL_PATH=/models/whisper \
+    FASTER_WHISPER_MODEL=${WHISPER_MODEL} \
     FASTER_WHISPER_DEVICE=cpu \
     FASTER_WHISPER_COMPUTE_TYPE=int8 \
     WORKER_WARMUP=1
@@ -147,9 +161,14 @@ FROM models AS gpu
 USER root
 COPY worker/requirements.cuda.lock.txt ./
 RUN pip install --no-cache-dir -r requirements.cuda.lock.txt
+ARG WHISPER_MODEL=base
 ENV LD_LIBRARY_PATH=/usr/local/lib/python3.11/site-packages/nvidia/cublas/lib:/usr/local/lib/python3.11/site-packages/nvidia/cudnn/lib \
     TTS_MODEL_DIR=/models/kokoro \
     WHISPER_MODEL_DIR=/models/whisper \
+    TTS_KOKORO_MODEL=/models/kokoro/kokoro-v1.0-q8.onnx \
+    TTS_KOKORO_VOICES=/models/kokoro/voices-v1.0.npz \
+    FASTER_WHISPER_MODEL_PATH=/models/whisper \
+    FASTER_WHISPER_MODEL=${WHISPER_MODEL} \
     FASTER_WHISPER_DEVICE=cuda \
     FASTER_WHISPER_COMPUTE_TYPE=float16 \
     WORKER_WARMUP=1 \
