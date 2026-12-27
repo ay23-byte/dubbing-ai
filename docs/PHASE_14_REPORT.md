@@ -165,25 +165,29 @@ says how to read them.
 
 | Direction | ASR WER | chrF | TER | BLEU | Entity recall | Language verdict | Numbers | Names | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| `en → hi` | 0.0323 | 0.317 | 1.000 | 0.080 | 1.00 | matches | 1.00 | 0.00 | COMPLETE |
-| `hi → en` | **1.3846** | 0.118 | 1.000 | 0.006 | 0.00 | matches | 0.00 | — | COMPLETE |
-| `en → hi-Latn` | 0.0323 | 0.289 | 1.000 | 0.006 | 1.00 | matches | 1.00 | 0.11 | COMPLETE |
-| `en → es` | 0.0323 | 0.405 | 1.000 | 0.052 | 1.00 | matches | 1.00 | 0.22 | COMPLETE |
-| `es → en` | 0.1429 | 0.437 | 1.000 | 0.060 | 0.50 | matches | 0.00 | 0.20 | COMPLETE |
-| `en → ja` | 0.0323 | 0.042 | 1.000 | 0.006 | 0.00 | matches | 0.00 | 0.00 | COMPLETE |
-| `ja → en` | 0.1571 | 0.267 | 1.000 | 0.006 | 0.50 | matches | 0.00 | — | COMPLETE |
+| `en → hi` | 0.0323 | 0.308 | 1.000 | 0.078 | 1.00 | matches | 1.00 | 0.00 | COMPLETE |
+| `hi → en` | **1.3077** | 0.183 | 1.000 | 0.006 | 0.00 | matches | 0.00 | — | COMPLETE |
+| `en → hi-Latn` | 0.0323 | 0.270 | 1.000 | 0.006 | 1.00 | matches | 1.00 | 0.11 | COMPLETE |
+| `en → es` | 0.0323 | 0.401 | 1.000 | 0.052 | 1.00 | matches | 1.00 | 0.22 | COMPLETE |
+| `es → en` | 0.1786 | 0.420 | 1.000 | 0.047 | 0.50 | matches | 0.00 | 0.20 | COMPLETE |
+| `en → ja` | 0.0323 | 0.044 | 1.000 | 0.006 | 0.00 | matches | 0.00 | 0.00 | COMPLETE |
+| `ja → en` | 0.1571 | 0.250 | 1.000 | 0.005 | 0.50 | matches | 0.00 | — | COMPLETE |
 
-Run `52184080193` on commit `631406e`, inside `dubverse-worker:cpu-phase14`, `asr=faster_whisper`,
-`mt=nmt` (CTranslate2 int8, greedy), `tts=kokoro`, `MT_NMT_MODEL_DIR=/models/mt`, `MONTHLY_SPEND_CAP_USD=0`.
+Run `52185025427` (commit `2a1bc17`), inside `dubverse-worker:cpu-phase14`, `asr=faster_whisper`, `mt=nmt`
+(CTranslate2 int8, greedy), `tts=kokoro`, `MT_NMT_MODEL_DIR=/models/mt`, `MONTHLY_SPEND_CAP_USD=0`.
+
+**These numbers move between runs.** Recognition is not deterministic: the same code and the same four recordings
+produced `hi → en` WER 1.27, 1.31 and 1.38 across three runs, and one direction's chrF moved by 0.065 between two
+of them.
+Treat the table as a band, not a reading — which is why no threshold in this repository is set from a single run.
 
 Read the table this way:
 
-* **`hi → en` is the honest failure of the run, and it is a recognition failure.** WER 1.38 on the Hindi recording is
-  worse than producing nothing, so the translator was handed nonsense: chrF 0.118 there measures the recogniser, not
-  the translator, and it should not be read as translation quality. An earlier run of the same code put the
-  recogniser at WER 1.27 and the language check failed outright; recognition is not deterministic across runs, which
-  is itself part of the result.
-* **`en → ja` is the weakest translation** (chrF 0.042): a language-group checkpoint on a direction it handles badly.
+* **`hi → en` is the honest failure of the run, and it is a recognition failure.** WER 1.31 on the Hindi recording is
+  worse than producing nothing, so the translator was handed nonsense: chrF 0.183 there measures the recogniser, not
+  the translator, and it should not be read as translation quality. Across three runs of the same code this WER sat
+  between 1.27 and 1.38, and in one of them the output-language check failed outright.
+* **`en → ja` is the weakest translation** (chrF 0.044): a language-group checkpoint on a direction it handles badly.
 * **The language column says only "not obviously wrong".** `matches` is true when the detected language is the
   requested one *or* when detection cannot decide (`und`) — a three-sentence line in a second script is often
   undecidable, and `language.method` in each evidence file records which case it was. It is a guard against a

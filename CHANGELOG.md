@@ -87,9 +87,9 @@ long form.
 ### Verified
 
 - Worker suite: 820 passed, 3 skipped. `ruff` clean. Release gate 42/42.
-- Seven directions end to end in the production image (run `52184080193`), every one COMPLETE, with the measured
+- Seven directions end to end in the production image (run `52185025427`), every one COMPLETE, with the measured
   numbers and their interpretation in `docs/PHASE_14_REPORT.md` §4 and §6. The run reports its own weakest result
-  instead of passing it: `hi → en` recognises its own source at WER 1.38 (worse than no transcription at all), so
+  instead of passing it: `hi → en` recognises its own source at WER 1.31 (worse than no transcription at all), so
   its chrF measures the recogniser, not the translator — and an earlier run of the same code failed the
   output-language check outright on that direction.
 
