@@ -596,3 +596,67 @@ export const api = {
   createCheckoutSession: (body: { kind: 'plan' | 'pack'; item_id: number; billing_cycle?: 'monthly' | 'yearly' }) =>
     request<{ url: string }>('/api/billing/checkout', { method: 'POST', body }),
 };
+
+/** Team, audit and settings surface (Phase 09). Shapes mirror `server/contracts-tenancy.js`. */
+export interface Member {
+  profile_id: string;
+  email: string;
+  display_name: string | null;
+  role: 'owner' | 'admin' | 'editor' | 'viewer';
+  created_at: string;
+}
+
+export interface Invite {
+  id: string;
+  email: string;
+  role: 'admin' | 'editor' | 'viewer';
+  expires_at: string;
+  accepted_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export interface AuditEntry {
+  id: number;
+  actor_id: string | null;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  outcome: 'success' | 'failure' | 'denied';
+  metadata: Record<string, unknown>;
+  request_id: string | null;
+  created_at: string;
+}
+
+export const workspaceApi = {
+  getMembers: () => request<Member[]>('/api/workspace/members'),
+  invite: (body: { email: string; role: 'admin' | 'editor' | 'viewer' }) =>
+    request<Invite>('/api/workspace/invites', { method: 'POST', body }),
+  getInvites: () => request<Invite[]>('/api/workspace/invites'),
+  revokeInvite: (id: string) =>
+    request<{ ok: boolean }>(`/api/workspace/invites?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  setMemberRole: (profileId: string, role: 'admin' | 'editor' | 'viewer') =>
+    request<Member>('/api/workspace/members', {
+      method: 'PUT',
+      body: { profile_id: profileId, role },
+    }),
+  removeMember: (profileId: string) =>
+    request<{ ok: boolean }>(`/api/workspace/members?profile_id=${encodeURIComponent(profileId)}`, {
+      method: 'DELETE',
+    }),
+  getAuditLog: (limit = 50) => request<AuditEntry[]>(`/api/workspace/audit-logs?limit=${limit}`),
+  getAccount: () => request<{ id: string; email: string | null; display_name: string | null }>('/api/account'),
+  getExports: (projectId: number | string) =>
+    request<ExportRecord[]>(`/api/workspace/exports?project_id=${encodeURIComponent(String(projectId))}`),
+};
+
+export interface ExportRecord {
+  id: number;
+  project_id: number;
+  kind: string;
+  status: string;
+  language: string | null;
+  artifact_path: string | null;
+  bytes: number | null;
+  created_at: string;
+}

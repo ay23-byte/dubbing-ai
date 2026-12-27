@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "AI video dubbing SaaS \u2014 genuine transcription, translation, voice synthesis and video re-rendering.",
+  "description": "AI video dubbing SaaS — genuine transcription, translation, voice synthesis and video re-rendering.",
   "engines": {
     "node": ">=22"
   },
