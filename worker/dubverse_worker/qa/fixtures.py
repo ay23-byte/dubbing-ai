@@ -16,6 +16,7 @@ import hashlib
 import json
 import wave
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -23,20 +24,45 @@ import numpy as np
 from ..media.extract import write_wav
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+@cache
+def _transcript(entry: str | Path) -> str:
+    """The transcript for one recording: literal text, or the vendored transcript file."""
+    if isinstance(entry, Path):
+        if not entry.exists():
+            raise FileNotFoundError(
+                f"the transcript {entry} is part of the Phase 11 test fixtures and is not shipped in the "
+                "production image; pass the text with the dataset instead of importing it from here"
+            )
+        return entry.read_text(encoding="utf-8").strip()
+    return entry
+
 AUDIO_DIR = REPO_ROOT / "worker" / "tests" / "fixtures" / "audio"
 PHASE05_AUDIO = REPO_ROOT / "docs" / "phase05" / "audio"
 
 
 @dataclass(frozen=True)
 class Source:
-    """One authorised recording, with the text that is actually spoken in it."""
+    """One authorised recording, with the text that is actually spoken in it.
+
+    `transcripts` holds either the text itself or the file it lives in, and `scripts` reads it on demand. That
+    indirection is not cosmetic: this module is imported by the cross-language runner *inside the production
+    image*, which ships the worker package but not the Phase 11 test fixtures, and reading those transcripts at
+    import time made the whole QA package unimportable there — the run died before it could report a direction.
+    """
 
     id: str
     language: str
     files: tuple[Path, ...]
-    scripts: tuple[str, ...]
+    transcripts: tuple[str | Path, ...]
     licence: str
     conditions: tuple[str, ...]
+
+    @property
+    def scripts(self) -> tuple[str, ...]:
+        """What is spoken in each file, read when it is asked for."""
+        return tuple(_transcript(entry) for entry in self.transcripts)
 
 
 SOURCES: dict[str, Source] = {
@@ -44,9 +70,9 @@ SOURCES: dict[str, Source] = {
         id="librivox-austen",
         language="en-US",
         files=(AUDIO_DIR / "librivox-austen-0880.wav", AUDIO_DIR / "librivox-austen-0920.wav"),
-        scripts=(
-            (AUDIO_DIR / "librivox-austen-0880.txt").read_text().strip(),
-            (AUDIO_DIR / "librivox-austen-0920.txt").read_text().strip(),
+        transcripts=(
+            AUDIO_DIR / "librivox-austen-0880.txt",
+            AUDIO_DIR / "librivox-austen-0920.txt",
         ),
         licence="LibriVox recording of a public-domain text (Sense and Sensibility, 1811), vendored by cmusphinx",
         conditions=("clean", "single-speaker", "16 kHz mono"),
@@ -55,7 +81,7 @@ SOURCES: dict[str, Source] = {
         id="kokoro-hi",
         language="hi",
         files=(PHASE05_AUDIO / "hi.wav",),
-        scripts=(
+        transcripts=(
             "सुप्रभात, मैं ऑरोरा सपोर्ट से प्रिया बोल रही हूँ। आपका ऑर्डर 48213 बारह मार्च को भेज दिया गया था। "
             "धन्यवाद। कृपया रसीद ईमेल पर भेज दीजिए।",
         ),
@@ -66,7 +92,7 @@ SOURCES: dict[str, Source] = {
         id="kokoro-hinglish",
         language="hi-Latn",
         files=(PHASE05_AUDIO / "hi-Latn.wav",),
-        scripts=(
+        transcripts=(
             "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho "
             "jayega. Dhanyavaad, receipt email par bhej dijiye.",
         ),
@@ -77,7 +103,7 @@ SOURCES: dict[str, Source] = {
         id="kokoro-ja",
         language="ja",
         files=(PHASE05_AUDIO / "ja.wav",),
-        scripts=(
+        transcripts=(
             "おはようございます。オーロラサポートのプリヤです。ご注文番号48213は三月十二日に発送しました。"
             "ありがとうございます。領収書をメールでお願いします。",
         ),
@@ -88,7 +114,7 @@ SOURCES: dict[str, Source] = {
         id="kokoro-es",
         language="es",
         files=(PHASE05_AUDIO / "es.wav",),
-        scripts=(
+        transcripts=(
             "Buenos días, le llamo de Atención al Cliente de Aurora. Su pedido 48213 se envió el doce de "
             "marzo. Gracias. Por favor, envíe el recibo por correo electrónico.",
         ),
