@@ -27,8 +27,8 @@ is therefore `BLOCKED` rather than `PASSED`.
 | Queue recovery tests | **PASS** (existing) | `worker/tests/test_queue.py` (retry, dead-letter, lease) |
 | Billing reconciliation tests | **PASS** (existing) | `tests/billing-sandbox.test.ts`, `tests/billing-entitlements.test.ts` |
 | Media integrity tests | **PASS** (existing) | `worker/tests/test_media_ingest.py` (magic bytes, contradictions, probes) |
-| Browser e2e tests | **BLOCKED** | Playwright browsers cannot be downloaded in this environment (section 10) |
-| Accessibility tests | **BLOCKED** | same reason; the specs exist and are collected (14 tests, 7 files) |
+| Browser e2e tests | **PASS in CI, `BLOCKED` locally** | the CI job *Browser tests (Playwright against the real API handlers)* passed at this commit (45 s); the browsers cannot be downloaded in this sandbox, so the same specs cannot run here (section 10) |
+| Accessibility tests | **PASS in CI, `BLOCKED` locally** | `accessibility.spec.ts` is part of the 14 collected specs and is green in the CI job above |
 | Load and concurrency tests | **PASS** (new) | `tests/qa/load-concurrency.test.ts` — real SQL, 60 parallel requests |
 | Regression tests | **PASS** (new) | `worker/tests/test_phase11_regressions.py`, `worker/tests/test_qa_harness.py` |
 | ≥25 real dubbing cases | **PARTIAL** — 8 executed per run × 3 runs + 5 × 120 s + 1 × 300 s; the rest are `BLOCKED` with reasons | section 5 |
@@ -64,7 +64,7 @@ is therefore `BLOCKED` rather than `PASSED`.
 | --- | --- | --- | --- | --- |
 | `npm test` (Vitest) | 329 in 26 files | route kernel, handlers, SQL store, migrations (PGlite), storage policy | HTTP transport, Stripe/billing provider, TTS | tenancy leaks, contract holes, quota races, migration drift |
 | `worker` (pytest) | 496 collected | FFmpeg, PocketSphinx, Kokoro ONNX, PGlite-free but Postgres-bound queue tests via psycopg | external provider HTTP APIs | pipeline defects, subtitle/mux defects, provider misconfiguration |
-| `playwright` (14 specs) | 14 | — | browser | UI regressions, accessibility — **BLOCKED here** |
+| `playwright` (14 specs) | 14 | green in CI at this commit | browser (Chromium headless) | UI regressions, accessibility, responsive layout. **Cannot launch in this sandbox** (no browser binaries); the CI job runs them. |
 | Phase 11 acceptance | 8 cases/run | the whole pipeline on real media | translation (no provider), human ears | everything end-to-end |
 
 New tests written for this phase, and why the existing suite was not enough:
@@ -266,6 +266,10 @@ overall verdict, and each of the 13 metric verdicts) is identical across the thr
 a reviewer can diff the JSON. Wall-clock metrics differ by up to ~10% (RTF), which is the honest
 precision of a shared 2-core sandbox.
 
+CI at this commit: workflow run `52107223212` — *Typecheck, lint ratchet, tests, licence inventory,
+build* (48 s), *Worker lint, tests and startup (Python)* (30 s), *Browser tests (Playwright against the
+real API handlers)* (45 s) and *Docker configuration is valid* (17 s) all passed.
+
 Fixture digests across the three runs: `run-1` fixture digest `acab040bfad33522…`, thresholds `c043d5c509312e80…`, commit `b59e360`; `run-2` fixture digest `acab040bfad33522…`, thresholds `c043d5c509312e80…`, commit `b59e360`; `run-3` fixture digest `acab040bfad33522…`, thresholds `c043d5c509312e80…`, commit `b59e360`; all three `git_dirty: true`, because documentation was being written during the runs and no code changed.
 
 ---
@@ -319,8 +323,8 @@ worker image's FFmpeg build is pinned but not rebuilt from source in CI. Both ar
 
 | Blocked item | Why | Unblocked by |
 | --- | --- | --- |
-| Browser e2e (14 specs) | Playwright's browser download host is unreachable from this sandbox; `chromium_headless_shell` is not installed. The specs collect (`npx playwright test --list` → 14 tests in 7 files) and fail only at launch. | a machine that can download browsers, or a pre-baked image with them |
-| Accessibility specs | same | same |
+| Browser e2e **in this sandbox** | Playwright's browser download host is unreachable here; `chromium_headless_shell` is not installed. The specs collect (`npx playwright test --list` → 14 tests in 7 files) and fail only at launch. They are **not** blocked in CI: the job passed at this commit. | nothing, for CI — locally, a machine that can download browsers |
+| Accessibility specs **in this sandbox** | same | same; green in CI |
 | 15 min and 30 min durations (all languages) | 25–45 min of CPU per language per run on 2 cores; 30 min cells also lack an authorised 30-minute recording | a faster/bigger machine, or a paid provider that synthesises faster than real time |
 | 5 min durations for hi/hi-Latn/ja/es | compute budget; the English 300 s cell already exercises the long-timeline path | as above |
 | ASR quality for hi, hi-Latn, ja, es | no recogniser is installed for those languages; scoring them with the English model would be a fabricated number | a Whisper-class model (weights not reachable here) or a paid ASR provider |

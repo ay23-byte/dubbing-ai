@@ -72,7 +72,9 @@ The suites are run from the repository root; their output is reproducible and no
 | `npm audit` | 0 vulnerabilities |
 | `cd worker && pip-audit` | 0 vulnerabilities |
 | `npm run licenses:check` | 242 npm + 32 Python packages, no denied licences |
-| `npx playwright test --list` | 14 tests in 7 files collected; **execution BLOCKED** (browsers cannot be downloaded here) |
+| `npx playwright test --list` | 14 tests in 7 files collected |
+| Playwright execution | **BLOCKED in this sandbox** (browsers cannot be downloaded); **green in CI** — job *Browser tests (Playwright against the real API handlers)*, workflow run `52107223212`, 45 s |
+| CI at this commit | run `52107223212`: typecheck/lint/tests/licences/build 48 s, worker 30 s, browser 45 s, docker 17 s — all pass |
 | `npm run build` | passes (part of `verify`) |
 
 ## Environment
