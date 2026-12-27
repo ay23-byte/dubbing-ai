@@ -1,6 +1,6 @@
 {
   "run_id": "run-1",
-  "started_at": "2026-12-27T11:42:20.843505+00:00",
+  "started_at": "2026-12-27T11:58:28.434641+00:00",
   "thresholds": {
     "path": "docs/phase11/thresholds.json",
     "sha256": "c043d5c509312e803505543d0906edc9bbe24a9fa8d5c66099373078514c3708"
@@ -117,7 +117,7 @@
     "tts_provider": "kokoro",
     "tts_model": "/home/user/models/kokoro/kokoro-v1.0-q8.onnx",
     "tts_voices": "/home/user/models/kokoro/voices-v1.0.npz",
-    "git_commit": "3a0c2645eb7138fbee11ff8b080cef95bbe95663",
+    "git_commit": "b59e360d1fd5fdee847b83a218ee7d2107136e26",
     "git_dirty": true,
     "ffmpeg": "ffmpeg version n9.0.2-17-g2a571b6068-20260930 Copyright (c) 2000-2026 the FFmpeg developers",
     "ffprobe_present": false

@@ -12,15 +12,16 @@ files are, what produced them, and what a reader can verify without re-running a
 | `c305932` | Hinglish voice fallback, zero-length subtitle cue fix, gate detail in render failures |
 | `370863a` | A metric miss is a FAILED cell, not a footnote |
 | `3a0c264` | Acceptance runs record the commit they belong to, and whether the tree was dirty |
+| `b59e360` | **the three consecutive runs were made here**; run records now persist the delivered file's identity and the verify stage's gate results |
 | (this commit) | Report, evidence index, listening/translation review protocol, selected artefacts |
 
 ## Acceptance runs
 
 ```
 docs/phase11/acceptance/
-  run-1/  run-2/  run-3/        3 consecutive runs, same fixtures, same commit, 8 cases each
-  extended-120/                 5 languages at 2 minutes
-  extended-300/                 en-US at 5 minutes
+  run-1/  run-2/  run-3/        3 consecutive runs at b59e360: same fixtures, 8 cases each
+  extended-120/                 5 languages at 2 minutes   (made at 370863a, see PHASE_11_QA_REPORT 6.2)
+  extended-300/                 en-US at 5 minutes         (made at 370863a)
     <case>.json                 one case: every stage record, every metric, every verdict
     matrix.json                 the full 5x5 grid: MEASURED / PARTIAL / BLOCKED / FAILED, with reasons
     MANIFEST.json               fixture sha256s, threshold sha256, environment, git commit, dirty flag

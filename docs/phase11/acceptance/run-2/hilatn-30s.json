@@ -19,7 +19,7 @@
     },
     "extract": {
       "status": "OK",
-      "seconds": 0.037,
+      "seconds": 0.038,
       "output": {
         "audio_path": "source.wav",
         "sample_rate": 16000,
@@ -39,7 +39,7 @@
     },
     "synthesize": {
       "status": "OK",
-      "seconds": 21.44,
+      "seconds": 21.731,
       "output": {
         "clip_count": 2,
         "voice": "default",
@@ -80,7 +80,7 @@
     },
     "mix": {
       "status": "OK",
-      "seconds": 5.774,
+      "seconds": 6.023,
       "output": {
         "mastered_path": "dubbed_master.wav",
         "sha256": "db8ef55c01e0dd34498546f160e750785ac1593206dc1415693931f10ac92b19",
@@ -92,7 +92,7 @@
     },
     "render": {
       "status": "OK",
-      "seconds": 0.555,
+      "seconds": 0.614,
       "output": {
         "decision": {
           "mode": "copy",
@@ -113,14 +113,42 @@
           "subtitle_validity": true,
           "decode_clean": true
         },
-        "seconds": 0.5553457736968994
+        "video": {
+          "path": "../docs/phase11/acceptance/run-2/work/hilatn-30s/render/dub_hi_Latn_dubbed.mp4",
+          "bytes": 4044665,
+          "sha256": "0f859f0e51dc3272f32e53dfad1f353d27dd7af7a4f1fa58a37c44ea6500c4a1"
+        },
+        "files": [
+          "ass",
+          "srt",
+          "txt",
+          "video",
+          "vtt"
+        ],
+        "soft_tracks": 2,
+        "seconds": 0.6140282154083252
       }
     },
     "verify": {
       "status": "OK",
-      "seconds": 0.122,
+      "seconds": 0.139,
       "output": {
-        "gates": {}
+        "passed": true,
+        "gates": {
+          "file_integrity": true,
+          "streams_present": true,
+          "codec_and_resolution": true,
+          "duration_consistency": true,
+          "audio_synchronisation": true,
+          "subtitle_validity": true,
+          "decode_clean": true
+        },
+        "probe": {
+          "duration_seconds": 30.0,
+          "width": null,
+          "height": null,
+          "audio_streams": null
+        }
       }
     }
   },
@@ -215,8 +243,8 @@
     },
     "operation": {
       "status": "MEASURED",
-      "latency_seconds": 27.931,
-      "real_time_factor": 0.931,
+      "latency_seconds": 28.548,
+      "real_time_factor": 0.952,
       "cost_usd_per_minute": 0.0,
       "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
       "dubbed_minutes": 0.5
@@ -315,7 +343,7 @@
       },
       "real_time_factor": {
         "verdict": "PASS",
-        "value": 0.931,
+        "value": 0.952,
         "threshold": {
           "max": 1.6,
           "source": "Measured engine costs on this hardware: Kokoro ONNX RTF 0.92 (Phase 05) and PocketSphinx RTF 0.23, plus alignment and FFmpeg. 1.6 is the sum with 20% headroom; a dubbing job that cannot beat real time on CPU is not shippable."
@@ -383,6 +411,6 @@
         "commit": ""
       }
     },
-    "peak_rss_mb": 878.8
+    "peak_rss_mb": 885.4
   }
 }

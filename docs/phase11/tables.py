@@ -99,7 +99,65 @@ def table(run: Path) -> str:
     return "\n".join(lines)
 
 
+def conditions_table(run: Path) -> str:
+    """The four content conditions of one run, one row each."""
+    matrix = json.loads((run / "matrix.json").read_text())
+    header = ["condition", "status", "overall"] + [label for _, label in COLUMNS]
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    for name, cell in matrix.get("conditions", {}).items():
+        case_id = cell.get("case_id")
+        case = json.loads((run / f"{case_id}.json").read_text())
+        metrics = case["metrics"]
+        verdicts = metrics.get("verdicts", {})
+        cells = [name, case["status"], str(metrics.get("overall"))]
+        for metric, _label in COLUMNS:
+            value = _value(metrics, metric)
+            mark = verdicts.get(metric, {}).get("verdict", "")
+            glyph = {"FAIL": "**", "BLOCKED": "†", "NOT_APPLICABLE": "·"}.get(mark, "")
+            text = _fmt(metric, value)
+            cells.append(f"{glyph}{text}{glyph}" if glyph and text != "·" else text)
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def digest_check() -> str:
+    import hashlib
+
+    marks = []
+    for run in sorted(ROOT.glob("run-*")):
+        manifest = json.loads((run / "MANIFEST.json").read_text())
+        fixtures = hashlib.sha256(json.dumps(manifest["fixtures"], sort_keys=True).encode()).hexdigest()
+        marks.append(
+            f"`{run.name}` fixture digest `{fixtures[:16]}…`, thresholds "
+            f"`{manifest['thresholds']['sha256'][:16]}…`, commit `{manifest['environment']['git_commit'][:7]}`"
+        )
+    return "; ".join(marks) + "."
+
+
+def fill(report: Path) -> None:
+    text = report.read_text()
+    runs = sorted(ROOT.glob("run-*"))
+    replacement = {
+        "{{TABLE_RUNS}}": "\n\n".join(f"**{run.name}**\n\n{table(run)}" for run in runs),
+        "{{TABLE_EXTENDED}}": "\n\n".join(
+            f"**{run.name}**\n\n{table(run)}" for run in sorted(ROOT.glob("extended*"))
+        ),
+        "{{TABLE_CONDITIONS}}": conditions_table(runs[-1]) if runs else "",
+        "{{DIGEST_CHECK}}": digest_check(),
+    }
+    missing = [key for key in replacement if key in text]
+    for key, value in replacement.items():
+        text = text.replace(key, value)
+    report.write_text(text)
+    print("filled:", ", ".join(missing) or "nothing (already filled)")
+
+
 if __name__ == "__main__":
-    for run in sorted(ROOT.glob("run-*")) + sorted(ROOT.glob("extended*")):
-        print(f"\n### {run.name}\n")
-        print(table(run))
+    import sys
+
+    if "--fill" in sys.argv:
+        fill(Path(__file__).resolve().parents[1] / "PHASE_11_QA_REPORT.md")
+    else:
+        for run in sorted(ROOT.glob("run-*")) + sorted(ROOT.glob("extended*")):
+            print(f"\n### {run.name}\n")
+            print(table(run))

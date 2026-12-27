@@ -19,7 +19,7 @@
     },
     "extract": {
       "status": "OK",
-      "seconds": 0.036,
+      "seconds": 0.039,
       "output": {
         "audio_path": "source.wav",
         "sample_rate": 16000,
@@ -39,7 +39,7 @@
     },
     "synthesize": {
       "status": "OK",
-      "seconds": 20.002,
+      "seconds": 21.083,
       "output": {
         "clip_count": 2,
         "voice": "default",
@@ -48,7 +48,7 @@
     },
     "align": {
       "status": "OK",
-      "seconds": 0.001,
+      "seconds": 0.002,
       "output": {
         "placements": 2,
         "sample_rate": 24000,
@@ -80,7 +80,7 @@
     },
     "mix": {
       "status": "OK",
-      "seconds": 5.08,
+      "seconds": 5.021,
       "output": {
         "mastered_path": "dubbed_master.wav",
         "sha256": "5dc11522076df5c97bd29362d25b8c7fa80326d01cb9808b39d344c9bc0c3efc",
@@ -92,7 +92,7 @@
     },
     "render": {
       "status": "OK",
-      "seconds": 0.552,
+      "seconds": 0.561,
       "output": {
         "decision": {
           "mode": "copy",
@@ -113,14 +113,42 @@
           "subtitle_validity": true,
           "decode_clean": true
         },
-        "seconds": 0.552077054977417
+        "video": {
+          "path": "../docs/phase11/acceptance/run-1/work/hi-30s/render/dub_hi_dubbed.mp4",
+          "bytes": 4048769,
+          "sha256": "acb173da1320e6123f4bac7edd74c9849ab46bcb9250868df6d5b9ee86ead15c"
+        },
+        "files": [
+          "ass",
+          "srt",
+          "txt",
+          "video",
+          "vtt"
+        ],
+        "soft_tracks": 2,
+        "seconds": 0.560910701751709
       }
     },
     "verify": {
       "status": "OK",
-      "seconds": 0.12,
+      "seconds": 0.119,
       "output": {
-        "gates": {}
+        "passed": true,
+        "gates": {
+          "file_integrity": true,
+          "streams_present": true,
+          "codec_and_resolution": true,
+          "duration_consistency": true,
+          "audio_synchronisation": true,
+          "subtitle_validity": true,
+          "decode_clean": true
+        },
+        "probe": {
+          "duration_seconds": 30.0,
+          "width": null,
+          "height": null,
+          "audio_streams": null
+        }
       }
     }
   },
@@ -215,8 +243,8 @@
     },
     "operation": {
       "status": "MEASURED",
-      "latency_seconds": 25.793,
-      "real_time_factor": 0.86,
+      "latency_seconds": 26.827,
+      "real_time_factor": 0.894,
       "cost_usd_per_minute": 0.0,
       "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
       "dubbed_minutes": 0.5
@@ -315,7 +343,7 @@
       },
       "real_time_factor": {
         "verdict": "PASS",
-        "value": 0.86,
+        "value": 0.894,
         "threshold": {
           "max": 1.6,
           "source": "Measured engine costs on this hardware: Kokoro ONNX RTF 0.92 (Phase 05) and PocketSphinx RTF 0.23, plus alignment and FFmpeg. 1.6 is the sum with 20% headroom; a dubbing job that cannot beat real time on CPU is not shippable."
@@ -382,6 +410,6 @@
         "commit": ""
       }
     },
-    "peak_rss_mb": 866.2
+    "peak_rss_mb": 857.1
   }
 }

@@ -1,6 +1,7 @@
 # Phase 11 — Comprehensive quality assurance report
 
-**Commit under test:** `370863a` (all three consecutive acceptance runs) · **Branch:**
+**Commit under test:** `b59e360` (all three consecutive acceptance runs; the extended-duration runs
+were made at `370863a`, see 6.2) · **Branch:**
 `arena/501947aa-dubbing-ai` · **Date:** 2026-12-27 · **Author:** independent QA pass requested by the
 product owner (see `docs/phase11/BRIEF.md` if present; the brief is reproduced in section 1).
 
@@ -124,10 +125,13 @@ wall-clock (a 15-minute dub is 25–45 minutes of CPU per language per run on 2 
 protocol needs three of them), and the 30-minute cells additionally have no authorised 30-minute
 recording — the fixture would be a repeated excerpt, and the result would describe tiling, not speech.
 
-**Counting honestly:** the brief asks for ≥25 real dubbing cases. What exists here is **24 executed
-dubbing cases** (8 × 3 consecutive runs) plus **6 extended-duration cases** (5 × 120 s, 1 × 300 s) = 30
-case-executions over **12 distinct configuration cells**, not 25 distinct cells. The remaining cells are
-`BLOCKED`. This is stated here rather than padded by counting the same 8 cases three times as 24 cells.
+**Counting honestly:** the brief asks for ≥25 real dubbing cases. What exists here is **24
+case-executions of the 30 s matrix** (8 cases × 3 consecutive runs) plus **6 extended-duration
+executions** (5 × 120 s, 1 × 300 s) = **30 case-executions over 14 distinct configuration cells** —
+5 languages × 30 s, 3 conditions, 5 languages × 120 s, 1 × 300 s. Every one of them is a real dub of real
+media. The other 11 cells of the 25-cell matrix are `BLOCKED`, with the reason written into each. Thirty
+executions of fourteen configurations is not the same thing as twenty-five configurations, and this
+report does not claim it is.
 
 ---
 
@@ -141,17 +145,83 @@ Legend: `num`/`name` = number/name recall, `TTS CER` = lexical error after re-re
 `align ms` = mean placement error, `drift ms` = worst cumulative drift, `RTF` = CPU seconds per audio
 second, `$/min` = marginal provider cost per dubbed minute.
 
-### 6.1 The three consecutive runs (identical fixtures, identical commit `370863a`)
+### 6.1 The three consecutive runs (identical fixtures, identical commit `b59e360`)
 
-{{TABLE_RUNS}}
+Each run rebuilt every fixture from the authorised recordings and re-ran the whole pipeline. The three
+`MANIFEST.json` files carry the same fixture digest, the same threshold digest and the same commit; the
+`git_dirty` flag reads `true` because documentation was being written while the runs executed, and the
+`worker/`, `server/` and `src/` trees were unchanged from `b59e360` throughout.
 
-### 6.2 Extended durations (beyond the three-run protocol, same commit)
+**run-1**
 
-{{TABLE_EXTENDED}}
+| case | status | overall | WER | CER | num | name | TTS CER | align ms | drift ms | LUFS | dBTP | clip | Δ dur | RTF | $/min |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| enus-30s | COMPLETE | PASS | 0.315 | 0.180 | · | · | 0.019 | 0.000 | 0.000 | -14.02 | -1.00 | 0 | 0.000 | 1.062 | 0.000 |
+| hi-30s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.02 | -1.00 | 0 | 0.000 | 0.894 | 0.000 |
+| hilatn-30s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.03 | -1.00 | 0 | 0.000 | 0.961 | 0.000 |
+| ja-30s | PARTIAL | FAIL | · | · | · | · | · | 0.000 | 0.000 | -14.04 | -1.00 | 0 | 0.000 | **1.870** | 0.000 |
+| es-30s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.05 | -1.00 | 0 | 0.000 | 1.157 | 0.000 |
+| enus-30s-multi_speaker | COMPLETE | FAIL | 0.538 | **0.410** | **0.500** | **0.667** | 0.047 | 0.000 | 0.000 | -14.04 | -1.00 | 0 | 0.000 | 1.012 | 0.000 |
+| enus-30s-noisy | COMPLETE | PASS | 0.382 | 0.243 | · | · | 0.019 | 0.000 | 0.000 | -14.03 | -1.00 | 0 | 0.000 | 1.034 | 0.000 |
+| enus-30s-educational | COMPLETE | FAIL | **0.676** | **0.631** | 0.857 | 1.000 | 0.035 | 0.000 | 0.000 | -14.05 | -1.00 | 0 | 0.000 | 1.311 | 0.000 |
+
+**run-2**
+
+| case | status | overall | WER | CER | num | name | TTS CER | align ms | drift ms | LUFS | dBTP | clip | Δ dur | RTF | $/min |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| enus-30s | COMPLETE | PASS | 0.315 | 0.180 | · | · | 0.019 | 0.000 | 0.000 | -14.02 | -1.00 | 0 | 0.000 | 1.079 | 0.000 |
+| hi-30s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.02 | -1.00 | 0 | 0.000 | 0.876 | 0.000 |
+| hilatn-30s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.03 | -1.00 | 0 | 0.000 | 0.952 | 0.000 |
+| ja-30s | PARTIAL | FAIL | · | · | · | · | · | 0.000 | 0.000 | -14.04 | -1.00 | 0 | 0.000 | **1.891** | 0.000 |
+| es-30s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.05 | -1.00 | 0 | 0.000 | 1.165 | 0.000 |
+| enus-30s-multi_speaker | COMPLETE | FAIL | 0.538 | **0.410** | **0.500** | **0.667** | 0.047 | 0.000 | 0.000 | -14.04 | -1.00 | 0 | 0.000 | 1.059 | 0.000 |
+| enus-30s-noisy | COMPLETE | PASS | 0.382 | 0.243 | · | · | 0.019 | 0.000 | 0.000 | -14.03 | -1.00 | 0 | 0.000 | 1.132 | 0.000 |
+| enus-30s-educational | COMPLETE | FAIL | **0.676** | **0.631** | 0.857 | 1.000 | 0.035 | 0.000 | 0.000 | -14.05 | -1.00 | 0 | 0.000 | 1.317 | 0.000 |
+
+**run-3**
+
+| case | status | overall | WER | CER | num | name | TTS CER | align ms | drift ms | LUFS | dBTP | clip | Δ dur | RTF | $/min |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| enus-30s | COMPLETE | PASS | 0.315 | 0.180 | · | · | 0.019 | 0.000 | 0.000 | -14.02 | -1.00 | 0 | 0.000 | 1.096 | 0.000 |
+| hi-30s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.02 | -1.00 | 0 | 0.000 | 0.881 | 0.000 |
+| hilatn-30s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.03 | -1.00 | 0 | 0.000 | 0.996 | 0.000 |
+| ja-30s | PARTIAL | FAIL | · | · | · | · | · | 0.000 | 0.000 | -14.04 | -1.00 | 0 | 0.000 | **1.849** | 0.000 |
+| es-30s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.05 | -1.00 | 0 | 0.000 | 1.177 | 0.000 |
+| enus-30s-multi_speaker | COMPLETE | FAIL | 0.538 | **0.410** | **0.500** | **0.667** | 0.047 | 0.000 | 0.000 | -14.04 | -1.00 | 0 | 0.000 | 1.035 | 0.000 |
+| enus-30s-noisy | COMPLETE | PASS | 0.382 | 0.243 | · | · | 0.019 | 0.000 | 0.000 | -14.03 | -1.00 | 0 | 0.000 | 1.063 | 0.000 |
+| enus-30s-educational | COMPLETE | FAIL | **0.676** | **0.631** | 0.857 | 1.000 | 0.035 | 0.000 | 0.000 | -14.05 | -1.00 | 0 | 0.000 | 1.294 | 0.000 |
+
+### 6.2 Extended durations (beyond the three-run protocol, same pipeline code)
+
+These two runs were made twenty minutes before the final three, at `370863a`. The only difference between
+that commit and `b59e360` is which fields the run *records* (the delivered file's identity and the verify
+stage's gate results); no pipeline, engine or measurement code changed, which is why those case files lack
+`render.video` and `verify.gates`. The numbers are directly comparable, and the discrepancy is stated
+rather than papered over: `git diff 370863a b59e360 -- worker/`.
+
+**extended-120**
+
+| case | status | overall | WER | CER | num | name | TTS CER | align ms | drift ms | LUFS | dBTP | clip | Δ dur | RTF | $/min |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| enus-120s | COMPLETE | PASS | 0.229 | 0.119 | · | · | 0.024 | 0.000 | 0.000 | -14.02 | -1.00 | 0 | 0.000 | 1.101 | 0.000 |
+| hi-120s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.03 | -1.00 | 0 | 0.000 | 0.864 | 0.000 |
+| hilatn-120s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.03 | -1.00 | 0 | 0.000 | 0.960 | 0.000 |
+| ja-120s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.15 | -1.00 | 0 | 0.000 | 1.396 | 0.000 |
+| es-120s | PARTIAL | PARTIAL | · | · | · | · | · | 0.000 | 0.000 | -14.05 | -1.00 | 0 | 0.000 | 0.950 | 0.000 |
+
+**extended-300**
+
+| case | status | overall | WER | CER | num | name | TTS CER | align ms | drift ms | LUFS | dBTP | clip | Δ dur | RTF | $/min |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| enus-300s | COMPLETE | PASS | 0.219 | 0.107 | · | · | 0.024 | 0.000 | 0.000 | -14.02 | -1.00 | 0 | 0.000 | 1.291 | 0.000 |
 
 ### 6.3 Content conditions
 
-{{TABLE_CONDITIONS}}
+| condition | status | overall | WER | CER | num | name | TTS CER | align ms | drift ms | LUFS | dBTP | clip | Δ dur | RTF | $/min |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| multi_speaker | COMPLETE | FAIL | 0.538 | **0.410** | **0.500** | **0.667** | 0.047 | 0.000 | 0.000 | -14.04 | -1.00 | 0 | 0.000 | 1.035 | 0.000 |
+| noisy | COMPLETE | PASS | 0.382 | 0.243 | · | · | 0.019 | 0.000 | 0.000 | -14.03 | -1.00 | 0 | 0.000 | 1.063 | 0.000 |
+| educational | COMPLETE | FAIL | **0.676** | **0.631** | 0.857 | 1.000 | 0.035 | 0.000 | 0.000 | -14.05 | -1.00 | 0 | 0.000 | 1.294 | 0.000 |
 
 ### 6.4 What the numbers say
 
@@ -167,9 +237,11 @@ second, `$/min` = marginal provider cost per dubbed minute.
 - **Numbers and proper nouns are the weak spot.** The multi-speaker case lost numbers (recall 0.500 →
   FAIL) and one name; the educational case lost numbers (0.857, near the 0.80 line) and no names. Both
   are recognised by an unadapted PocketSphinx language model that has no digit or proper-noun entries.
-- **Japanese does not beat real time** (RTF 1.816 vs 1.6 max) on this 2-core machine. This is a real
-  finding about the shipped configuration, not a measurement artefact: Kokoro's Japanese phonemiser is
-  markedly slower than its English one at the same audio length.
+- **Japanese does not beat real time at 30 s** (RTF 1.849–1.891 against a 1.6 bound, in all three runs)
+  on this 2-core machine — and it *does* at 2 minutes (1.396), as does 5 minutes of English (1.291). An
+  engine that passes at 120 s and fails at 30 s is dominated by fixed cost (model load, phonemiser
+  warm-up) at the short end; short Japanese jobs are the ones that miss the bound, and the 30 s cell is
+  reported as a failure because that is what the registered threshold says.
 - **Non-English language quality is `BLOCKED`, not passed.** There is no recogniser for hi/hi-Latn/ja/es
   and no translation provider, so those four languages produced audio that meets every measurable audio
   gate and whose intelligibility and semantic accuracy are unmeasured.
@@ -178,22 +250,23 @@ second, `$/min` = marginal provider cost per dubbed minute.
 
 ## 7. Reproducibility
 
-Three consecutive runs of the same 8 cases at commit `370863a`, on the same machine, produced:
+Three consecutive runs of the same 8 cases at commit `b59e360`, on the same machine, produced:
 
-| Case | WER | CER | LUFS | RTF |
+| Case | WER (run 1/2/3) | CER (run 1/2/3) | LUFS | RTF (run 1/2/3) |
 | --- | --- | --- | --- | --- |
-| enus-30s | 0.315 / 0.315 | 0.180 / 0.180 | −14.0 / −14.0 | 1.124 / 1.018 |
-| enus-30s-multi_speaker | 0.538 / 0.538 | 0.410 / 0.410 | −14.0 / −14.0 | 1.018 / 0.957 |
-| enus-30s-noisy | 0.382 / 0.382 | 0.243 / 0.243 | −14.0 / −14.0 | 1.050 / 1.030 |
-| enus-30s-educational | 0.676 / 0.676 | 0.631 / 0.631 | −14.1 / −14.1 | 1.260 / 1.255 |
+| enus-30s | 0.315 ×3 | 0.180 ×3 | −14.02 ×3 | 1.062 / 1.079 / 1.096 |
+| enus-30s-multi_speaker | 0.538 ×3 | 0.410 ×3 | −14.04 ×3 | 1.012 / 1.059 / 1.035 |
+| enus-30s-noisy | 0.382 ×3 | 0.243 ×3 | −14.03 ×3 | 1.034 / 1.132 / 1.063 |
+| enus-30s-educational | 0.676 ×3 | 0.631 ×3 | −14.05 ×3 | 1.311 / 1.317 / 1.294 |
 
-(the third run's column is in the run-3 table; all three agree to the last digit on every
-deterministic metric). Lexical scores are *identical* across runs because the fixtures are bit-identical
-(`MANIFEST.json` records the sha256 of every source file and every built fixture) and the engines are
-deterministic. Wall-clock metrics differ by up to 10% (RTF), which is the honest precision of a shared
-2-core sandbox.
+Every deterministic metric is *identical* across the three runs — not "within tolerance", identical to
+the last digit — because the fixtures are bit-identical (`MANIFEST.json` records the sha256 of every
+source file and every built fixture) and the engines are deterministic. Every verdict (case status, the
+overall verdict, and each of the 13 metric verdicts) is identical across the three runs for all 8 cases;
+a reviewer can diff the JSON. Wall-clock metrics differ by up to ~10% (RTF), which is the honest
+precision of a shared 2-core sandbox.
 
-Fixture digests across the three runs: {{DIGEST_CHECK}}.
+Fixture digests across the three runs: `run-1` fixture digest `acab040bfad33522…`, thresholds `c043d5c509312e80…`, commit `b59e360`; `run-2` fixture digest `acab040bfad33522…`, thresholds `c043d5c509312e80…`, commit `b59e360`; `run-3` fixture digest `acab040bfad33522…`, thresholds `c043d5c509312e80…`, commit `b59e360`; all three `git_dirty: true`, because documentation was being written during the runs and no code changed.
 
 ---
 
