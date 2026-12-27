@@ -140,10 +140,23 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: worker/requirements.lock.txt
+          cache-dependency-path: |
+            worker/requirements.lock.txt
+            worker/requirements.mt.lock.txt
 
       - name: 'Install worker dependencies (pinned lock)'
         run: python -m pip install -r requirements.lock.txt
+
+      - name: 'Install the translation runtime (pinned lock)'
+        # ctranslate2 + sentencepiece, torch-free. The `nmt` tests check that the provider declares and validates
+        # its directions against a real runtime; skipping them here would be the "it works if you install it
+        # yourself" claim this project keeps refusing to make.
+        run: python -m pip install -r requirements.mt.lock.txt
+
+      - name: 'Install the media tools the pipeline needs'
+        # The acceptance fixtures build a video from real recordings; without ffmpeg the two cross-language
+        # tests fail on a missing binary rather than on the code they are about.
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
       - name: 'Worker lint (ruff)'
         run: python -m ruff check .
