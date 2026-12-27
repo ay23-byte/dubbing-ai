@@ -80,6 +80,9 @@ long form.
   searched for ways to avoid repeating a trigram and settled on lists of synonyms.
 - **Recognition fragments are joined into sentences** before translation: a two-word fragment is not something a
   translator can work with, and the model given one keeps writing.
+- **The acceptance fixture builds its video with PyAV when there is no ffmpeg binary**, so the cross-language tests
+  run in CI instead of being skipped, and the Python job installs the pinned translation closure so the provider is
+  validated against a real runtime rather than a stub. The job had been red since these tests landed.
 
 ### Verified
 

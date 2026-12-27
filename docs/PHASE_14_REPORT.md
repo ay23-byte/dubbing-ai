@@ -240,6 +240,10 @@ Five defects were only visible once the pipeline ran with real weights, in this 
    segments and accepted the second answer whenever it was shorter, and the glossary masker asked the model to copy
    a placeholder. Neither is possible for a bilingual model; both are now gated by `instruction_channel`, and the
    recogniser's pause-sized fragments are joined into sentences before translation.
+6. The Python job in CI had been red since the Phase 14 tests landed, for reasons outside the code: the translation
+   tests need `ctranslate2`/`sentencepiece` to validate the provider for real, and the cross-language tests need a
+   video the sandbox can build without an ffmpeg binary. The job now installs the pinned MT closure and
+   `build_source_video` falls back to PyAV, so no test is skipped and none depends on the reviewer's machine.
 
 
 ---
