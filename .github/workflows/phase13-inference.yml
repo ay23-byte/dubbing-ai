@@ -287,6 +287,28 @@ jobs:
           pathlib.Path("evidence/summary.md").write_text(text)
           pathlib.Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(text)
           print(text)
+          # Notices are annotations, and annotations are readable from the check-run API even where the runner's
+          # log is not. Five compact lines make the container's own measurements auditable from outside.
+          tts = " ".join(
+              f"{row['language']}={row.get('rtf')}" for row in report["synthesis"] if row.get("ok")
+          )
+          print("::notice::tts RTF " + tts)
+          peaks = " ".join(
+              f"{row['language']}={(row.get('detail') or {}).get('peak')}"
+              for row in report["synthesis"]
+              if row.get("ok")
+          )
+          print("::notice::tts peak " + peaks)
+          asr = " ".join(
+              f"{row['language']}->{row.get('detected_language')} wer={((row.get('metrics') or {}).get('wer'))}"
+              for row in report["recognition"]
+          )
+          print("::notice::asr " + (asr or "not run"))
+          render = report.get("render") or {}
+          print(f"::notice::render ok={render.get('ok')} gates={render.get('passed_gates')} seconds={render.get('seconds')}")
+          warmed = (report.get("warmup") or {}).get("warmed") or []
+          print("::notice::warmup " + " ".join(f"{row['stage']}={row['elapsed_ms']}ms" for row in warmed))
+          print(f"::notice::gates passed={report['summary']['passed']} failed={report['summary']['failed']}")
           if not report["summary"]["passed"]:
               raise SystemExit("evidence gates failed: " + ", ".join(report["summary"]["failed"]))
           PY
