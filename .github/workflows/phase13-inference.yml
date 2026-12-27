@@ -299,6 +299,13 @@ jobs:
           tail -50 "$RUNNER_TEMP/diagnose.log" | while IFS= read -r line; do
             printf '::error::%s\n' "${line//\%/%25}"
           done
+          # The evidence run's own output is the first place a crash shows up, so it is published first.
+          if [ -s evidence/evidence.log ]; then
+            { echo "--- evidence.log (tail) ---"; tail -60 evidence/evidence.log; } > "$RUNNER_TEMP/evidence-tail.log"
+            tail -60 "$RUNNER_TEMP/evidence-tail.log" | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//\%/%25}"
+            done
+          fi
           python - <<'PY' > "$RUNNER_TEMP/gates.log" 2>&1 || true
           import json, pathlib
           path = pathlib.Path("evidence/phase13-evidence.json")
