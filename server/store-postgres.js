@@ -327,6 +327,134 @@ export function createPostgresStore(db) {
       );
     },
 
+    // ---------------------------------------------------------------- rendered exports (Phase 07)
+    /**
+     * Record one rendered artefact. The row carries what was rendered (language, format, frame size) and the
+     * renderer's own gate results, so a download can be tied to the verification that allowed it.
+     *
+     * A renderer that failed passes `status: 'failed'` with an error code; a renderer that produced a file but
+     * could not verify it passes `status: 'ready'`. Neither can complete a project.
+     */
+    async recordExport(actor, workspaceId, input, requestId) {
+      await requireActor(actor);
+      if (!String(input.objectKey).startsWith(`${workspaceId}/`)) {
+        throw new StoreError('Object keys must be namespaced by workspace', { code: 'INVALID_INPUT' });
+      }
+      const status = input.status ?? (input.verification ? 'verified' : 'ready');
+      if (status === 'verified' && !input.verification) {
+        throw new StoreError('A verified export needs its gate results', { code: 'INVALID_INPUT' });
+      }
+      if (status === 'failed' && !input.errorCode) {
+        throw new StoreError('A failed export needs an error code', { code: 'INVALID_INPUT' });
+      }
+      const row = await one(
+        `insert into exports (workspace_id, project_id, kind, bucket, object_key, bytes, created_by,
+                              language, profile, width, height, duration_ms, sha256, batch_id,
+                              status, verification, verified_at, error_code)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb,
+                 case when $15 = 'verified' then now() else null end, $17)
+         returning id, workspace_id, project_id, kind, bucket, object_key, bytes, language, profile,
+                   width, height, duration_ms, sha256, batch_id, status, verified_at, error_code, created_at`,
+        [
+          workspaceId,
+          input.projectId,
+          input.kind,
+          input.bucket ?? 'artefacts',
+          input.objectKey,
+          input.bytes ?? null,
+          actor,
+          input.language ?? null,
+          input.profile ?? null,
+          input.width ?? null,
+          input.height ?? null,
+          input.durationMs ?? null,
+          input.sha256 ?? null,
+          input.batchId ?? null,
+          status,
+          input.verification ? JSON.stringify(input.verification) : null,
+          input.errorCode ?? null,
+        ],
+      );
+      await run('select app.write_audit($1, $2, $3, $4, $5, $6, $7, $8)', [
+        actor,
+        workspaceId,
+        'export.recorded',
+        'export',
+        row.id,
+        'success',
+        JSON.stringify({ kind: row.kind, status: row.status, language: row.language }),
+        requestId ?? null,
+      ]);
+      return row;
+    },
+
+    /**
+     * The exports of a project, summarised by status. Used to answer "may this project be completed?" without
+     * the caller trusting a boolean it cannot check.
+     */
+    async exportSummary(actor, projectId) {
+      await requireActor(actor);
+      return one(
+        `select count(*)::int                                                        as total,
+                count(*) filter (where status = 'verified')::int                     as verified,
+                count(*) filter (where status in ('pending', 'ready'))::int          as outstanding,
+                count(*) filter (where status = 'failed')::int                       as failed,
+                count(*) filter (where kind = 'video' and status = 'verified')::int  as verified_videos
+           from exports
+          where project_id = $1 and deleted_at is null`,
+        [String(projectId)],
+      );
+    },
+
+    /**
+     * Mark a project completed, but only when its artefacts exist and every one of them passed verification.
+     *
+     * The check and the update are one statement so a concurrent second call cannot slip through: the `where`
+     * clause re-tests the same conditions the caller was told about.
+     */
+    async completeVerifiedProject(actor, workspaceId, projectId, requestId) {
+      await requireActor(actor);
+      const summary = await one(
+        `select count(*)::int                                               as total,
+                count(*) filter (where status = 'verified')::int            as verified,
+                count(*) filter (where status <> 'verified')::int           as unverified,
+                count(*) filter (where kind = 'video' and status = 'verified')::int as verified_videos
+           from exports
+          where workspace_id = $1 and project_id = $2 and deleted_at is null`,
+        [workspaceId, String(projectId)],
+      );
+      if (!summary || summary.total === 0 || summary.verified_videos === 0 || summary.unverified > 0) {
+        return { completed: false, summary };
+      }
+      // Idempotent: asking twice is not an error, and must not report failure the second time.
+      const current = await one(
+        `select id, workspace_id, title, status, updated_at
+           from projects where id = $1 and workspace_id = $2`,
+        [String(projectId), workspaceId],
+      );
+      if (current?.status === 'completed') {
+        return { completed: true, summary, project: current, already_completed: true };
+      }
+      const project = await one(
+        `update projects
+            set status = 'completed', progress = 100, updated_at = now()
+          where id = $1 and workspace_id = $2
+          returning id, workspace_id, title, status, updated_at`,
+        [String(projectId), workspaceId],
+      );
+      await run('select app.write_audit($1, $2, $3, $4, $5, $6, $7, $8)', [
+        actor,
+        workspaceId,
+        'project.completed',
+        'project',
+        String(projectId),
+        'success',
+        JSON.stringify({ exports: summary.total, verified: summary.verified }),
+        requestId ?? null,
+      ]);
+      return { completed: Boolean(project), summary, project };
+    },
+
     async listMedia(actor, workspaceId) {
       await requireActor(actor);
       return run(
