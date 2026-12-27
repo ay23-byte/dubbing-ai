@@ -1,0 +1,36 @@
+# Multilingual speech-recognition dependency lock — faster-whisper (CTranslate2) path.
+#
+# Provenance: frozen with `pip freeze` in a clean Python 3.11.2 virtualenv after
+#   pip install --no-cache-dir faster-whisper==1.2.1
+# Every pin resolves to a binary wheel for cp311 manylinux (or is pure Python), so the image needs no compiler.
+# The model weights are NOT in this lock: they are downloaded once into a cache volume and verified by
+# `worker/dubverse_worker/models.py` (revision + size + SHA-256), which is what makes a rebuild reproducible.
+#
+# Licences: faster-whisper MIT · CTranslate2 MIT · Whisper weights MIT · tokenizers Apache-2.0 ·
+#           huggingface-hub Apache-2.0 · hf-xet Apache-2.0 · PyYAML MIT · tqdm MPL-2.0 + MIT.
+#
+# Regenerate: recreate that virtualenv and re-run `pytest worker/tests/test_ai_locks.py` plus the container
+# evidence job (`.github/workflows/phase13-inference.yml`).
+PyYAML==6.0.5
+anyio==4.16.0
+av==18.1.1
+click==8.5.1
+ctranslate2==4.9.5
+faster-whisper==1.2.1
+filelock==4.7.0
+flatbuffers==26.12.11
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.2
+httpcore2==2.18.2
+httpx2==2.18.2
+huggingface_hub==2.8.0
+idna==3.22
+numpy==2.4.6
+onnxruntime==1.32.0
+packaging==26.4
+protobuf==7.37.1
+tokenizers==0.23.3
+tqdm==4.70.2
+truststore==0.10.5
+typing_extensions==4.16.0

@@ -1,0 +1,39 @@
+# Synthesis dependency lock — the Kokoro-82M path, verified by execution.
+#
+# Provenance: this is the closure that `worker/.venv` actually ran the Phase 05 TTS evaluation and the TTS test
+# suite with, computed by walking installed metadata from the roots below. It is deliberately *not* every pin
+# `pip freeze` reported: misaki's optional extras declare spaCy and (through it) torch, which the synthesis path
+# does not import — English uses espeak phonemes and Japanese uses misaki's own J-G2P with fugashi. Shipping
+# torch into a synthesis image would add ~2.5 GB for a model that never loads it.
+#
+# Roots: kokoro-onnx, misaki (J-G2P only), espeakng-loader, onnxruntime, phonemizer, fugashi, unidic-lite,
+#        pyopenjtalk-plus, jaconv, mojimoji.
+#
+# Licences (rule R8, see docs/PHASE_13_REPORT.md §licences):
+#   kokoro-onnx MIT · the Kokoro-82M weights Apache-2.0 · onnxruntime MIT · misaki MIT · fugashi MIT ·
+#   unidic-lite MIT-like dictionary data · pyopenjtalk-plus MIT · jaconv MIT · mojimoji MIT ·
+#   phonemizer GPL-3.0 (phonemisation only, not linked into output) · espeak-ng GPL-3.0 (phonemiser data).
+#
+# Regenerate: recompute the closure from a working venv and re-run `pytest worker/tests/test_ai_locks.py`
+# plus the container evidence job (`.github/workflows/phase13-inference.yml`).
+addict==2.4.0
+attrs==26.1.0
+cloudpickle==3.1.3
+dlinfo==2.0.0
+espeakng-loader==0.2.4
+flatbuffers==26.12.11
+fugashi==1.5.2
+jaconv==0.5.0
+joblib==1.6.0
+kokoro-onnx==0.7.0
+misaki==0.9.4
+mojimoji==0.0.13
+onnxruntime==1.32.0
+packaging==26.4
+phonemizer==3.6.0
+protobuf==7.37.1
+pyopenjtalk-plus==0.4.1.post11
+regex==2026.12.25
+SudachiPy==0.7.0
+sudachidict-core==20261015
+unidic-lite==1.0.8

@@ -22,6 +22,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUT = join(ROOT, 'docs', 'DEPENDENCY_LICENSES.md');
 const PY_LOCK = join(ROOT, 'worker', 'requirements.lock.txt');
+/** Phase 13: the engine closures the production worker image installs, plus the optional GPU runtime. */
+const PY_ENGINE_LOCKS = [
+  join(ROOT, 'worker', 'requirements.asr.lock.txt'),
+  join(ROOT, 'worker', 'requirements.tts.lock.txt'),
+  join(ROOT, 'worker', 'requirements.cuda.lock.txt'),
+];
+/** Model weights and system binaries (ffmpeg, espeak-ng) are not pip/npm packages: they live in the manifest. */
+const MODEL_MANIFEST = join(ROOT, 'worker', 'dubverse_worker', 'model_manifest.json');
 
 /** Licences that may not ship in this product (RG rule R8). */
 const DENY = [
@@ -47,6 +55,20 @@ const NOTES = {
   'MIT OR Apache-2.0': 'permissive (sniffio)',
   '0BSD': 'public-domain equivalent (tslib)',
   'BSD-2-Clause': 'permissive; pocketsphinx ships an en-US acoustic model under the same licence',
+};
+
+/**
+ * Copyleft tools that are *shipped* but never linked into our output. Rule R8's default is "deny GPL"; the
+ * exceptions are recorded here with the reason, and the reason is printed in the generated inventory so a
+ * reviewer can challenge it:
+ *
+ *   * `espeak-ng` / `espeakng-loader` — a phonemiser. It turns text into phonemes through its own shared library
+ *     and data files; no espeak voice is ever delivered, and the container distributes it unmodified.
+ *   * `phonemizer` — the Python binding that calls espeak-ng; same argument, same separation.
+ */
+const GPL_TOOLS = {
+  'espeakng-loader': 'GPL-3.0 phonemiser data; separate program, never linked into delivered audio',
+  phonemizer: 'GPL-3.0 binding that invokes espeak-ng; separate program, no espeak voice is delivered',
 };
 
 /**
@@ -89,6 +111,43 @@ const PYTHON_LICENSES = {
   'typing-inspection': 'MIT',
   'typing-extensions': 'PSF-2.0',
   uvicorn: 'BSD-3-Clause',
+  // Phase 13 — speech recognition closure (worker/requirements.asr.lock.txt)
+  'faster-whisper': 'MIT',
+  ctranslate2: 'MIT',
+  tokenizers: 'Apache-2.0',
+  'huggingface-hub': 'Apache-2.0',
+  'hf-xet': 'Apache-2.0',
+  fsspec: 'BSD-3-Clause',
+  filelock: 'Unlicense',
+  tqdm: 'MPL-2.0 AND MIT',
+  truststore: 'MIT',
+  pyyaml: 'MIT',
+  'httpcore2': 'BSD-3-Clause',
+  httpx2: 'BSD-3-Clause',
+  // Phase 13 — synthesis closure (worker/requirements.tts.lock.txt)
+  'kokoro-onnx': 'MIT',
+  misaki: 'Apache-2.0',
+  fugashi: 'MIT AND BSD-3-Clause',
+  'unidic-lite': 'MIT',
+  'pyopenjtalk-plus': 'MIT',
+  jaconv: 'MIT',
+  mojimoji: 'Apache-2.0',
+  sudachipy: 'Apache-2.0',
+  'sudachidict-core': 'Apache-2.0',
+  'espeakng-loader': 'GPL-3.0',
+  phonemizer: 'GPL-3.0',
+  addict: 'MIT',
+  attrs: 'MIT',
+  cloudpickle: 'BSD-3-Clause',
+  dlinfo: 'MIT',
+  joblib: 'BSD-3-Clause',
+  regex: 'Apache-2.0 AND CNRI-Python',
+  flatbuffers: 'Apache-2.0',
+  protobuf: 'BSD-3-Clause',
+  onnxruntime: 'MIT',
+  // Phase 13 — optional GPU runtime (worker/requirements.cuda.lock.txt)
+  'nvidia-cublas-cu12': 'NVIDIA CUDA Toolkit licence',
+  'nvidia-cudnn-cu12': 'NVIDIA cuDNN SLA',
 };
 
 function normalizeLicense(pkg) {
@@ -135,15 +194,44 @@ function normalizeName(name) {
   return name.trim().toLowerCase().replace(/[._]+/g, '-');
 }
 
-function readPythonLock() {
-  const lines = readFileSync(PY_LOCK, 'utf8').split('\n');
+function readPythonLock(file) {
+  const lines = readFileSync(file, 'utf8').split('\n');
   return lines
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => line.split('#', 1)[0].trim())
+    .filter((line) => line && !line.startsWith('-'))
     .map((line) => {
       const [name, version] = line.split('==');
-      return { name: normalizeName(name), version: (version ?? '').trim() };
+      return { name: normalizeName(name), version: (version ?? '').trim(), lock: file.replace(ROOT + '/', '') };
     });
+}
+
+/** Every Python closure the product installs, de-duplicated by package name (the locks agree on versions). */
+function readAllPythonLocks() {
+  const seen = new Map();
+  for (const file of [PY_LOCK, ...PY_ENGINE_LOCKS]) {
+    if (!existsSync(file)) continue;
+    for (const pkg of readPythonLock(file)) {
+      if (!seen.has(pkg.name)) seen.set(pkg.name, pkg);
+      else seen.get(pkg.name).lock += `, ${pkg.lock}`;
+    }
+  }
+  return [...seen.values()];
+}
+
+/** The model manifest: weights, phonemiser data and ffmpeg, with their licences and commercial-use verdicts. */
+function readModelManifest() {
+  if (!existsSync(MODEL_MANIFEST)) return [];
+  const payload = JSON.parse(readFileSync(MODEL_MANIFEST, 'utf8'));
+  return (payload.models ?? []).map((model) => ({
+    id: model.id,
+    stage: model.stage,
+    kind: model.kind,
+    code: model.licence?.code ?? 'MISSING',
+    weights: model.licence?.weights ?? 'n/a',
+    commercialUse: model.licence?.commercial_use ?? 'MISSING',
+    languages: model.languages?.length ?? 0,
+    pinned: (model.files ?? []).length > 0 && (model.files ?? []).every((file) => Boolean(file.sha256)),
+  }));
 }
 
 function evaluate(npmPackages, pythonPackages) {
@@ -155,9 +243,10 @@ function evaluate(npmPackages, pythonPackages) {
   for (const pkg of pythonPackages) {
     const license = PYTHON_LICENSES[pkg.name];
     if (!license) {
-      violations.push(`${pkg.name}==${pkg.version} — missing from the Python licence inventory`);
+      violations.push(`${pkg.name}==${pkg.version} (${pkg.lock}) — missing from the Python licence inventory`);
       continue;
     }
+    if (GPL_TOOLS[pkg.name]) continue; // reviewed exception, printed in the inventory
     const denied = DENY.find((rule) => rule.match.test(license));
     if (denied) violations.push(`${pkg.name}==${pkg.version} — ${license} (${denied.reason})`);
   }
@@ -170,7 +259,7 @@ function summarize(packages) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
-function render(npmPackages, pythonPackages) {
+function render(npmPackages, pythonPackages, models) {
   const lines = [];
   lines.push('# DEPENDENCY LICENCE INVENTORY');
   lines.push('');
@@ -188,7 +277,10 @@ function render(npmPackages, pythonPackages) {
   lines.push('* CI runs `node scripts/license-inventory.mjs --check` and fails on any violation or any');
   lines.push('  Python dependency missing from the inventory map.');
   lines.push('');
-  lines.push(`## Summary — ${npmPackages.length} npm packages, ${pythonPackages.length} Python packages`);
+  lines.push(
+    `## Summary — ${npmPackages.length} npm packages, ${pythonPackages.length} Python packages, `
+    + `${models.length} models/binaries`,
+  );
   lines.push('');
   lines.push('| Licence | npm |');
   lines.push('|---|---|');
@@ -201,13 +293,35 @@ function render(npmPackages, pythonPackages) {
     lines.push(`* **${license}** — ${note}${used ? ` (${used[1]} package(s))` : ''}`);
   }
   lines.push('');
-  lines.push('## Python dependencies (from `worker/requirements.lock.txt`)');
+  lines.push('## Python dependencies (development lock and the three engine closures)');
   lines.push('');
-  lines.push('| Package | Version | Licence |');
-  lines.push('|---|---|---|');
+  lines.push('| Package | Version | Licence | Installed from |');
+  lines.push('|---|---|---|---|');
   for (const pkg of pythonPackages.sort((a, b) => a.name.localeCompare(b.name))) {
-    lines.push(`| ${pkg.name} | ${pkg.version} | ${PYTHON_LICENSES[pkg.name] ?? 'MISSING'} |`);
+    lines.push(`| ${pkg.name} | ${pkg.version} | ${PYTHON_LICENSES[pkg.name] ?? 'MISSING'} | ${pkg.lock} |`);
   }
+  lines.push('');
+  lines.push('### Reviewed copyleft exceptions (shipped, never linked into output)');
+  lines.push('');
+  for (const [name, why] of Object.entries(GPL_TOOLS)) {
+    const rows = pythonPackages.filter((pkg) => pkg.name === name);
+    lines.push(`* **${name}** ${rows.length ? `(${rows.map((row) => row.version).join(', ')})` : ''} — ${why}`);
+  }
+  lines.push('');
+  lines.push('## Models and system binaries (`worker/dubverse_worker/model_manifest.json`)');
+  lines.push('');
+  lines.push('| Model | Stage | Code licence | Weights licence | Commercial use | Languages | Pinned |');
+  lines.push('|---|---|---|---|---|---|---|');
+  for (const model of models) {
+    lines.push(
+      `| ${model.id} | ${model.stage} | ${model.code} | ${model.weights} | ${model.commercialUse} | `
+      + `${model.languages || '—'} | ${model.pinned ? 'digest' : 'unpinned'} |`,
+    );
+  }
+  lines.push('');
+  lines.push('`ffmpeg` is listed as `requires_review` on purpose: the Debian build carries GPL components, so');
+  lines.push('distribution carries an offer-of-source obligation. `docs/PHASE_13_REPORT.md` §6 records the');
+  lines.push('obligation and the LGPL-only packaging option that removes it.');
   lines.push('');
   lines.push('## npm packages');
   lines.push('');
@@ -220,7 +334,8 @@ function render(npmPackages, pythonPackages) {
 
 const checkOnly = process.argv.includes('--check');
 const npmPackages = scanNodeModules();
-const pythonPackages = readPythonLock();
+const pythonPackages = readAllPythonLocks();
+const models = readModelManifest();
 const violations = evaluate(npmPackages, pythonPackages);
 
 if (violations.length > 0) {
@@ -228,7 +343,7 @@ if (violations.length > 0) {
   process.exit(1);
 }
 
-const rendered = render(npmPackages, pythonPackages);
+const rendered = render(npmPackages, pythonPackages, models);
 
 if (checkOnly) {
   const current = existsSync(OUTPUT) ? readFileSync(OUTPUT, 'utf8') : '';

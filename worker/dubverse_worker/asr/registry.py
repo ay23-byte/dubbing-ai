@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from functools import lru_cache
 
 from ..config import WorkerConfig
 from ..errors import ProviderNotConfigured
@@ -96,6 +97,21 @@ def create_asr_provider(config: WorkerConfig, *, env: dict | None = None):
     )
 
 
+@lru_cache(maxsize=1)
+def _faster_whisper_coverage() -> str:
+    """Describe faster-whisper's language coverage from the engine's own table.
+
+    This used to be the literal "99 languages", which contradicted the 100 codes the tokenizer actually defines and
+    had no way of going stale gracefully. Counting the table means the number in `/ready`, in the capability matrix
+    and in the documentation cannot drift from the engine that will do the work.
+    """
+    try:
+        from faster_whisper.tokenizer import _LANGUAGE_CODES
+    except Exception:
+        return "multilingual (auto-detect)"
+    return f"multilingual ({len(_LANGUAGE_CODES)} languages, auto-detect)"
+
+
 def asr_capability(config: WorkerConfig, *, env: dict | None = None) -> AsrCapability:
     """Describe what ASR can do here, without raising — used by `/ready` and the capability report."""
     source = _env(env)
@@ -116,7 +132,7 @@ def asr_capability(config: WorkerConfig, *, env: dict | None = None) -> AsrCapab
 
     engine = getattr(provider, "model", None)
     if name == "faster_whisper":
-        languages = "multilingual (99 languages, auto-detect)"
+        languages = _faster_whisper_coverage()
     elif name == "hosted_whisper":
         languages = "multilingual (provider-dependent, auto-detect)"
     else:

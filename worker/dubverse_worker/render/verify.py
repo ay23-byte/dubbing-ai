@@ -333,7 +333,12 @@ def verify(
     }
 
     # 4. duration ---------------------------------------------------------------
-    measured = float(info.get("duration_seconds") or (video or {}).get("duration_seconds") or 0.0)
+    # The *picture* is what a duration gate is about: an AAC frame of padding or a subtitle track that runs to the
+    # end of the plan must not make a correct render look 0.6 s too long (which is exactly how this gate failed the
+    # first time it was read by ffprobe instead of PyAV).
+    format_duration = float(info.get("duration_seconds") or 0.0)
+    video_duration = float((video or {}).get("duration_seconds") or 0.0)
+    measured = video_duration or format_duration
     duration_problems = []
     if expectation.duration_seconds is not None:
         delta = abs(measured - expectation.duration_seconds)
@@ -341,8 +346,8 @@ def verify(
             duration_problems.append(
                 f"duration {measured:.3f}s differs from the source {expectation.duration_seconds:.3f}s by {delta:.3f}s"
             )
-    if video and video.get("duration_seconds"):
-        av_delta = abs(video["duration_seconds"] - measured)
+    if video and video.get("duration_seconds") and format_duration:
+        av_delta = abs(format_duration - measured)
         if av_delta > 0.35:
             duration_problems.append(f"video stream runs {av_delta:.2f}s from the container duration")
     gates["duration_consistency"] = {

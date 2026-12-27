@@ -1,10 +1,127 @@
 # Changelog
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/); the release
-candidate in this file is `v0.12.0-rc.3`, produced by Phase 12 and its follow-up.
+candidate in this file is `v0.13.0-rc.1`, produced by Phase 13.
 
 The rule for this file: **a version is only listed as released when the release gate passed for it**, and a
 number that was measured is written as a number. Where something is unverified, it says so.
+
+---
+
+## [v0.13.0-rc.1] — 2026-12-27 — release candidate (the engines actually run)
+
+Phase 12 shipped an image that built and, as its own audit found (`P-11`), contained **no AI engine at all**: no
+onnxruntime, no CTranslate2, no voice model, and a synthesis extras file that could not be installed. This
+candidate repairs the dependencies and the runtime, and — the point — proves it by running the engines rather than
+by watching a build succeed. Every number below was measured; `docs/PHASE_13_REPORT.md` is the long form.
+
+### Fixed — dependencies that could not exist
+
+- **`mojimoji==0.1.8` never existed.** PyPI's newest release is `0.0.13`; the Dockerfile note claiming `0.1.3b1`
+  was newest was also wrong. The pin is `0.0.13`, and `test_phase13_locks.py` fails if an imaginary version ever
+  returns. The same file asked for `jaconv==0.4.0` where the closure needs `0.5.0`.
+- **`misaki[en]` removed.** It resolves to spaCy → `thumt`/torch → CUDA: a 106-package, ~2.5 GB closure for a
+  phonemisation path that imports none of it. English uses espeak-ng, Japanese uses `misaki.ja`.
+- **Three production locks, installed together and checked with `pip check`:** `requirements.asr.lock.txt`
+  (24 pins: faster-whisper 1.2.1, CTranslate2 4.9.5, tokenizers 0.23.3, huggingface_hub 2.8.0, hf-xet 1.8.2,
+  av 18.1.1, numpy 2.4.6 …), `requirements.tts.lock.txt` (21 pins: kokoro-onnx 0.7.0, onnxruntime 1.32.0,
+  misaki 0.9.4, fugashi 1.5.2, unidic-lite 1.0.8, pyopenjtalk-plus 0.4.1.post11, SudachiPy 0.7.0,
+  sudachidict-core 20261015, jaconv 0.5.0, mojimoji 0.0.13, espeakng-loader 0.2.4, phonemizer 3.6.0 …) and
+  `requirements.cuda.lock.txt` (cuBLAS 12.9.3.13, cuDNN 9.29.0.40) for the optional GPU target.
+
+### Fixed — two languages that were wrong, found by asking the engine to speak
+
+- **French synthesis raised.** The provider fell through to `language.lower()`, and espeak rejects bare `fr`; it
+  wants `fr-fr`. An explicit `ESPEAK_TAGS` table now maps every advertised language (and Portuguese to its
+  Brazilian voices, which is what it is delivered in).
+- **Hindi and Italian clipped.** Peaks of 1.0557 and 1.0434 were truncated by the 16-bit writer; the provider now
+  limits to 0.99 and reports the gain (`peak`, `peak_out`, `peak_limited_db`) instead of distorting silently.
+
+### Fixed — provenance that could not be reproduced
+
+- **The documented way to rebuild the voice bank never worked.** `fetch_models`' `VOICES_SCRIPT` called `np.load`
+  on headerless float32 `.bin` tensors, which raises. `--download` now rebuilds Kokoro from the pinned npm
+  artefacts and verifies the result: `kokoro-v1.0-q8.onnx` 92,361,116 B `fbae9257…8a1478`,
+  `voices-v1.0.npz` 28,213,318 B `4160ebbf…70d5` — reproducible, Apache-2.0.
+- **Model digests are cached with a TTL, not a stat key.** A same-length rewrite preserved `st_mtime_ns` here, so
+  the tamper test saw a modified checkpoint verify "ok"; `models verify` always re-hashes.
+
+### Fixed — defects the container job found by running inside the image
+
+- **The image baked a Whisper checkpoint that the engine could not find.** The `cpu` stage set
+  `WHISPER_MODEL_DIR`, a name no Python module reads, instead of `FASTER_WHISPER_MODEL_PATH`; the capability matrix
+  inside the image therefore reported `can_transcribe: False` while carrying a 145 MB checkpoint. The wiring is now
+  `ENV` in both the `cpu` and `gpu` stages, so a `docker run --entrypoint python …` probe sees what the server sees,
+  and the entrypoint *repairs* rather than creates it (an existing path wins, a stale default pointing at an absent
+  file is unset). Four tests, including one that executes the shell script.
+- **`/ready` claimed "99 languages" for an engine that defines 100.** The count is now computed from
+  `faster_whisper.tokenizer._LANGUAGE_CODES` instead of being a literal, and a test forbids the constant returning.
+- **Model verification addressed a directory as if it were a file, and looked for a checkpoint called `base`.**
+  `FASTER_WHISPER_MODEL_PATH` names a directory and `FASTER_WHISPER_MODEL` holds a size label, but both were
+  resolved as file paths — and a `MODEL_DIR` guess could shadow the real file. Directories now expand to the files
+  the entry declares, the ASR entries declare only the path variable (with `env_kind: directory`), and an existing
+  file always beats a guess. Three tests.
+- **A local voice engine was treated as metered.** `TTS_PROVIDER=kokoro` with `MONTHLY_SPEND_CAP_USD=0` was
+  rejected by rule R7, so a local-only worker could not boot without a fake budget; `UNMETERED_TTS_PROVIDERS`
+  ({kokoro, piper, espeak-ng}) now mirrors the ASR rule. An unrecognised voice engine stays metered.
+- **A rejected configuration was reported as "ASR_PROVIDER is not set".** The capability matrix now carries a
+  `configuration` block naming the actual `ConfigError`, and the ASR report says the configuration was rejected.
+- **The render duration gate measured subtitle padding, and the evidence fixture was shorter than its plan.**
+  The gate compares the *video stream* duration (container duration is kept for A/V consistency), and
+  `synthetic_video_command(…, pad_to_seconds=…)` pads the fixture instead of cutting it with `-shortest`.
+- **The voice bank's pinned digest was not reproducible** (see below).
+
+### Added
+
+- `worker/dubverse_worker/model_manifest.json` + `models.py` — source, revision, size, SHA-256, licence and
+  languages per model; `verify`, `--emit-pins`, `--apply-pins`, `fetch_asr`.
+- `worker/dubverse_worker/capabilities.py` — the probed capability matrix (ASR/MT/TTS/render/accelerator) used by
+  the new `/ready` checks and by a CLI that can demand a capability with `--require`.
+- `worker/dubverse_worker/warmup.py` — bounded, idempotent engine warm-up at boot (Kokoro session load measured at
+  1.35–1.46 s; without it, the first customer job pays it).
+- `worker/dubverse_worker/evidence.py` — the evidence command: synthesis in eight languages, recognition scoring,
+  and a real render through the production FFmpeg wrapper, with eleven gates.
+- `worker/Dockerfile` rewritten as `runtime` → `models` → `cpu`/`gpu`, installing ffmpeg **and ffprobe**, espeak-ng
+  and libgomp1, with `FETCH_MODELS`, `WHISPER_MODEL`, `WHISPER_REVISION`, `INSTALL_ASR`/`INSTALL_TTS` build args and
+  non-root uid 10001. `worker/docker-entrypoint.sh` exports only what exists.
+- `.github/workflows/phase13-inference.yml` — four jobs: closures in a clean interpreter (imports, manifest verify,
+  pin round-trip), CPU image build + evidence **inside the container**, GPU image build with the honest
+  "unverified" verdict, and artefact/step-summary capture.
+- Six test modules (195 tests): `test_phase13_locks`, `test_phase13_capabilities`, `test_phase13_warmup`,
+  `test_phase13_languages`, `test_phase13_no_mocks`.
+
+### Changed
+
+- `/ready` gained `models` (size/SHA-256 against the manifest; blocking only on corruption) and `accelerator`
+  (device, providers, and whether GPU inference has ever been verified). Both are documented in
+  `docs/DOCKER_DEPLOYMENT.md`.
+- `docs/DEPENDENCY_LICENSES.md` now inventories all four Python locks and renders the models and system binaries
+  with their licences, and lists the reviewed copyleft exceptions (`espeakng-loader`, `phonemizer`).
+- `scripts/validate-containers.mjs` understands the multi-stage targets; `docker-compose.yml` builds `cpu` for
+  `worker-cpu` and `gpu` for `worker-gpu`, with `GPU_INFERENCE_VERIFIED` defaulting to `0`.
+
+### Verified inside the production image
+
+`phase13-inference.yml` run
+[52137836943](https://github.com/ay23-byte/dubbing-ai/actions/runs/52137836943) is green: the three closures install
+together, the CPU image builds with digest-verified weights, and inside that image synthesis runs in eight languages,
+recognition runs with language auto-detection and the production renderer produces a file that passes all seven of
+its gates. Twelve gates, none failed. Synthesis RTF 0.324–0.402 and delivered peaks identical to the local run to
+four decimals; warm-up 571.7 ms (TTS) and 296.9 ms (ASR); read-back WER 0.0588 (en), 0.0625 (ja), 0.0833 (es),
+0.2500 (fr) and **1.0000 (hi)** — Hindi read-back fails, and the report says so instead of quoting the average.
+
+### Measured (this host: 2 vCPU, no GPU)
+
+Synthesis RTF 0.823 – 1.007 in eight languages (threshold 1.6); delivered peaks 0.5034 – 0.8837; render of a 7 s
+640×360 clip in 0.32 s passing all seven renderer gates, output `498,317 B` `73e8d3c9…`; RSS 8.2 → 259.7 MB at
+model load, 351.7 MB peak; worker suite **718 passed, 4 skipped**; web/API **422 tests**; containers 40 checks;
+deploy 126 checks.
+
+### Unverified
+
+GPU inference (image builds, never run — `gpu_inference: "unverified"` everywhere it is reported), Whisper file
+digests (resolved by the evidence job; the manifest says `unpinned` until they are applied), and recognition of
+real-world audio (Phase 11's measured scope stands: only en-US at release quality).
 
 ---
 

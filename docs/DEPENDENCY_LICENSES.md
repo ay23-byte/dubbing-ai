@@ -14,7 +14,7 @@ Model weights, datasets and media binaries are inventoried separately in
 * CI runs `node scripts/license-inventory.mjs --check` and fails on any violation or any
   Python dependency missing from the inventory map.
 
-## Summary — 242 npm packages, 33 Python packages
+## Summary — 242 npm packages, 67 Python packages, 8 models/binaries
 
 | Licence | npm |
 |---|---|
@@ -44,43 +44,99 @@ Model weights, datasets and media binaries are inventoried separately in
 * **0BSD** — public-domain equivalent (tslib) (1 package(s))
 * **BSD-2-Clause** — permissive; pocketsphinx ships an en-US acoustic model under the same licence (6 package(s))
 
-## Python dependencies (from `worker/requirements.lock.txt`)
+## Python dependencies (development lock and the three engine closures)
 
-| Package | Version | Licence |
-|---|---|---|
-| annotated-doc | 0.0.7 | MIT |
-| annotated-types | 0.8.0 | MIT |
-| anyio | 4.16.0 | MIT |
-| av | 18.1.1 | BSD-3-Clause |
-| certifi | 2026.11.20 | MPL-2.0 |
-| cffi | 2.1.1 | MIT-0 |
-| click | 8.5.1 | BSD-3-Clause |
-| docopt | 0.6.2 | MIT |
-| fastapi | 0.168.5 | MIT |
-| h11 | 0.16.0 | MIT |
-| httpcore | 1.0.9 | BSD-3-Clause |
-| httpx | 0.28.1 | BSD-3-Clause |
-| idna | 3.22 | BSD-3-Clause |
-| iniconfig | 2.3.1 | MIT |
-| num2words | 0.5.14 | LGPL-2.1 |
-| numpy | 2.4.6 | BSD-3-Clause |
-| opentelemetry-api | 1.46.2 | Apache-2.0 |
-| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause |
-| pluggy | 1.7.0 | MIT |
-| pocketsphinx | 5.1.1 | BSD-2-Clause |
-| psycopg | 3.2.3 | LGPL-3.0 |
-| psycopg-binary | 3.2.3 | LGPL-3.0 |
-| pycparser | 3.12 | BSD-3-Clause |
-| pydantic | 2.14.4 | MIT |
-| pydantic-core | 2.50.5 | MIT |
-| pytest | 9.2.0 | MIT |
-| ruff | 0.8.4 | MIT |
-| sniffio | 1.3.1 | MIT OR Apache-2.0 |
-| sounddevice | 0.5.6 | MIT |
-| starlette | 1.11.2 | BSD-3-Clause |
-| typing-extensions | 4.16.0 | PSF-2.0 |
-| typing-inspection | 0.4.5 | MIT |
-| uvicorn | 0.34.0 | BSD-3-Clause |
+| Package | Version | Licence | Installed from |
+|---|---|---|---|
+| addict | 2.4.0 | MIT | worker/requirements.tts.lock.txt |
+| annotated-doc | 0.0.7 | MIT | worker/requirements.lock.txt |
+| annotated-types | 0.8.0 | MIT | worker/requirements.lock.txt |
+| anyio | 4.16.0 | MIT | worker/requirements.lock.txt, worker/requirements.asr.lock.txt |
+| attrs | 26.1.0 | MIT | worker/requirements.tts.lock.txt |
+| av | 18.1.1 | BSD-3-Clause | worker/requirements.lock.txt, worker/requirements.asr.lock.txt |
+| certifi | 2026.11.20 | MPL-2.0 | worker/requirements.lock.txt |
+| cffi | 2.1.1 | MIT-0 | worker/requirements.lock.txt |
+| click | 8.5.1 | BSD-3-Clause | worker/requirements.lock.txt, worker/requirements.asr.lock.txt |
+| cloudpickle | 3.1.3 | BSD-3-Clause | worker/requirements.tts.lock.txt |
+| ctranslate2 | 4.9.5 | MIT | worker/requirements.asr.lock.txt |
+| dlinfo | 2.0.0 | MIT | worker/requirements.tts.lock.txt |
+| docopt | 0.6.2 | MIT | worker/requirements.lock.txt |
+| espeakng-loader | 0.2.4 | GPL-3.0 | worker/requirements.tts.lock.txt |
+| fastapi | 0.168.5 | MIT | worker/requirements.lock.txt |
+| faster-whisper | 1.2.1 | MIT | worker/requirements.asr.lock.txt |
+| filelock | 4.7.0 | Unlicense | worker/requirements.asr.lock.txt |
+| flatbuffers | 26.12.11 | Apache-2.0 | worker/requirements.asr.lock.txt, worker/requirements.tts.lock.txt |
+| fsspec | 2026.9.0 | BSD-3-Clause | worker/requirements.asr.lock.txt |
+| fugashi | 1.5.2 | MIT AND BSD-3-Clause | worker/requirements.tts.lock.txt |
+| h11 | 0.16.0 | MIT | worker/requirements.lock.txt, worker/requirements.asr.lock.txt |
+| hf-xet | 1.8.2 | Apache-2.0 | worker/requirements.asr.lock.txt |
+| httpcore | 1.0.9 | BSD-3-Clause | worker/requirements.lock.txt |
+| httpcore2 | 2.18.2 | BSD-3-Clause | worker/requirements.asr.lock.txt |
+| httpx | 0.28.1 | BSD-3-Clause | worker/requirements.lock.txt |
+| httpx2 | 2.18.2 | BSD-3-Clause | worker/requirements.asr.lock.txt |
+| huggingface-hub | 2.8.0 | Apache-2.0 | worker/requirements.asr.lock.txt |
+| idna | 3.22 | BSD-3-Clause | worker/requirements.lock.txt, worker/requirements.asr.lock.txt |
+| iniconfig | 2.3.1 | MIT | worker/requirements.lock.txt |
+| jaconv | 0.5.0 | MIT | worker/requirements.tts.lock.txt |
+| joblib | 1.6.0 | BSD-3-Clause | worker/requirements.tts.lock.txt |
+| kokoro-onnx | 0.7.0 | MIT | worker/requirements.tts.lock.txt |
+| misaki | 0.9.4 | Apache-2.0 | worker/requirements.tts.lock.txt |
+| mojimoji | 0.0.13 | Apache-2.0 | worker/requirements.tts.lock.txt |
+| num2words | 0.5.14 | LGPL-2.1 | worker/requirements.lock.txt |
+| numpy | 2.4.6 | BSD-3-Clause | worker/requirements.lock.txt, worker/requirements.asr.lock.txt |
+| nvidia-cublas-cu12 | 12.9.3.13 | NVIDIA CUDA Toolkit licence | worker/requirements.cuda.lock.txt |
+| nvidia-cudnn-cu12 | 9.29.0.40 | NVIDIA cuDNN SLA | worker/requirements.cuda.lock.txt |
+| onnxruntime | 1.32.0 | MIT | worker/requirements.asr.lock.txt, worker/requirements.tts.lock.txt |
+| opentelemetry-api | 1.46.2 | Apache-2.0 | worker/requirements.lock.txt |
+| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | worker/requirements.lock.txt, worker/requirements.asr.lock.txt, worker/requirements.tts.lock.txt |
+| phonemizer | 3.6.0 | GPL-3.0 | worker/requirements.tts.lock.txt |
+| pluggy | 1.7.0 | MIT | worker/requirements.lock.txt |
+| pocketsphinx | 5.1.1 | BSD-2-Clause | worker/requirements.lock.txt |
+| protobuf | 7.37.1 | BSD-3-Clause | worker/requirements.asr.lock.txt, worker/requirements.tts.lock.txt |
+| psycopg | 3.2.3 | LGPL-3.0 | worker/requirements.lock.txt |
+| psycopg-binary | 3.2.3 | LGPL-3.0 | worker/requirements.lock.txt |
+| pycparser | 3.12 | BSD-3-Clause | worker/requirements.lock.txt |
+| pydantic | 2.14.4 | MIT | worker/requirements.lock.txt |
+| pydantic-core | 2.50.5 | MIT | worker/requirements.lock.txt |
+| pyopenjtalk-plus | 0.4.1.post11 | MIT | worker/requirements.tts.lock.txt |
+| pytest | 9.2.0 | MIT | worker/requirements.lock.txt |
+| pyyaml | 6.0.5 | MIT | worker/requirements.asr.lock.txt |
+| regex | 2026.12.25 | Apache-2.0 AND CNRI-Python | worker/requirements.tts.lock.txt |
+| ruff | 0.8.4 | MIT | worker/requirements.lock.txt |
+| sniffio | 1.3.1 | MIT OR Apache-2.0 | worker/requirements.lock.txt |
+| sounddevice | 0.5.6 | MIT | worker/requirements.lock.txt |
+| starlette | 1.11.2 | BSD-3-Clause | worker/requirements.lock.txt |
+| sudachidict-core | 20261015 | Apache-2.0 | worker/requirements.tts.lock.txt |
+| sudachipy | 0.7.0 | Apache-2.0 | worker/requirements.tts.lock.txt |
+| tokenizers | 0.23.3 | Apache-2.0 | worker/requirements.asr.lock.txt |
+| tqdm | 4.70.2 | MPL-2.0 AND MIT | worker/requirements.asr.lock.txt |
+| truststore | 0.10.5 | MIT | worker/requirements.asr.lock.txt |
+| typing-extensions | 4.16.0 | PSF-2.0 | worker/requirements.lock.txt, worker/requirements.asr.lock.txt |
+| typing-inspection | 0.4.5 | MIT | worker/requirements.lock.txt |
+| unidic-lite | 1.0.8 | MIT | worker/requirements.tts.lock.txt |
+| uvicorn | 0.34.0 | BSD-3-Clause | worker/requirements.lock.txt |
+
+### Reviewed copyleft exceptions (shipped, never linked into output)
+
+* **espeakng-loader** (0.2.4) — GPL-3.0 phonemiser data; separate program, never linked into delivered audio
+* **phonemizer** (3.6.0) — GPL-3.0 binding that invokes espeak-ng; separate program, no espeak voice is delivered
+
+## Models and system binaries (`worker/dubverse_worker/model_manifest.json`)
+
+| Model | Stage | Code licence | Weights licence | Commercial use | Languages | Pinned |
+|---|---|---|---|---|---|---|
+| kokoro-82m-v1.0-q8 | tts | MIT (kokoro-onnx) | Apache-2.0 (Kokoro-82M v1.0, including the voice bank) | allowed | 8 | digest |
+| faster-whisper-tiny | asr | MIT (faster-whisper, CTranslate2) | MIT (OpenAI Whisper weights; the CT2 conversion is Systran's, published under MIT) | allowed | 100 | unpinned |
+| faster-whisper-base | asr | MIT (faster-whisper, CTranslate2) | MIT (OpenAI Whisper weights; the CT2 conversion is Systran's, published under MIT) | allowed | 100 | unpinned |
+| faster-whisper-small | asr | MIT (faster-whisper, CTranslate2) | MIT (OpenAI Whisper weights; the CT2 conversion is Systran's, published under MIT) | allowed | 100 | unpinned |
+| faster-whisper-medium | asr | MIT (faster-whisper, CTranslate2) | MIT (OpenAI Whisper weights; the CT2 conversion is Systran's, published under MIT) | allowed | 100 | unpinned |
+| faster-whisper-large-v3 | asr | MIT (faster-whisper, CTranslate2) | MIT (OpenAI Whisper weights; the CT2 conversion is Systran's, published under MIT) | allowed | 100 | unpinned |
+| espeak-ng | tts | GPL-3.0-or-later (espeak-ng) | n/a | allowed | 7 | unpinned |
+| ffmpeg | render | GPL-3.0-or-later (Debian build, includes libx264/libx265) | n/a | requires_review | — | unpinned |
+
+`ffmpeg` is listed as `requires_review` on purpose: the Debian build carries GPL components, so
+distribution carries an offer-of-source obligation. `docs/PHASE_13_REPORT.md` §6 records the
+obligation and the LGPL-only packaging option that removes it.
 
 ## npm packages
 

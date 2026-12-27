@@ -78,11 +78,21 @@ services:
       timeout: 5s
       retries: 5
 
-  # CPU worker: the default. Same code path as the GPU worker — adapters decide where inference runs.
+  # CPU worker: the default, and the target CI builds and exercises.
+  #
+  # Both worker services build the same Dockerfile; the *target* is what differs. `cpu` carries the ASR and
+  # synthesis engines and runs them on the CPU; `gpu` additionally installs the CUDA libraries CTranslate2
+  # dlopens. GPU inference is unverified (no GPU in the build environment) — see docs/PHASE_13_REPORT.md §7.
   worker:
     build:
       context: .
       dockerfile: worker/Dockerfile
+      target: cpu
+      args:
+        # Bake the weights into the image so a running worker needs no egress. Set to 0 to mount a cache
+        # volume at /models instead (the container then reports the engines unavailable until it is populated).
+        FETCH_MODELS: ${WORKER_FETCH_MODELS:-1}
+        WHISPER_MODEL: ${WORKER_WHISPER_MODEL:-base}
     environment:
       DATABASE_URL: postgresql://dubverse:dubverse@postgres:5432/dubverse
       WORKER_PORT: '8081'
@@ -115,23 +125,29 @@ services:
       timeout: 5s
       retries: 5
 
-  # Optional GPU worker. Only useful once a provider adapter can use CUDA; the container otherwise
-  # behaves exactly like `worker` (CPU-compatible by design).
+  # Optional GPU worker: identical code and locks, plus the CUDA runtime wheels, with the recogniser pointed at
+  # CUDA. It builds; it has never been run against a GPU in this repository, and every document says so.
   worker-gpu:
     profiles: ['gpu']
     build:
       context: .
       dockerfile: worker/Dockerfile
+      target: gpu
+      args:
+        FETCH_MODELS: ${WORKER_FETCH_MODELS:-1}
+        WHISPER_MODEL: ${WORKER_WHISPER_MODEL:-small}
     environment:
       DATABASE_URL: postgresql://dubverse:dubverse@postgres:5432/dubverse
       WORKER_PORT: '8082'
       WORKER_POLL_SECONDS: '2'
       LOG_LEVEL: info
       CUDA_VISIBLE_DEVICES: '0'
-      ASR_PROVIDER: ${ASR_PROVIDER:-}
+      ASR_PROVIDER: ${ASR_PROVIDER:-faster_whisper}
       MT_PROVIDER: ${MT_PROVIDER:-}
       TTS_PROVIDER: ${TTS_PROVIDER:-}
       MONTHLY_SPEND_CAP_USD: ${MONTHLY_SPEND_CAP_USD:-0}
+      # Set to 1 only after the evidence command has actually transcribed something on this GPU.
+      GPU_INFERENCE_VERIFIED: ${GPU_INFERENCE_VERIFIED:-0}
     volumes:
       - work:/work
     depends_on:

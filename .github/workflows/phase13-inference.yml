@@ -1,0 +1,418 @@
+# Phase 13 — real-inference evidence for the production worker image.
+#
+# The acceptance rule for Phase 13 is explicit: *"do not mark Phase 13 complete merely because the Docker image
+# builds."* So this workflow exists to run the engines **inside the image that deployment would use**, record what
+# happened, and fail if a stage did not actually work:
+#
+#   locks            install the three pinned closures into a clean interpreter, `pip check`, import each engine,
+#                    resolve model digests (`--emit-pins`), and refuse an unavailable pin.
+#   cpu-inference    build the CPU image with the weights baked in, then inside the container:
+#                      * synthesise 8 languages with Kokoro and measure RTF/peak;
+#                      * recognise that speech with faster-whisper (auto-detect) and score WER/CER;
+#                      * probe ffmpeg/ffprobe and build a real H.264/AAC render through the production renderer;
+#                      * start the HTTP server and read /health and /ready.
+#                    The evidence JSON, audio, video and logs are uploaded as artefacts.
+#   gpu-build        build the GPU target. It is *never* described as verified: no runner here has a GPU, so the
+#                    job records `gpu_inference: unverified` and the artefact says the same.
+#
+# Nothing here reaches a vendor API and nothing needs a secret: the engines are local, the weights come from the
+# pinned npm artefacts and the pinned hub revisions, and a missing capability fails the job instead of being
+# reported as success.
+
+name: Phase 13 inference evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      whisper_model:
+        description: faster-whisper checkpoint to bake into the image
+        type: choice
+        options: [tiny, base, small, medium]
+        default: base
+      keep_gpu_build:
+        description: Build the (unverified) GPU image as well
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - 'worker/**'
+      - '.github/workflows/phase13-inference.yml'
+  # A push to `main` re-proves the image after a merge; a push to an `arena/**` release-candidate branch proves it
+  # *before* the merge, which is the whole point of an evidence job (a workflow added in a pull request is not
+  # dispatchable until it exists on the default branch, so the branch pattern is what makes it runnable at all).
+  push:
+    branches: [main, 'arena/**']
+    paths:
+      - 'worker/**'
+      - '.github/workflows/phase13-inference.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase13-inference-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: '1'
+  WHISPER_MODEL: ${{ github.event.inputs.whisper_model || 'base' }}
+
+jobs:
+  locks:
+    name: Dependency locks resolve and import
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install the three production closures into one interpreter
+        working-directory: worker
+        run: |
+          python -m venv "$RUNNER_TEMP/stack"
+          "$RUNNER_TEMP/stack/bin/pip" install --upgrade pip
+          "$RUNNER_TEMP/stack/bin/pip" install --no-cache-dir \
+            -r requirements.runtime.lock.txt \
+            -r requirements.asr.lock.txt \
+            -r requirements.tts.lock.txt
+          "$RUNNER_TEMP/stack/bin/pip" check
+
+      - name: Import every engine the image claims
+        working-directory: worker
+        run: |
+          "$RUNNER_TEMP/stack/bin/python" -c "
+          import importlib
+          for name in ('fastapi', 'numpy', 'faster_whisper', 'ctranslate2', 'av', 'onnxruntime',
+                       'kokoro_onnx', 'misaki.ja', 'phonemizer', 'espeakng_loader'):
+              module = importlib.import_module(name)
+              print('ok', name, getattr(module, '__version__', ''))
+          import ctranslate2, onnxruntime
+          print('ctranslate2 cuda devices:', ctranslate2.get_cuda_device_count())
+          print('onnxruntime providers:', onnxruntime.get_available_providers())
+          "
+
+      - name: Model manifest verifies and the pin mechanism resolves revisions
+        working-directory: worker
+        run: |
+          "$RUNNER_TEMP/stack/bin/python" -m dubverse_worker.models verify --json
+          "$RUNNER_TEMP/stack/bin/python" -m dubverse_worker.models --emit-pins "$RUNNER_TEMP/models.pins.json"
+          "$RUNNER_TEMP/stack/bin/python" -m dubverse_worker.models --apply-pins "$RUNNER_TEMP/models.pins.json" \
+            --destination "$RUNNER_TEMP/model_manifest.pinned.json"
+          "$RUNNER_TEMP/stack/bin/python" -c "
+          import json, os
+          pins = json.load(open(os.path.join(os.environ['RUNNER_TEMP'], 'models.pins.json')))
+          resolved = {name: entry.get('revision') for name, entry in (pins.get('entries') or {}).items()}
+          print('resolved revisions:', json.dumps(resolved, indent=2))
+          if not any(resolved.values()):
+              raise SystemExit('no checkpoint revision could be resolved - the pin mechanism is broken')
+          "
+
+      - name: Capability matrix
+        working-directory: worker
+        run: |
+          "$RUNNER_TEMP/stack/bin/python" -m dubverse_worker.capabilities --json > "$RUNNER_TEMP/capabilities.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase13-locks
+          path: |
+            ${{ runner.temp }}/models.pins.json
+            ${{ runner.temp }}/model_manifest.pinned.json
+            ${{ runner.temp }}/capabilities.json
+          if-no-files-found: error
+
+  cpu-inference:
+    name: Real ASR, synthesis and render inside the CPU image
+    runs-on: ubuntu-latest
+    needs: locks
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the CPU image with the weights baked in
+        run: |
+          set -o pipefail
+          docker build --progress=plain -f worker/Dockerfile --target cpu \
+            --build-arg FETCH_MODELS=1 \
+            --build-arg WHISPER_MODEL="$WHISPER_MODEL" \
+            -t dubverse-worker:cpu-evidence . 2>&1 | tee "$RUNNER_TEMP/build-cpu.log"
+
+      # The runner's raw log is not readable from every environment that has to audit this job, but check-run
+      # annotations are. So a failed build republishes its own tail as annotations: the error text is part of the
+      # record instead of being buried in a log nobody downstream can open.
+      - name: Publish the build failure where it can be read
+        if: failure()
+        run: |
+          log="$RUNNER_TEMP/build-cpu.log"
+          if [ ! -f "$log" ]; then echo "::error::no build log was captured"; exit 0; fi
+          echo "::error::docker build (cpu) failed; last $(grep -c . "$log") log lines follow"
+          tail -30 "$log" | while IFS= read -r line; do
+            line="${line//\%/%25}"
+            printf '::error::%s\n' "$line"
+          done
+          echo "### docker build (cpu) — tail" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -80 "$log" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record the binaries and versions inside the image
+        run: |
+          mkdir -p "$PWD/evidence"
+          docker run --rm --entrypoint python dubverse-worker:cpu-evidence -c "
+          import importlib.metadata as md, shutil, subprocess
+          for binary in ('ffmpeg', 'ffprobe', 'espeak-ng'):
+              path = shutil.which(binary)
+              print(binary, '->', path)
+              if not path:
+                  raise SystemExit(binary + ' is missing from the production image')
+          for binary in ('ffmpeg', 'ffprobe'):
+              print(subprocess.run([binary, '-version'], capture_output=True, text=True).stdout.splitlines()[0])
+          for name in ('kokoro-onnx', 'onnxruntime', 'misaki', 'faster-whisper', 'ctranslate2', 'av'):
+              print(name, md.version(name))
+          " | tee evidence/binaries.txt
+
+      - name: Run the evidence command in the container
+        run: |
+          mkdir -p evidence
+          chmod 0777 evidence
+          status=0
+          set -o pipefail
+          # Both engines are local, so no budget is involved: since Phase 13 a local voice engine no longer trips
+          # rule R7, which means this line also proves a local-only worker boots without a fake cap.
+          docker run --rm \
+            -e ASR_PROVIDER=faster_whisper \
+            -e TTS_PROVIDER=kokoro \
+            -e MONTHLY_SPEND_CAP_USD=0 \
+            -e LOG_LEVEL=info \
+            -v "$PWD/evidence:/work/evidence" \
+            dubverse-worker:cpu-evidence \
+            python -m dubverse_worker.evidence --out /work/evidence 2>&1 | tee evidence/evidence.log || status=$?
+          # A failed gate is the interesting line, and this is the channel a reviewer can actually read.
+          { grep -E '\[FAIL\]' evidence/evidence.log || true; } | while IFS= read -r line; do
+            printf '::error::%s\n' "${line//\%/%25}"
+          done
+          if [ "$status" -ne 0 ]; then
+            # 137 is SIGKILL (an OOM kill looks exactly like "produced no output"); 1 is a failed gate.
+            printf '::error::the evidence run inside the image exited %s\n' "$status"
+            tail -5 evidence/evidence.log 2>/dev/null | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//\%/%25}"
+            done
+            exit "$status"
+          fi
+      # `--entrypoint python` deliberately bypasses the entrypoint: a tool must see the same wiring the server
+      # sees. This is the step that caught `/models/whisper` being unwired, so it keeps running that way.
+      - name: Capability matrix and model verification inside the container
+        run: |
+          docker run --rm -e ASR_PROVIDER=faster_whisper -e TTS_PROVIDER=kokoro \
+            --entrypoint python dubverse-worker:cpu-evidence \
+            -m dubverse_worker.capabilities --json --require asr --require tts --require render \
+            > evidence/capabilities.json 2> evidence/capabilities.err || {
+              echo "capability probe failed: $(cat evidence/capabilities.err)"; exit 1; }
+          docker run --rm -e ASR_PROVIDER=faster_whisper -e TTS_PROVIDER=kokoro \
+            --entrypoint python dubverse-worker:cpu-evidence -m dubverse_worker.models verify --json \
+            > evidence/models.json 2> evidence/models.err
+          python - <<'PY'
+          import json, pathlib
+          matrix = json.loads(pathlib.Path("evidence/capabilities.json").read_text())
+          summary = matrix["summary"]
+          print("can_transcribe:", summary["can_transcribe"], "can_synthesise:", summary["can_synthesise"],
+                "can_render:", summary["can_render"], "gpu_inference:", summary["gpu_inference"])
+          for stage in ("asr", "tts", "render"):
+              assert summary[f"can_{'synthesise' if stage == 'tts' else 'transcribe' if stage == 'asr' else 'render'}"], (
+                  stage + " is unavailable in an image that shipped with the engine and the weights")
+          models = json.loads(pathlib.Path("evidence/models.json").read_text())
+          print("models:", models["summary"]["counts"])
+          PY
+
+      - name: The worker server starts and answers on its real port
+        run: |
+          docker run -d --name phase13-worker -p 8081:8081 \
+            -e ASR_PROVIDER=faster_whisper \
+            -e TTS_PROVIDER=kokoro \
+            -e DATABASE_URL=postgresql://dubverse:dubverse@127.0.0.1:5432/dubverse \
+            -e MONTHLY_SPEND_CAP_USD=0 \
+            dubverse-worker:cpu-evidence
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8081/health > evidence/health.json; then break; fi
+            sleep 2
+          done
+          cat evidence/health.json
+          # `/ready` may be 503 here (there is no database in this job) but it must answer and name what is missing.
+          status=$(curl -s -o evidence/ready.json -w '%{http_code}' http://127.0.0.1:8081/ready) || true
+          echo "ready status: $status"
+          docker logs phase13-worker > evidence/container.log 2>&1 || true
+          docker stop phase13-worker >/dev/null 2>&1 || true
+          python -c "
+          import json, pathlib
+          health = json.loads(pathlib.Path('evidence/health.json').read_text())
+          ready = json.loads(pathlib.Path('evidence/ready.json').read_text())
+          assert health['status'] == 'ok', health
+          checks = ready.get('checks') or {}
+          for required in ('ffmpeg', 'asr', 'models', 'accelerator'):
+              assert required in checks, '/ready does not report ' + required + ': ' + str(sorted(checks))
+          assert checks['ffmpeg']['ok'] is True, checks['ffmpeg']
+          assert checks['models']['ok'] is True, checks['models']
+          assert 'gpu' in checks['accelerator']['detail'].lower(), checks['accelerator']
+          print('health/ready ok')
+          "
+
+      - name: Summarise the evidence
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, os, pathlib
+
+          path = pathlib.Path("evidence/phase13-evidence.json")
+          if not path.exists():
+              raise SystemExit("no evidence record was produced")
+          report = json.loads(path.read_text())
+          lines = ["### Synthesis inside the CPU image", "", "| lang | voice | audio s | RTF | peak |", "| --- | --- | --- | --- | --- |"]
+          for row in report["synthesis"]:
+              if row.get("ok"):
+                  peak = (row.get("detail") or {}).get("peak")
+                  lines.append(f"| {row['language']} | {row['voice']} | {row['audio_seconds']} | {row['rtf']} | {peak} |")
+          lines += ["", "### Recognition (auto-detected language)", "", "| lang | detected | WER | CER |", "| --- | --- | --- | --- |"]
+          for row in report["recognition"]:
+              if row.get("ok"):
+                  metrics = row.get("metrics") or {}
+                  lines.append(f"| {row['language']} | {row.get('detected_language')} | {metrics.get('wer')} | {metrics.get('cer')} |")
+              else:
+                  lines.append(f"| {row['language']} | n/a | failed | {row.get('error')} |")
+          render = report.get("render") or {}
+          lines += ["", f"Render: ok={render.get('ok')} gates={render.get('passed_gates')} seconds={render.get('seconds')}"]
+          lines += ["", "Gates: " + ", ".join(f"{gate['name']}={'PASS' if gate['ok'] else 'FAIL'}" for gate in report["gates"])]
+          text = "\n".join(lines) + "\n"
+          pathlib.Path("evidence/summary.md").write_text(text)
+          pathlib.Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(text)
+          print(text)
+          # Notices are annotations, and annotations are readable from the check-run API even where the runner's
+          # log is not. Five compact lines make the container's own measurements auditable from outside.
+          tts = " ".join(
+              f"{row['language']}={row.get('rtf')}" for row in report["synthesis"] if row.get("ok")
+          )
+          print("::notice::tts RTF " + tts)
+          peaks = " ".join(
+              f"{row['language']}={(row.get('detail') or {}).get('peak')}"
+              for row in report["synthesis"]
+              if row.get("ok")
+          )
+          print("::notice::tts peak " + peaks)
+          asr = " ".join(
+              f"{row['language']}->{row.get('detected_language')} wer={((row.get('metrics') or {}).get('wer'))}"
+              for row in report["recognition"]
+          )
+          print("::notice::asr " + (asr or "not run"))
+          render = report.get("render") or {}
+          print(f"::notice::render ok={render.get('ok')} gates={render.get('passed_gates')} seconds={render.get('seconds')}")
+          warmed = (report.get("warmup") or {}).get("warmed") or []
+          print("::notice::warmup " + " ".join(f"{row['stage']}={row['elapsed_ms']}ms" for row in warmed))
+          print(f"::notice::gates passed={report['summary']['passed']} failed={report['summary']['failed']}")
+          if not report["summary"]["passed"]:
+              raise SystemExit("evidence gates failed: " + ", ".join(report["summary"]["failed"]))
+          PY
+
+      # When something fails inside the image, say *what*: the gate, its detail, the engine's own error, and what
+      # is actually on disk under /models. Annotations are readable from the check-run API even where runner logs
+      # are not, so this is the job's durable failure report.
+      - name: Diagnose the failure
+        if: failure()
+        run: |
+          # GitHub keeps at most ten annotations per step and drops the rest silently, so this publishes the
+          # *most* informative lines first: the evidence run's own tail (a crash or a [FAIL] gate), then the
+          # gate table, then what is on disk under /models. Everything longer goes to the step summary.
+          {
+            echo '--- evidence.log (tail) ---'
+            [ -s evidence/evidence.log ] && tail -40 evidence/evidence.log || echo 'no evidence.log'
+            echo '--- /models ---'
+            docker run --rm --entrypoint sh dubverse-worker:cpu-evidence -c 'ls -la /models /models/kokoro /models/whisper 2>&1 | head -30' || true
+            echo '--- capability matrix ---'
+            docker run --rm --entrypoint python dubverse-worker:cpu-evidence -m dubverse_worker.capabilities --json || true
+          } > "$RUNNER_TEMP/diagnose.log" 2>&1
+          python - <<'PY' > "$RUNNER_TEMP/gates.log" 2>&1 || true
+          import json, pathlib
+          path = pathlib.Path("evidence/phase13-evidence.json")
+          if not path.exists():
+              raise SystemExit("no evidence record was produced")
+          report = json.loads(path.read_text())
+          print("passed:", report["summary"]["passed"], "failed:", report["summary"]["failed"])
+          for gate in report["gates"]:
+              if not gate["ok"]:
+                  print("FAILED GATE", gate.get("name"), "::", gate.get("detail"))
+          for row in report.get("recognition") or []:
+              if not row.get("ok"):
+                  print("RECOGNITION", row.get("language"), "::", row.get("error"))
+          render = report.get("render") or {}
+          print("RENDER gates", json.dumps(render.get("gates")))
+          PY
+          {
+            echo '--- gates ---'
+            cat "$RUNNER_TEMP/gates.log" 2>/dev/null || true
+            echo '--- evidence.log tail ---'
+            grep -E '\\[FAIL\\]|Traceback|Error|error:' evidence/evidence.log 2>/dev/null | tail -5 || true
+            tail -5 evidence/evidence.log 2>/dev/null || true
+          } > "$RUNNER_TEMP/short.log" 2>&1
+          # at most ten annotations: five from the gate table, five from the evidence tail
+          { grep -E 'passed:|FAILED GATE|RECOGNITION|RENDER gates' "$RUNNER_TEMP/short.log" | head -5 || true;
+            tail -5 "$RUNNER_TEMP/short.log" || true; } | while IFS= read -r line; do
+            printf '::error::%s\n' "${line//\%/%25}"
+          done
+          { echo '### Diagnose: evidence log'; echo '```'; tail -80 evidence/evidence.log 2>/dev/null; echo '```';
+            echo '### Diagnose: gates'; echo '```'; cat "$RUNNER_TEMP/gates.log" 2>/dev/null; echo '```';
+            echo '### Diagnose: environment and /models'; echo '```'; tail -80 "$RUNNER_TEMP/diagnose.log" 2>/dev/null; echo '```';
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase13-evidence
+          path: evidence/
+          if-no-files-found: warn
+
+  gpu-build:
+    name: GPU image builds (inference unverified)
+    runs-on: ubuntu-latest
+    needs: locks
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.keep_gpu_build != 'false'
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the GPU target
+        run: |
+          mkdir -p evidence
+          set -o pipefail
+          docker build --progress=plain -f worker/Dockerfile --target gpu \
+            --build-arg FETCH_MODELS=0 \
+            -t dubverse-worker:gpu-evidence . 2>&1 | tee "$RUNNER_TEMP/build-gpu.log"
+
+      - name: Publish the build failure where it can be read
+        if: failure()
+        run: |
+          log="$RUNNER_TEMP/build-gpu.log"
+          if [ ! -f "$log" ]; then echo "::error::no build log was captured"; exit 0; fi
+          tail -30 "$log" | while IFS= read -r line; do
+            line="${line//\%/%25}"
+            printf '::error::%s\n' "$line"
+          done
+
+      - name: Record the honest verdict
+        run: |
+          docker run --rm --entrypoint python dubverse-worker:gpu-evidence -c "
+          import json, ctranslate2, onnxruntime
+          print(json.dumps({
+              'image': 'dubverse-worker:gpu-evidence',
+              'built': True,
+              'cuda_devices_visible': ctranslate2.get_cuda_device_count(),
+              'onnxruntime_providers': onnxruntime.get_available_providers(),
+              'gpu_inference': 'unverified',
+              'why': 'the build runner has no GPU; no transcription has been executed on CUDA in this repository',
+              'how_to_verify': 'run python -m dubverse_worker.evidence on a GPU host and set GPU_INFERENCE_VERIFIED=1 only after it passes',
+          }, indent=2))
+          " | tee evidence/gpu.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase13-gpu-build
+          path: evidence/gpu.json
+          if-no-files-found: error
