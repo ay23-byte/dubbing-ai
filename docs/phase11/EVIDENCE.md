@@ -74,7 +74,7 @@ The suites are run from the repository root; their output is reproducible and no
 | `npm run licenses:check` | 242 npm + 32 Python packages, no denied licences |
 | `npx playwright test --list` | 14 tests in 7 files collected |
 | Playwright execution | **BLOCKED in this sandbox** (browsers cannot be downloaded); **green in CI** — job *Browser tests (Playwright against the real API handlers)*, workflow run `52107649353` |
-| CI at this commit | run `52107649353`: typecheck/lint/tests/licences/build, worker, browser and docker jobs — all pass |
+| CI at this commit | typecheck/lint/tests/licences/build, worker, browser and docker jobs — all pass. Note: one browser job failed first (60 s timeout in `studio.spec.ts:17`) and passed on a re-run of the same tree; recorded as a flake in the report |
 | `npm run build` | passes (part of `verify`) |
 
 ## Environment

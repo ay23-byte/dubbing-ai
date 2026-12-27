@@ -266,9 +266,17 @@ overall verdict, and each of the 13 metric verdicts) is identical across the thr
 a reviewer can diff the JSON. Wall-clock metrics differ by up to ~10% (RTF), which is the honest
 precision of a shared 2-core sandbox.
 
-CI at this commit: workflow run `52107649353` — *Typecheck, lint ratchet, tests, licence inventory,
-build*, *Worker lint, tests and startup (Python)*, *Browser tests (Playwright against the real API
-handlers)* and *Docker configuration is valid* all pass, in 18 s – 1 m 10 s each.
+CI at this commit: *Typecheck, lint ratchet, tests, licence inventory, build*, *Worker lint, tests and
+startup (Python)*, *Browser tests (Playwright against the real API handlers)* and *Docker configuration is
+valid* all pass.
+
+One browser-test run in this phase **failed and then passed on a re-run of the same commit**: run
+`52108047007` timed out after 60 s in `tests/e2e/studio.spec.ts:17` (*the seeded project lists, opens and
+can be deleted*, at the click on line 34), and the re-run of the identical tree passed in 58 s. The same
+commit's earlier runs also passed. That is a flake by definition and it is recorded here rather than
+quietly re-run: a menu click that occasionally takes longer than a minute under CI load is a real (low
+severity) robustness signal about the studio's interactions, and the next phase should replace the fixed
+60 s wait with a condition wait on the panel it is opening.
 
 Fixture digests across the three runs: `run-1` fixture digest `acab040bfad33522…`, thresholds `c043d5c509312e80…`, commit `b59e360`; `run-2` fixture digest `acab040bfad33522…`, thresholds `c043d5c509312e80…`, commit `b59e360`; `run-3` fixture digest `acab040bfad33522…`, thresholds `c043d5c509312e80…`, commit `b59e360`; all three `git_dirty: true`, because documentation was being written during the runs and no code changed.
 
