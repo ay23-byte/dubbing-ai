@@ -398,15 +398,24 @@ jobs:
                   continue
               data = json.loads(pathlib.Path(path).read_text())
               translation = data.get("metrics", {}).get("translation", {})
-              asr = data.get("metrics", {}).get("asr", {})
+              pair_id = data.get("pair", {}).get("id", pathlib.Path(path).stem)
+              segments = translation.get("segments") or []
               print(
-                  "::notice title={pair}::src: {src} || out: {out} || ref: {ref}".format(
-                      pair=data.get("pair", {}).get("id", pathlib.Path(path).stem),
-                      src=escape(asr.get("reference")),
+                  "::notice title={pair} aggregate::out: {out} || ref: {ref}".format(
+                      pair=pair_id,
                       out=escape(translation.get("text")),
                       ref=escape(translation.get("reference")),
                   )
               )
+              for number, segment in enumerate(segments[:3]):
+                  print(
+                      "::notice title={pair} segment {number}::src: {src} || out: {out}".format(
+                          pair=pair_id,
+                          number=number,
+                          src=escape(segment.get("source")),
+                          out=escape(segment.get("text")),
+                      )
+                  )
           PY
 
       - uses: actions/upload-artifact@v4

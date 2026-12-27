@@ -460,6 +460,15 @@ def run_pair(pair: Pair, sources: dict[str, Source], work_root: Path, *, dataset
             **translation_scores,
             "text": translated_text,
             "reference": pair.reference,
+            # Per-segment pairs, because "the text is wrong" and "the segment that produced it is wrong" are
+            # different defects, and the aggregate hides the difference.
+            "segments": [
+                {
+                    "source": str(row.get("source_text") or "")[:240],
+                    "text": str(row.get("translated_text") or "")[:240],
+                }
+                for row in translated_rows[:8]
+            ],
             "empty_segments": sum(1 for row in translated_rows if not str(row.get("translated_text") or "").strip()),
         },
         "language": {
