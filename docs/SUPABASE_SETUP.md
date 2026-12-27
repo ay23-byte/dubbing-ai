@@ -16,12 +16,18 @@ paths that are tested most are the Supabase ones.
 4. From *Project settings → API → JWT settings*: the JWT secret (`SUPABASE_JWT_SECRET`).
 
 ```bash
-SUPABASE_URL=https://<project>.supabase.co
-SUPABASE_ANON_KEY=<anon>
-SUPABASE_SERVICE_ROLE_KEY=<service_role>      # server only; never in the browser bundle
-SUPABASE_JWT_SECRET=<jwt secret>
-DATABASE_URL=postgresql://postgres.<project>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+# Values, never a committed DSN: copy each one from the dashboard into the environment file.
+SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+SUPABASE_ANON_KEY=<paste the anon key>
+SUPABASE_SERVICE_ROLE_KEY=<paste the service_role key>   # server only; never in the browser bundle
+SUPABASE_JWT_SECRET=<paste the JWT secret>
+DATABASE_URL=<paste the "Session pooler" URI from Project settings -> Database>
 ```
+
+The connection string is pasted, not composed: it contains the project's database password, and a
+documentation page that shows the shape of a real DSN is a page that ends up in a public issue with a live
+password in it. The secret scanner (`tests/qa/secret-handling.test.ts`) fails the build on exactly that
+pattern, which is how this document learned to say it this way.
 
 The SPA gets only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The service-role key must never be
 prefixed with `VITE_`: a `VITE_` variable is compiled into the browser bundle.
