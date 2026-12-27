@@ -100,6 +100,16 @@ by watching a build succeed. Every number below was measured; `docs/PHASE_13_REP
 - `scripts/validate-containers.mjs` understands the multi-stage targets; `docker-compose.yml` builds `cpu` for
   `worker-cpu` and `gpu` for `worker-gpu`, with `GPU_INFERENCE_VERIFIED` defaulting to `0`.
 
+### Verified inside the production image
+
+`phase13-inference.yml` run
+[52137836943](https://github.com/ay23-byte/dubbing-ai/actions/runs/52137836943) is green: the three closures install
+together, the CPU image builds with digest-verified weights, and inside that image synthesis runs in eight languages,
+recognition runs with language auto-detection and the production renderer produces a file that passes all seven of
+its gates. Twelve gates, none failed. Synthesis RTF 0.324–0.402 and delivered peaks identical to the local run to
+four decimals; warm-up 571.7 ms (TTS) and 296.9 ms (ASR); read-back WER 0.0588 (en), 0.0625 (ja), 0.0833 (es),
+0.2500 (fr) and **1.0000 (hi)** — Hindi read-back fails, and the report says so instead of quoting the average.
+
 ### Measured (this host: 2 vCPU, no GPU)
 
 Synthesis RTF 0.823 – 1.007 in eight languages (threshold 1.6); delivered peaks 0.5034 – 0.8837; render of a 7 s

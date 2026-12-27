@@ -41,8 +41,11 @@ ffmpeg n9.0.2 (imageio-ffmpeg build; no ffprobe binary here, so probing used the
 ```
 
 Recognition did **not** run here (`--skip-asr`): this sandbox has no `huggingface.co` egress, so the Whisper
-checkpoint could not be downloaded. The evidence workflow runs the same command *without* that flag inside the CPU
-image, and its artefacts are attached to the CI run.
+checkpoint could not be downloaded. It ran inside the CPU image instead — run
+[52137836943](https://github.com/ay23-byte/dubbing-ai/actions/runs/52137836943), all jobs green, 12/12 gates,
+synthesis RTF 0.324–0.402 with peaks identical to this directory's takes, and read-back WER of 0.0588 (en), 0.0625
+(ja), 0.0833 (es), 0.2500 (fr) and 1.0000 (hi). Those numbers are in the job's notices and in
+`docs/PHASE_13_REPORT.md` §4.1.
 
 ## 3. Reproducing it
 

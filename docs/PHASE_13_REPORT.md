@@ -343,7 +343,9 @@ The renderer's own gates all passed: `file_integrity`, `streams_present`, `codec
 ### 3.4 Recognition: what could not be run here, and why
 
 The audit host has **no egress to `huggingface.co`** (the TLS handshake fails), so the multilingual Whisper
-checkpoint could not be downloaded and recognition of the synthesised speech could not be executed here. That is a
+checkpoint could not be downloaded and recognition of the synthesised speech could not be executed here. It was
+executed in the container instead (§4.1): English WER 0.0588, Japanese 0.0625, Spanish 0.0833, French 0.2500 and
+Hindi 1.0000 on the same synthesised takes. That is a
 property of this sandbox, not of the product: the container evidence job has hub access, bakes the checkpoint into
 the image, transcribes the same synthesised files and scores WER/CER. §4 records that run.
 
@@ -359,24 +361,68 @@ with the ASR engines listed as unavailable and the reason attached (`ASR_PROVIDE
 
 ## 4. Container evidence (13.08, 13.14, 13.17)
 
-`.github/workflows/phase13-inference.yml` runs four jobs against the image that deployment would use:
+`.github/workflows/phase13-inference.yml` runs three jobs against the image that deployment would use:
 
-1. **locks** — creates a clean 3.11 interpreter, installs all three closures, runs `pip check`, imports every
-   engine, verifies the manifest and resolves the unpinned checkpoints with `--emit-pins` (proving the pin
-   round-trip on real digests), and prints the capability matrix.
-2. **cpu-inference** — builds `worker/Dockerfile --target cpu` with `--build-arg FETCH_MODELS=1`, then *inside
-   the container*: asserts `ffmpeg`, `ffprobe` and `espeak-ng` exist and print their versions; runs
-   `python -m dubverse_worker.evidence` (synthesis in 8 languages, recognition with auto-detection, and a real
-   render); re-runs the capability matrix with `--require asr --require tts --require render`; and finally starts
-   the server and reads `/health` and `/ready`, asserting that `/ready` reports `ffmpeg`, `asr`, `models` and
-   `accelerator` and that the accelerator check says *GPU unverified*.
+1. **locks** — a clean 3.11 interpreter, all three closures installed together, `pip check`, every engine imported,
+   the manifest verified, and the pin mechanism exercised on real hub revisions with `--emit-pins` /
+   `--apply-pins`.
+2. **cpu-inference** — builds `worker/Dockerfile --target cpu --build-arg FETCH_MODELS=1` (the weights are baked in
+   and digest-verified during the build), then *inside the container*: prints `ffmpeg`, `ffprobe` and `espeak-ng`
+   versions; runs `python -m dubverse_worker.evidence`; re-runs the capability matrix with
+   `--require asr --require tts --require render` through `docker run --entrypoint python` (so the wiring is proved
+   without the entrypoint's help); starts the server and reads `/health` and `/ready`, asserting the readiness
+   payload names `ffmpeg`, `asr`, `models` and `accelerator` and that the accelerator says *GPU unverified*.
 3. **gpu-build** — builds the `gpu` target and records `cuda_devices_visible` and `gpu_inference: unverified`.
-4. Artefacts: the evidence JSON, the eight WAVs, the MP4, the subtitle files, `binaries.txt`, `container.log`
-   and a Markdown summary written to the job's step summary.
 
-The job fails when a gate fails; the gates are the same ones the local run in §3 passes. Its result for this
-candidate is recorded on the pull request and in the ledger row for 13.17 — a green local run is not a substitute
-for a green container run, and the report is not closed until that run is green.
+### 4.1 Result: green, and what it measured
+
+Run [52137836943](https://github.com/ay23-byte/dubbing-ai/actions/runs/52137836943) — all three jobs `success`.
+The figures below are the job's own notices (published as check-run annotations, because the runner's raw log is not
+readable from every environment that has to audit this):
+
+| Measurement | Container result |
+|---|---|
+| Gates | `passed=True failed=[]` — all twelve, including the eleven from §3 plus recognition |
+| Synthesis RTF (8 languages) | en-US 0.402 · en-GB 0.354 · ja 0.364 · hi 0.342 · es 0.331 · fr 0.370 · it 0.345 · pt 0.324 |
+| Delivered peaks | en-US 0.8837 · en-GB 0.7608 · ja 0.5034 · hi 1.0557 → 0.99 · es 0.6667 · fr 0.7815 · it 1.0434 → 0.99 · pt 0.6956 |
+| Warm-up | tts **571.7 ms**, asr **296.9 ms** (first load, measured inside the image) |
+| Recognition (auto-detected language, WER on synthesised speech) | en-US→en 0.0588 · ja→ja 0.0625 · hi→**hi 1.0000** · es→es 0.0833 · fr→fr 0.2500 |
+| Render | `ok=True`, all seven renderer gates, 0.54 s for the 640×360 clip |
+
+Two things to read carefully, because neither is a marketing number:
+
+* the peaks are **identical** to the local run (§3.2) to four decimals, which is what one expects from a
+  deterministic graph on the same weights — and it is the cheapest possible proof that the container is running the
+  checkpoint the manifest pins, not a different one;
+* **Hindi read-back is a total failure (WER 1.00)**: faster-whisper `base` cannot transcribe Kokoro's Hindi at all,
+  while English (0.059), Japanese (0.063), Spanish (0.083) and French (0.25) are transcribed well. Only English has
+  a pre-registered WER threshold (≤ 0.60, §QA), so this is *recorded* rather than gated — but it is the honest state
+  of the engine pair, and it is why Hindi remains a partial language in `docs/SUPPORTED_LANGUAGES.md`. A larger
+  checkpoint (`small`/`medium`) is a configuration change, not a code change, and it is not measured here.
+
+Recognition runs over the five languages whose ISO codes are unambiguous (`en-US`, `ja`, `hi`, `es`, `fr`); `en-GB`
+would collide with `en`, and `it`/`pt` are recorded as voice-only in the language matrix.
+
+### 4.2 What the container caught that the local run could not
+
+Five defects, all of them found by running inside the image, none of them visible in a build log — §2.3a (a voice
+bank whose pinned digest was not reproducible), §2.5a (a checkpoint the engine could not find), §2.5c (a directory
+resolved as if it were a file), §2.5d (a local voice engine treated as metered, and a rejected configuration
+reported as "ASR_PROVIDER is not set"), §2.5e (a duration gate that measured subtitle padding, over a fixture cut
+shorter than its plan). Each one now has a regression test.
+
+The job also had to learn to report its own failures: a failing build republishes the tail of the docker log as
+annotations, the evidence step declares its exit status instead of letting a `grep` with no matches mask it, and the
+diagnose step stays inside GitHub's ten-annotation limit. That is not glamorous, but a job whose failure mode is "we
+cannot tell why" is only half a test.
+
+### 4.3 Not proved by this run
+
+* GPU inference (§7): the GPU image builds, no transcription has run on a device.
+* Whisper file digests: resolved by the locks job and written into an artefact; the manifest in the repository still
+  says `unpinned` until `--apply-pins` output is folded in (§11.2).
+* Anything about real-world audio. These are synthesised takes read back by the same engine family; §3.4 and
+  Phase 11 cover what that does and does not say.
 
 ---
 
@@ -516,8 +562,9 @@ container job records `decode_seconds` and RTF per language instead. That is a g
 2. **Whisper digests.** Revisions and per-file SHA-256 are resolved by the evidence job and folded in with
    `--apply-pins`; until that lands in the manifest, the ASR entries are `unpinned`, and `models verify` says
    `unpinned` rather than `verified`.
-3. **Recognition quality.** WER/CER on synthesised speech inside the container is the evidence; third-party,
-   real-world audio quality is still Phase 11's measured scope (en-US only at release quality).
+3. **Recognition quality.** Measured on synthesised speech inside the container (§4.1) — and the Hindi result is
+   a failure, not a caveat. Real-world audio quality remains Phase 11's measured scope (en-US only at release
+   quality); nothing here re-measures it.
 4. **The container image itself** can only be built where a Docker daemon exists — CI, not this sandbox. §4.
 5. **MT engines** are unchanged by Phase 13; the local MADLAD checkpoint is still unreachable from this
    environment, exactly as Phase 12 recorded.
