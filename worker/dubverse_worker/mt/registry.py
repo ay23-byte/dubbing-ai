@@ -176,7 +176,8 @@ def build_provider(
             model_root=(source.get("MT_NMT_MODEL_DIR") or None),
             device=(source.get("MT_NMT_DEVICE") or "cpu"),
             compute_type=(source.get("MT_NMT_COMPUTE_TYPE") or "int8"),
-            beam_size=int(source.get("MT_NMT_BEAM") or 4),
+            # Greedy: see `local_nmt.DEFAULT_BEAM` — beam 4 was measured turning sentences into synonym lists.
+            beam_size=int(source.get("MT_NMT_BEAM") or 1),
             capability=capability,
         )
         availability = nmt.validate()

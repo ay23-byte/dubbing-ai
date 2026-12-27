@@ -140,7 +140,7 @@ def test_translation_asks_for_the_end_token_and_never_prefixes(tmp_path: Path) -
     assert "target_prefix" not in call
     assert call["end_token"] == "</s>"
     assert call["no_repeat_ngram_size"] == 3
-    assert call["beam_size"] == 4
+    assert call["beam_size"] == 1
     assert response.model == "opus-mt-ct2:en-hi"
     assert response.detected_source_language == "en"
     assert response.usage.input_chars == 13

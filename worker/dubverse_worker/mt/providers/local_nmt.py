@@ -50,8 +50,14 @@ from ..types import (
     Usage,
 )
 
-#: Prefix SpellChecker/CT2 conversions use as the Marian decoder start token.
+#: The Marian decoder's end token, and the token a hypothesis may start with.
 START_TOKEN = "</s>"
+
+#: Greedy by default, and the choice is measured rather than stylistic: inside the production image, beam 4 on
+#: these checkpoints searched for ways to avoid repeating a trigram and settled on lists of synonyms ("सुप्रभात,
+#: सुप्रभात, सुबह, सुप्रभात भोर, …", "Buenos Buenos Buenos buenos días, …"), while greedy decoding returned the
+#: sentence. Beam search only pays when the model is good at the task; here it found worse ways to keep going.
+DEFAULT_BEAM = 1
 
 #: `src-tgt` or `src_tgt` are both accepted, because conversions differ. The pair name is the only thing that
 #: identifies the language direction, so it is parsed strictly and a directory that does not parse is ignored
@@ -112,7 +118,7 @@ class LocalNmtProvider:
         model_root: str | os.PathLike[str] | None = None,
         device: str = "cpu",
         compute_type: str = "int8",
-        beam_size: int = 4,
+        beam_size: int = 1,
         max_decoding_length: int = 512,
         no_repeat_ngram_size: int = 3,
         translator_factory: Any | None = None,

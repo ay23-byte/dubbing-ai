@@ -249,6 +249,8 @@ jobs:
           set -o pipefail
           docker run --rm -v "$RUNNER_TEMP/mt:/models/mt:ro" \
             -e MT_NMT_MODEL_DIR=/models/mt \
+            -e MT_PROVIDER=nmt \
+            -e MONTHLY_SPEND_CAP_USD=0 \
             --entrypoint python dubverse-worker:cpu-phase14 \
             -m dubverse_worker.mt.probe --pair en-hi --root /models/mt --notices \
             2>&1 | tee "$RUNNER_TEMP/probe.log"
@@ -279,6 +281,7 @@ jobs:
             -e MT_PROVIDER=nmt \
             -e MT_NMT_MODEL_DIR=/models/mt \
             -e MT_NMT_COMPUTE_TYPE=int8 \
+            -e MT_NMT_BEAM=1 \
             -e MONTHLY_SPEND_CAP_USD=0 \
             -e GIT_COMMIT="$GITHUB_SHA" \
             -e GITHUB_RUN_ID="$GITHUB_RUN_ID" \
