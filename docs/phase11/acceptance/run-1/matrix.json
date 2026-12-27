@@ -19,6 +19,7 @@
       "duration_seconds": 30,
       "status": "COMPLETE",
       "case_id": "enus-30s",
+      "metric_failures": null,
       "overall": "PASS",
       "verdicts": {
         "wer": "PASS",
@@ -66,6 +67,7 @@
       "duration_seconds": 30,
       "status": "PARTIAL",
       "case_id": "hi-30s",
+      "metric_failures": null,
       "overall": "PARTIAL",
       "verdicts": {
         "wer": "BLOCKED",
@@ -113,6 +115,7 @@
       "duration_seconds": 30,
       "status": "PARTIAL",
       "case_id": "hilatn-30s",
+      "metric_failures": null,
       "overall": "PARTIAL",
       "verdicts": {
         "wer": "BLOCKED",
@@ -158,8 +161,9 @@
     {
       "language": "ja",
       "duration_seconds": 30,
-      "status": "PARTIAL",
+      "status": "FAILED",
       "case_id": "ja-30s",
+      "metric_failures": null,
       "overall": "FAIL",
       "verdicts": {
         "wer": "BLOCKED",
@@ -207,6 +211,7 @@
       "duration_seconds": 30,
       "status": "PARTIAL",
       "case_id": "es-30s",
+      "metric_failures": null,
       "overall": "PARTIAL",
       "verdicts": {
         "wer": "BLOCKED",
@@ -253,17 +258,17 @@
   "counts": {
     "MEASURED": 1,
     "BLOCKED": 20,
-    "FAILED": 0,
-    "PARTIAL": 4
+    "FAILED": 1,
+    "PARTIAL": 3
   },
-  "note": "MEASURED means every stage ran; PARTIAL means a stage or metric was BLOCKED (the reason is in the case file); FAILED means a stage or threshold failed. BLOCKED cells were not executed.",
+  "note": "MEASURED means every stage ran and no registered metric failed; PARTIAL means a stage or metric was BLOCKED and nothing failed (the reason is in the case file); FAILED means a stage failed or a metric missed its threshold (`metric_failures` names it). BLOCKED cells were not executed, and carry the reason they were not.",
   "conditions": {
     "multi_speaker": {
       "case_id": "enus-30s-multi_speaker",
       "language": "en-US",
       "duration_seconds": 30.0,
       "condition": "multi_speaker",
-      "status": "COMPLETE",
+      "status": "FAILED",
       "overall": "FAIL",
       "verdicts": {
         "wer": "PASS",
@@ -280,9 +285,9 @@
         "real_time_factor": "PASS",
         "cost_usd_per_minute": "PASS"
       },
-      "latency_seconds": 32.427,
-      "real_time_factor": 1.081,
-      "peak_rss_mb": 1272.6
+      "latency_seconds": 30.535,
+      "real_time_factor": 1.018,
+      "peak_rss_mb": 1279.8
     },
     "noisy": {
       "case_id": "enus-30s-noisy",
@@ -306,16 +311,16 @@
         "real_time_factor": "PASS",
         "cost_usd_per_minute": "PASS"
       },
-      "latency_seconds": 32.783,
-      "real_time_factor": 1.093,
-      "peak_rss_mb": 1286.2
+      "latency_seconds": 31.51,
+      "real_time_factor": 1.05,
+      "peak_rss_mb": 1281.9
     },
     "educational": {
       "case_id": "enus-30s-educational",
       "language": "en-US",
       "duration_seconds": 30.0,
       "condition": "educational",
-      "status": "COMPLETE",
+      "status": "FAILED",
       "overall": "FAIL",
       "verdicts": {
         "wer": "FAIL",
@@ -332,9 +337,9 @@
         "real_time_factor": "PASS",
         "cost_usd_per_minute": "PASS"
       },
-      "latency_seconds": 38.591,
-      "real_time_factor": 1.286,
-      "peak_rss_mb": 1293.6
+      "latency_seconds": 37.813,
+      "real_time_factor": 1.26,
+      "peak_rss_mb": 1285.5
     }
   }
 }

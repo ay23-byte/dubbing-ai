@@ -76,10 +76,45 @@ def _environment() -> dict:
         "tts_provider": os.environ.get("TTS_PROVIDER", ""),
         "tts_model": os.environ.get("TTS_KOKORO_MODEL", ""),
         "tts_voices": os.environ.get("TTS_KOKORO_VOICES", ""),
-        "git_commit": os.environ.get("GIT_COMMIT", ""),
+        "git_commit": _git_commit(),
+        "git_dirty": _git_dirty(),
         "ffmpeg": _ffmpeg_version(),
         "ffprobe_present": shutil.which("ffprobe") is not None,
     }
+
+
+def _git_commit() -> str:
+    """The commit the evidence belongs to.
+
+    Read from git rather than from an environment variable: the first three runs of this phase recorded an
+    empty string because the caller had not exported one, and evidence that cannot name its commit is
+    evidence a reviewer has to take on trust.
+    """
+    import subprocess
+
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=30
+        )
+    except (OSError, subprocess.SubprocessError):
+        return os.environ.get("GIT_COMMIT", "")
+    return result.stdout.strip() if result.returncode == 0 else os.environ.get("GIT_COMMIT", "")
+
+
+def _git_dirty() -> bool:
+    """True when the tree had uncommitted changes, so a reviewer knows what the run really ran."""
+    import subprocess
+
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return bool(result.stdout.strip())
 
 
 def _ffmpeg_version() -> str:

@@ -37,13 +37,14 @@ def _value(metrics: dict, name: str):
         "cer": ("asr", "cer"),
         "number_recall": ("asr", "preservation", "number_recall"),
         "name_recall": ("asr", "preservation", "name_recall"),
-        "tts_lexical_cer": ("synthesis", "lexical_cer"),
+        "tts_lexical_cer": ("synthesis", "lexical", "cer"),
         "alignment_mean_error_ms": ("alignment", "error", "mean_ms"),
         "max_drift_ms": ("alignment", "drift", "max_abs_drift_ms"),
         "integrated_lufs": ("audio", "integrated_lufs"),
         "true_peak_dbtp": ("audio", "true_peak_dbtp"),
         "clipped_samples": ("audio", "clipped_samples"),
-        "video_duration_delta_seconds": ("render", "duration_delta_seconds"),
+        # Measured by evaluate_duration against the source container, not stored on the render record.
+        "video_duration_delta_seconds": ("verdicts", "video_duration_delta_seconds", "value"),
         "real_time_factor": ("operation", "real_time_factor"),
     }
     node = metrics
