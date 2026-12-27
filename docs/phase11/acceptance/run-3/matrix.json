@@ -285,9 +285,9 @@
         "real_time_factor": "PASS",
         "cost_usd_per_minute": "PASS"
       },
-      "latency_seconds": 29.822,
-      "real_time_factor": 0.994,
-      "peak_rss_mb": 1280.0
+      "latency_seconds": 33.202,
+      "real_time_factor": 1.107,
+      "peak_rss_mb": 1278.8
     },
     "noisy": {
       "case_id": "enus-30s-noisy",
@@ -311,9 +311,9 @@
         "real_time_factor": "PASS",
         "cost_usd_per_minute": "PASS"
       },
-      "latency_seconds": 33.117,
-      "real_time_factor": 1.104,
-      "peak_rss_mb": 1285.3
+      "latency_seconds": 32.507,
+      "real_time_factor": 1.084,
+      "peak_rss_mb": 1280.7
     },
     "educational": {
       "case_id": "enus-30s-educational",
@@ -337,9 +337,9 @@
         "real_time_factor": "PASS",
         "cost_usd_per_minute": "PASS"
       },
-      "latency_seconds": 37.612,
-      "real_time_factor": 1.254,
-      "peak_rss_mb": 1285.3
+      "latency_seconds": 38.733,
+      "real_time_factor": 1.291,
+      "peak_rss_mb": 1280.9
     }
   }
 }

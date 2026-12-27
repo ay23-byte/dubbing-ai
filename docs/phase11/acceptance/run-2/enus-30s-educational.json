@@ -19,7 +19,7 @@
     },
     "extract": {
       "status": "OK",
-      "seconds": 0.042,
+      "seconds": 0.043,
       "output": {
         "audio_path": "source.wav",
         "sample_rate": 16000,
@@ -28,7 +28,7 @@
     },
     "asr": {
       "status": "OK",
-      "seconds": 4.289,
+      "seconds": 4.551,
       "output": {
         "segment_count": 6,
         "first_segments": [
@@ -62,7 +62,7 @@
     },
     "synthesize": {
       "status": "OK",
-      "seconds": 27.254,
+      "seconds": 27.448,
       "output": {
         "clip_count": 6,
         "voice": "default",
@@ -103,7 +103,7 @@
     },
     "mix": {
       "status": "OK",
-      "seconds": 5.395,
+      "seconds": 4.977,
       "output": {
         "mastered_path": "dubbed_master.wav",
         "sha256": "fa520c4c3392868d1f1c42118b7a98c230be202de1b14f03fb5ba8021c1835c9",
@@ -115,7 +115,7 @@
     },
     "render": {
       "status": "OK",
-      "seconds": 0.547,
+      "seconds": 0.514,
       "output": {
         "decision": {
           "mode": "copy",
@@ -136,12 +136,12 @@
           "subtitle_validity": true,
           "decode_clean": true
         },
-        "seconds": 0.5468156337738037
+        "seconds": 0.5134220123291016
       }
     },
     "verify": {
       "status": "OK",
-      "seconds": 0.119,
+      "seconds": 0.118,
       "output": {
         "gates": {}
       }
@@ -301,7 +301,7 @@
     },
     "operation": {
       "status": "MEASURED",
-      "latency_seconds": 37.65,
+      "latency_seconds": 37.655,
       "real_time_factor": 1.255,
       "cost_usd_per_minute": 0.0,
       "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
@@ -516,6 +516,6 @@
         "commit": ""
       }
     },
-    "peak_rss_mb": 1287.1
+    "peak_rss_mb": 1290.7
   }
 }

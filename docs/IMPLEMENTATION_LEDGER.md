@@ -4,7 +4,7 @@ Single source of truth for requirement status. Vocabulary (`AGENTS.md` §3):
 `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED` · `VERIFIED` · `BLOCKED` · `FAILED`.
 **`IMPLEMENTED` means code exists; `VERIFIED` means a test or executed check proves it.**
 
-Last updated: 2026-12-27 (Phase 10: sandbox billing, entitlements and usage metering; 311 web/API tests + 468 worker tests green locally, billing suites 97/97 — see `docs/PHASE_10_BILLING_REPORT.md` and `docs/phase10/EVIDENCE.md`).
+Last updated: 2026-12-27 (Phase 11: independent QA pass — thresholds registered before any run, three consecutive acceptance runs on unchanged fixtures, 8 product defects found and fixed, 4 dependency advisories closed; 329 web/API tests + 495 worker tests green locally, Phase 11 suites 29/29 — see `docs/PHASE_11_QA_REPORT.md` and `docs/phase11/EVIDENCE.md`).
 
 ## Summary
 
@@ -309,3 +309,25 @@ Last updated: 2026-12-27 (Phase 10: sandbox billing, entitlements and usage mete
 | DOC-008 | `docs/DEPLOYMENT.md` environments, topology, budget caps, release checklist | P01 | `IMPLEMENTED` |
 | DOC-009 | `docs/API_CONTRACT.md` — versioned API contract, error taxonomy and the worker's operational surface | P01 | `IMPLEMENTED` |
 | DOC-010 | `docs/DEPENDENCY_LICENSES.md` — generated dependency licence inventory, linked from the model registry | P01 | `IMPLEMENTED` |
+
+## QA — Phase 11 acceptance
+
+| ID | Requirement | Phase | Status | Evidence |
+|---|---|---|---|---|
+| QA-001 | Thresholds justified and registered before any acceptance run | P11 | `VERIFIED` | `docs/phase11/thresholds.json` (13 metrics, each with a bound and a written source), `THRESHOLDS.md`; sha256 recorded in every case and manifest |
+| QA-002 | ASR WER/CER measured on real dubbing output | P11 | `VERIFIED` (en-US) / `BLOCKED` (hi, hi-Latn, ja, es — no recogniser) | `acceptance/run-{1,2,3}/enus-30s.json`: WER 0.315, CER 0.180 |
+| QA-003 | Translation semantic accuracy | P11 | `BLOCKED` | no MT provider configured (`translate.stage_executed = false`); review protocol in `docs/phase11/LISTENING_REVIEW.md` |
+| QA-004 | Name and numeric preservation | P11 | `MEASURED, FAILING` | multi-speaker number recall 0.500 (FAIL), educational 0.857; values matched by number *value*, not spelling |
+| QA-005 | Synthesised-speech lexical accuracy | P11 | `VERIFIED` (en-US) / `BLOCKED` (other languages) | re-recognition of the rendered dub: TTS CER 0.019 (30 s), 0.024 (5 min) |
+| QA-006 | Speaker consistency | P11 | `PARTIAL` | deterministic voice assignment and per-speaker provenance verified; diarisation of multi-speaker audio is not installed, so the dub is not independently checked |
+| QA-007 | Audio alignment error and cumulative drift | P11 | `VERIFIED` (on these fixtures) | 0.0 ms mean, 0.0 ms drift on every executed case; the fixtures' silence gaps mean the stretch path is not exercised |
+| QA-008 | Integrated loudness and true peak | P11 | `VERIFIED` | −14.02…−14.15 LUFS, −1.00 dBTP, 0 clipped samples on every executed case |
+| QA-009 | Video duration and rendering success | P11 | `VERIFIED` | delta 0.000 s; all seven render gates pass on every executed case |
+| QA-010 | Processing latency, resource use, cost per dubbed minute | P11 | `VERIFIED` | RTF 0.86–1.82 (ja 30 s exceeds the 1.6 bound and is reported as a failure), peak RSS 1.0–1.7 GB, $0.00/min (local engines) |
+| QA-011 | Matrix coverage of 5 languages × 5 durations | P11 | `PARTIAL` | 12 distinct cells executed; the rest `BLOCKED` with per-cell reasons (compute budget, no authorised 30-minute recording) |
+| QA-012 | Content types: single-speaker, multi-speaker, noisy, educational | P11 | `VERIFIED` | four conditions executed per run; noisy 10 dB SNR measured, multi-speaker has two real voices |
+| QA-013 | Three consecutive full-pipeline runs on unchanged fixtures | P11 | `VERIFIED` | `run-1/2/3`, identical fixture digests and identical verdicts on all 8 cases |
+| QA-014 | Distinguish mock from real integration tests | P11 | `VERIFIED` | section 3 of `docs/PHASE_11_QA_REPORT.md` |
+| QA-015 | Mark un-runnable tests BLOCKED, never PASSED | P11 | `VERIFIED` | every `BLOCKED` cell carries a sentence; `BLOCKED` is never counted as a pass in the verdict logic |
+| QA-016 | Security audit with critical/high issues fixed | P11 | `VERIFIED` | 2 npm high + 14 Python advisories → 0; contract hole in `translationHistoryRoute` closed; secret scan in CI |
+| QA-017 | Human listening and translation review | P11 | `BLOCKED` | no human reviewer and no MT provider in this environment; protocol written down |

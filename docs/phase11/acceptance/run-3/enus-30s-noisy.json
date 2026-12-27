@@ -19,7 +19,7 @@
     },
     "extract": {
       "status": "OK",
-      "seconds": 0.039,
+      "seconds": 0.038,
       "output": {
         "audio_path": "source.wav",
         "sample_rate": 16000,
@@ -28,7 +28,7 @@
     },
     "asr": {
       "status": "OK",
-      "seconds": 8.028,
+      "seconds": 7.323,
       "output": {
         "segment_count": 6,
         "first_segments": [
@@ -62,7 +62,7 @@
     },
     "synthesize": {
       "status": "OK",
-      "seconds": 19.29,
+      "seconds": 19.26,
       "output": {
         "clip_count": 6,
         "voice": "default",
@@ -71,7 +71,7 @@
     },
     "align": {
       "status": "OK",
-      "seconds": 0.001,
+      "seconds": 0.002,
       "output": {
         "placements": 6,
         "sample_rate": 24000,
@@ -103,7 +103,7 @@
     },
     "mix": {
       "status": "OK",
-      "seconds": 5.092,
+      "seconds": 5.211,
       "output": {
         "mastered_path": "dubbed_master.wav",
         "sha256": "9ca467d88caa60eeeeb61c047f440793a23a081f34e98ffba10790e9c3907d94",
@@ -115,7 +115,7 @@
     },
     "render": {
       "status": "OK",
-      "seconds": 0.54,
+      "seconds": 0.553,
       "output": {
         "decision": {
           "mode": "copy",
@@ -136,12 +136,12 @@
           "subtitle_validity": true,
           "decode_clean": true
         },
-        "seconds": 0.5395092964172363
+        "seconds": 0.5527369976043701
       }
     },
     "verify": {
       "status": "OK",
-      "seconds": 0.125,
+      "seconds": 0.118,
       "output": {
         "gates": {}
       }
@@ -301,8 +301,8 @@
     },
     "operation": {
       "status": "MEASURED",
-      "latency_seconds": 33.117,
-      "real_time_factor": 1.104,
+      "latency_seconds": 32.507,
+      "real_time_factor": 1.084,
       "cost_usd_per_minute": 0.0,
       "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
       "dubbed_minutes": 0.5
@@ -401,7 +401,7 @@
       },
       "real_time_factor": {
         "verdict": "PASS",
-        "value": 1.104,
+        "value": 1.084,
         "threshold": {
           "max": 1.6,
           "source": "Measured engine costs on this hardware: Kokoro ONNX RTF 0.92 (Phase 05) and PocketSphinx RTF 0.23, plus alignment and FFmpeg. 1.6 is the sum with 20% headroom; a dubbing job that cannot beat real time on CPU is not shippable."
@@ -501,6 +501,6 @@
         "commit": ""
       }
     },
-    "peak_rss_mb": 1285.3
+    "peak_rss_mb": 1280.7
   }
 }

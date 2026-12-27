@@ -19,7 +19,7 @@
     },
     "extract": {
       "status": "OK",
-      "seconds": 0.038,
+      "seconds": 0.041,
       "output": {
         "audio_path": "source.wav",
         "sample_rate": 16000,
@@ -39,7 +39,7 @@
     },
     "synthesize": {
       "status": "OK",
-      "seconds": 45.738,
+      "seconds": 45.18,
       "output": {
         "clip_count": 3,
         "voice": "default",
@@ -48,7 +48,7 @@
     },
     "align": {
       "status": "OK",
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output": {
         "placements": 3,
         "sample_rate": 24000,
@@ -80,7 +80,7 @@
     },
     "mix": {
       "status": "OK",
-      "seconds": 7.187,
+      "seconds": 8.106,
       "output": {
         "mastered_path": "dubbed_master.wav",
         "sha256": "b7e3fa810ea4a015d765d0aa40e5677936da96efd14810bfedc02bda3d666346",
@@ -92,7 +92,7 @@
     },
     "render": {
       "status": "OK",
-      "seconds": 0.678,
+      "seconds": 0.653,
       "output": {
         "decision": {
           "mode": "copy",
@@ -113,12 +113,12 @@
           "subtitle_validity": true,
           "decode_clean": true
         },
-        "seconds": 0.6779599189758301
+        "seconds": 0.6531260013580322
       }
     },
     "verify": {
       "status": "OK",
-      "seconds": 0.137,
+      "seconds": 0.121,
       "output": {
         "gates": {}
       }
@@ -215,8 +215,8 @@
     },
     "operation": {
       "status": "MEASURED",
-      "latency_seconds": 53.782,
-      "real_time_factor": 1.793,
+      "latency_seconds": 54.106,
+      "real_time_factor": 1.804,
       "cost_usd_per_minute": 0.0,
       "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
       "dubbed_minutes": 0.5
@@ -315,7 +315,7 @@
       },
       "real_time_factor": {
         "verdict": "FAIL",
-        "value": 1.793,
+        "value": 1.804,
         "threshold": {
           "max": 1.6,
           "source": "Measured engine costs on this hardware: Kokoro ONNX RTF 0.92 (Phase 05) and PocketSphinx RTF 0.23, plus alignment and FFmpeg. 1.6 is the sum with 20% headroom; a dubbing job that cannot beat real time on CPU is not shippable."
@@ -387,6 +387,6 @@
         "commit": ""
       }
     },
-    "peak_rss_mb": 1284.7
+    "peak_rss_mb": 1276.2
   }
 }

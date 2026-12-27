@@ -19,7 +19,7 @@
     },
     "extract": {
       "status": "OK",
-      "seconds": 0.041,
+      "seconds": 0.043,
       "output": {
         "audio_path": "source.wav",
         "sample_rate": 16000,
@@ -39,7 +39,7 @@
     },
     "synthesize": {
       "status": "OK",
-      "seconds": 20.024,
+      "seconds": 20.326,
       "output": {
         "clip_count": 2,
         "voice": "default",
@@ -80,7 +80,7 @@
     },
     "mix": {
       "status": "OK",
-      "seconds": 4.918,
+      "seconds": 4.948,
       "output": {
         "mastered_path": "dubbed_master.wav",
         "sha256": "5dc11522076df5c97bd29362d25b8c7fa80326d01cb9808b39d344c9bc0c3efc",
@@ -92,7 +92,7 @@
     },
     "render": {
       "status": "OK",
-      "seconds": 0.576,
+      "seconds": 0.566,
       "output": {
         "decision": {
           "mode": "copy",
@@ -113,12 +113,12 @@
           "subtitle_validity": true,
           "decode_clean": true
         },
-        "seconds": 0.5763556957244873
+        "seconds": 0.5663301944732666
       }
     },
     "verify": {
       "status": "OK",
-      "seconds": 0.12,
+      "seconds": 0.119,
       "output": {
         "gates": {}
       }
@@ -215,8 +215,8 @@
     },
     "operation": {
       "status": "MEASURED",
-      "latency_seconds": 25.682,
-      "real_time_factor": 0.856,
+      "latency_seconds": 26.005,
+      "real_time_factor": 0.867,
       "cost_usd_per_minute": 0.0,
       "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
       "dubbed_minutes": 0.5
@@ -315,7 +315,7 @@
       },
       "real_time_factor": {
         "verdict": "PASS",
-        "value": 0.856,
+        "value": 0.867,
         "threshold": {
           "max": 1.6,
           "source": "Measured engine costs on this hardware: Kokoro ONNX RTF 0.92 (Phase 05) and PocketSphinx RTF 0.23, plus alignment and FFmpeg. 1.6 is the sum with 20% headroom; a dubbing job that cannot beat real time on CPU is not shippable."
@@ -382,6 +382,6 @@
         "commit": ""
       }
     },
-    "peak_rss_mb": 865.4
+    "peak_rss_mb": 864.4
   }
 }

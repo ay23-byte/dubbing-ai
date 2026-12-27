@@ -294,16 +294,33 @@ def run_case(
 
     # ---------------------------------------------------------------- render and verify
     def build_render(output):
-        return {"decision": output.get("decision"), "gates": output.get("gates"), "seconds": output.get("seconds")}
+        # The delivered file is the point of the stage, so its identity is recorded: a case file that says
+        # "render passed" without naming what it produced cannot be checked against a copy of that file.
+        video = output.get("video") or {}
+        return {
+            "decision": output.get("decision"),
+            "gates": output.get("gates"),
+            "video": {
+                "path": str(video.get("path")),
+                "bytes": video.get("bytes"),
+                "sha256": video.get("sha256"),
+            },
+            "files": sorted((output.get("files") or {}).keys()),
+            "soft_tracks": output.get("soft_tracks"),
+            "seconds": output.get("seconds"),
+        }
 
     stage("render", production.render, build_render)
 
     def build_verify(output):
+        # The stage returns `passed`/`gates`/`probe`; reading `verification.gates` (the shape of the render
+        # engine's own report) persisted an empty object for every case — the independent re-check was run
+        # and then thrown away (Phase 11).
+        probe = output.get("probe") or {}
         return {
-            "gates": {
-                name: gate.get("passed")
-                for name, gate in (output.get("verification") or {}).get("gates", {}).items()
-            },
+            "passed": output.get("passed"),
+            "gates": output.get("gates") or {},
+            "probe": {key: probe.get(key) for key in ("duration_seconds", "width", "height", "audio_streams")},
         }
 
     stage("verify", production.verify, build_verify)
