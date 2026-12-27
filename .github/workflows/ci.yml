@@ -80,6 +80,8 @@ jobs:
 
       - name: 'Start the harness (real handlers + PGlite + auth shim)'
         run: node scripts/e2e-server.mjs > /tmp/e2e-server.log 2>&1 &
+        env:
+          E2E_SEED: '1'
 
       - name: 'Wait for the harness'
         run: |

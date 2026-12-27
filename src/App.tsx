@@ -8,6 +8,7 @@ import Studio from './pages/Studio';
 import ProjectDetail from './pages/ProjectDetail';
 import VoicesPage from './pages/VoicesPage';
 import PricingPage from './pages/PricingPage';
+import SettingsPage from './pages/SettingsPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -38,6 +39,7 @@ export default function App() {
             <Route path='/studio/:id' element={<ProjectDetail />} />
             <Route path='/voices' element={<VoicesPage />} />
             <Route path='/pricing' element={<PricingPage />} />
+            <Route path='/settings' element={<SettingsPage />} />
             <Route path='*' element={<NotFound />} />
           </Routes>
           <Footer />

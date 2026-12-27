@@ -52,6 +52,20 @@ await migrate({ query: (sql, params) => db.query(sql, params), exec: (sql) => db
 const store = createPostgresStore({ query: (sql, params) => db.query(sql, params) });
 const repository = createFakeRepository();
 
+/**
+ * The shared repository fake predates the plan/pack contracts; the harness supplies schema-valid
+ * catalogue rows so pages that read them see real shapes (the alternative — loosening the contract
+ * check — would hide genuine violations from the browser tests).
+ */
+repository.listPlans = async () => [
+  { id: 1, name: 'Starter', price_monthly: 19, credits_per_month: 60, features: [] },
+  { id: 2, name: 'Studio', price_monthly: 49, credits_per_month: 180, features: [] },
+];
+repository.listCreditPacks = async () => [
+  { id: 1, name: 'Pack 60', minutes: 60, price: 29 },
+  { id: 2, name: 'Pack 200', minutes: 200, price: 79 },
+];
+
 // --- Supabase auth shim -------------------------------------------------------------------------
 const users = new Map(); // email -> { id, password }
 
@@ -276,6 +290,97 @@ function routeFor(pathname) {
   return match ? match[1] : null;
 }
 
+/**
+ * Fixture seeding for browser tests (`E2E_SEED=1` only).
+ *
+ * The pipeline needs ASR/MT/TTS providers, which this harness does not have, so a browser test can
+ * never *produce* segments. Instead it seeds what a completed run would have stored — with the real
+ * tables, constraints and provenance columns — and the specs then edit those rows through the real
+ * API. Nothing here writes UI state: the page reads it back over HTTP.
+ */
+async function seedFixture() {
+  const email = 'a@example.com';
+  const projectId = 1;
+  const owner = (await db.query('select id from auth.users where email = $1', [email])).rows[0].id;
+  const workspace = (
+    await db.query('select (app.create_workspace($1::uuid, $2, $3, $4)).id as workspace', [
+      owner,
+      'Browser test workspace',
+      'ws-browser-test',
+      'seed',
+    ])
+  ).rows[0].workspace;
+  await db.query(
+    `insert into projects (id, workspace_id, created_by, title, target_language, source_language, consent_attested)
+     values ($1, $2, $3, 'Seeded project', 'hi', 'en', true)
+     on conflict (id) do update set workspace_id = excluded.workspace_id, title = excluded.title`,
+    [projectId, workspace, owner],
+  );
+  await db.query(`delete from translation_segments where project_id = $1`, [projectId]);
+  await db.query(`delete from transcript_segments where project_id = $1`, [projectId]);
+  await db.query(`delete from transcription_runs where project_id = $1`, [projectId]);
+  await db.query(`delete from translation_runs where project_id = $1`, [projectId]);
+  await db.query(`delete from subtitles where project_id = $1`, [projectId]);
+
+  const run = await db.query(
+    `insert into transcription_runs (project_id, status, provider, model, language, chunks, segment_count, word_count)
+     values ($1, 'succeeded', 'fixture-asr', 'fixture-v1', 'en', 1, 3, 18) returning id`,
+    [projectId],
+  );
+  const lines = [
+    [0, 0, 2000, 'Welcome to the studio.'],
+    [1, 2000, 4500, 'This line is translated and editable.'],
+    [2, 4500, 7000, 'The timeline follows the player clock.'],
+  ];
+  for (const [sequence, startMs, endMs, text] of lines) {
+    await db.query(
+      `insert into transcript_segments (project_id, sequence, start_ms, end_ms, text, language, words, source)
+       values ($1, $2, $3, $4, $5, 'en', '[]'::jsonb, 'asr')`,
+      [projectId, sequence, startMs, endMs, text],
+    );
+  }
+  const translationRun = await db.query(
+    `insert into translation_runs
+       (project_id, status, source_language, target_language, tone, segment_count, translated_count,
+        flagged_count, error_count, batches, chars_in, chars_out, requests, retries, cost_status, price,
+        quality, attempts, provider, model)
+     values ($1, 'succeeded', 'en', 'hi', 'neutral', 3, 3, 0, 0, 1, 82, 96, 1, 0, 'unknown', '{}'::jsonb,
+             '{}'::jsonb, '[]'::jsonb, 'fixture-mt', 'fixture-v1')
+     returning id`,
+    [projectId],
+  );
+  const segments = await db.query(
+    'select id, sequence, start_ms, end_ms, text from transcript_segments where project_id = $1 order by sequence',
+    [projectId],
+  );
+  const hindi = [
+    'स्टूडियो में आपका स्वागत है।',
+    'यह पंक्ति अनुवादित और संपादन योग्य है।',
+    'टाइमलाइन प्लेयर घड़ी के साथ चलती है।',
+  ];
+  for (const segment of segments.rows) {
+    const text = hindi[segment.sequence] ?? segment.text;
+    await db.query(
+      `insert into translation_segments
+         (project_id, transcript_segment_id, language, text, status, flags, qa)
+       values ($1, $2, 'hi', $3, 'machine', '[]'::jsonb, '{}'::jsonb)`,
+      [projectId, segment.id, text],
+    );
+    await db.query(
+      `insert into subtitles (project_id, sequence, start_ms, end_ms, language, source_text, translated_text)
+       values ($1, $2, $3, $4, 'hi', $5, $6)`,
+      [projectId, segment.sequence, segment.start_ms, segment.end_ms, segment.text, text],
+    );
+  }
+  return {
+    projectId,
+    workspace,
+    transcriptionRun: run.rows[0].id,
+    translationRun: translationRun.rows[0].id,
+    segments: segments.rows.length,
+  };
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -291,6 +396,10 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', ORIGIN);
   try {
     if (url.pathname.startsWith('/auth/v1')) return await handleAuth(req, res, url);
+
+    if (url.pathname === '/api/__e2e/seed' && process.env.E2E_SEED === '1') {
+      return json(res, 200, await seedFixture());
+    }
 
     if (url.pathname.startsWith('/api/')) {
       const route = routeFor(url.pathname);
