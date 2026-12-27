@@ -32,6 +32,14 @@ test('segment edits autosave, survive a reload and undo through the API', async 
   expect(body.segments[0].text).toBe(edited);
   expect(body.segments[0].status).toBe('edited');
 
+  // Undo replays the previous text through the same endpoint (in-session stack).
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByTestId('segment-input').first()).toHaveValue(original, { timeout: 20_000 });
+
+  // Redo puts the correction back, again through the API.
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(page.getByTestId('segment-input').first()).toHaveValue(edited, { timeout: 20_000 });
+
   // Reload: the edit came from the API, not from component state.
   await page.reload();
   await page.getByRole('button', { name: /timeline/i }).click();
@@ -43,9 +51,8 @@ test('segment edits autosave, survive a reload and undo through the API', async 
   await expect(versions).toBeVisible({ timeout: 20_000 });
   await expect(versions).toContainText(original);
 
-  // Undo replays the previous text through the same endpoint (in-session stack).
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByTestId('segment-input').first()).toHaveValue(original, { timeout: 20_000 });
+  // The history panel's restore writes the stored previous text back through the API.
+  await page.getByRole('button', { name: /restore/i }).first().click();
   await expect
     .poll(async () => {
       const response = await request.get(`/api/workspace/translations?project_id=${SEEDED_PROJECT}&language=hi`, {

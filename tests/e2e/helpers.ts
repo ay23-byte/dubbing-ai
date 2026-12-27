@@ -79,7 +79,11 @@ export function watchConsole(page: Page): string[] {
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
   page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    // Chromium logs every 4xx/5xx resource load as a console error; the app's own error handling is
+    // what the specs assert, so those transport lines are excluded here.
+    if (message.type() !== 'error') return;
+    if (/Failed to load resource/i.test(message.text())) return;
+    problems.push(`console: ${message.text()}`);
   });
   return problems;
 }

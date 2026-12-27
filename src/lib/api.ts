@@ -643,11 +643,21 @@ export interface AuditEntry {
   created_at: string;
 }
 
+export interface WorkspaceSummary {
+  id: string;
+  name: string;
+  slug: string;
+  role?: string;
+}
+
 export const workspaceApi = {
-  getMembers: () => request<Member[]>('/api/workspace/members'),
-  invite: (body: { email: string; role: 'admin' | 'editor' | 'viewer' }) =>
+  getWorkspaces: () => request<WorkspaceSummary[]>('/api/workspaces'),
+  getMembers: (workspaceId?: string) =>
+    request<Member[]>('/api/workspace/members' + (workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : '')),
+  invite: (body: { email: string; role: 'admin' | 'editor' | 'viewer'; workspace_id?: string }) =>
     request<Invite>('/api/workspace/invites', { method: 'POST', body }),
-  getInvites: () => request<Invite[]>('/api/workspace/invites'),
+  getInvites: (workspaceId?: string) =>
+    request<Invite[]>('/api/workspace/invites' + (workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : '')),
   revokeInvite: (id: string) =>
     request<{ ok: boolean }>(`/api/workspace/invites?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
   setMemberRole: (profileId: string, role: 'admin' | 'editor' | 'viewer') =>
@@ -659,7 +669,10 @@ export const workspaceApi = {
     request<{ ok: boolean }>(`/api/workspace/members?profile_id=${encodeURIComponent(profileId)}`, {
       method: 'DELETE',
     }),
-  getAuditLog: (limit = 50) => request<AuditEntry[]>(`/api/workspace/audit-logs?limit=${limit}`),
+  getAuditLog: (limit = 50, workspaceId?: string) =>
+    request<AuditEntry[]>(
+      `/api/workspace/audit-logs?limit=${limit}` + (workspaceId ? `&workspace_id=${encodeURIComponent(workspaceId)}` : ''),
+    ),
   getAccount: () => request<{ id: string; email: string | null; display_name: string | null }>('/api/account'),
   getExports: (projectId: number | string) =>
     request<ExportRecord[]>(`/api/workspace/exports?project_id=${encodeURIComponent(String(projectId))}`),

@@ -28,6 +28,7 @@ test('the seeded project lists, opens and can be deleted', async ({ page, reques
 
   // Back in the studio the project can be removed; the list then reports it is gone.
   await page.goto('/studio');
+  page.on('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: /delete/i }).first().click();
   const confirm = page.getByRole('button', { name: /delete|confirm|remove/i }).last();
   if (await confirm.isVisible().catch(() => false)) await confirm.click();

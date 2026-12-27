@@ -74,17 +74,23 @@ export default function SettingsPage() {
   const [error, setError] = useState<string>('');
   const [notice, setNotice] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  const [workspaces, setWorkspaces] = useState<import('../lib/api').WorkspaceSummary[]>([]);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'admin' | 'editor' | 'viewer'>('editor');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    // Workspace-scoped routes need the workspace id; without one they answer 422, which is the
+    // server's way of saying "this is not a cross-workspace endpoint".
+    const workspaces = await workspaceApi.getWorkspaces().catch(() => []);
+    const workspaceId = workspaces[0]?.id;
+    setWorkspaces(workspaces);
     const results = await Promise.allSettled([
       workspaceApi.getAccount(),
-      workspaceApi.getMembers(),
-      workspaceApi.getInvites(),
-      workspaceApi.getAuditLog(25),
+      workspaceApi.getMembers(workspaceId),
+      workspaceApi.getInvites(workspaceId),
+      workspaceApi.getAuditLog(25, workspaceId),
       api.getWallet(),
       api.getPurchases(),
       api.getPlans(),
@@ -121,7 +127,7 @@ export default function SettingsPage() {
     setNotice('');
     setError('');
     try {
-      const created = await workspaceApi.invite({ email: inviteEmail.trim(), role: inviteRole });
+      const created = await workspaceApi.invite({ email: inviteEmail.trim(), role: inviteRole, workspace_id: workspaces[0]?.id });
       setInvites((current) => [...(current ?? []), created]);
       setInviteEmail('');
       setNotice(`Invitation created for ${created.email} as ${created.role} — it expires ${new Date(created.expires_at).toLocaleDateString()}.`);
@@ -182,6 +188,11 @@ export default function SettingsPage() {
           <Skeleton />
         ) : panel === 'account' ? (
           <Panel title='Account'>
+            {workspaces.length > 0 && (
+              <p className='text-xs text-slate-400' data-testid='workspace-name'>
+                Workspace: <span className='font-semibold text-white'>{workspaces[0].name}</span> ({workspaces[0].slug})
+              </p>
+            )}
             {account ? (
               <dl className='grid gap-3 sm:grid-cols-2'>
                 <div className='rounded-2xl bg-white/5 p-4'>
