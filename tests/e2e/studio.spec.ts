@@ -21,9 +21,8 @@ test('the seeded project lists, opens and can be deleted', async ({ page, reques
 
   await page.goto('/studio');
   await expect(page.getByRole('heading', { name: STUDIO })).toBeVisible();
-  const card = page.getByText("A's video").first();
-  await expect(card).toBeVisible({ timeout: 20_000 });
-  await card.click();
+  await expect(page.getByText("A's video").first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: /open project/i }).first().click();
   await expect(page).toHaveURL(new RegExp(`/studio/${SEEDED_PROJECT}`));
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/A's video/i);
 

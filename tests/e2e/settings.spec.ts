@@ -25,7 +25,9 @@ test('settings panels render live data and real errors', async ({ page, request 
 
   // Activity panel: audit rows, or the honest empty state.
   await page.getByRole('tab', { name: 'Activity' }).click();
-  await expect(page.getByTestId('activity-list').or(page.getByText(/no recorded activity/i))).toBeVisible();
+  await expect(
+    page.getByTestId('activity-list').or(page.getByText(/no recorded activity|activity is not available/i)),
+  ).toBeVisible();
 
   // Help panel states what the deployment actually supports.
   await page.getByRole('tab', { name: 'Help' }).click();

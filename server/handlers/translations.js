@@ -191,7 +191,7 @@ export const translationHistoryRoute = {
     const language = String(ctx.query.language ?? '').trim();
     if (!language) throw unprocessable('language is required');
     const segmentId = ctx.query.segment_id ? parseId(ctx.query.segment_id, 'segment_id') : undefined;
-    const edits = await data.listTranslationEdits(ctx.ownerEmail, { projectId, language, segmentId });
+    const edits = await data.listTranslationEdits(ctx.user?.id, { projectId, language, segmentId });
     return { body: { project_id: projectId, language, edits } };
   },
 };
