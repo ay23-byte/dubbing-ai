@@ -24,6 +24,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..tts.consent import SYNTHETIC_DISCLOSURE
 from . import bin as bin_mod
 from . import commands
 from . import plan as plan_mod
@@ -276,6 +277,10 @@ def render(
         faststart=spec.faststart,
         crf=spec.crf,
         preset=spec.preset,
+        # Every file this engine produces contains synthetic speech, so every file says so. The text comes
+        # from the voice engine's consent module rather than being typed here, so a cloned voice gets the
+        # stronger disclosure automatically.
+        disclosure=SYNTHETIC_DISCLOSURE,
     )
     token.raise_if_cancelled()
     completed = bin_mod.run(command, timeout=3600)

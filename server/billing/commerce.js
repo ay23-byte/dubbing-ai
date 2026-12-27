@@ -13,18 +13,27 @@
  *      the same event concurrently.
  */
 
-const PLAN_BY_PRICE = 'select code, name, monthly_minutes, price_cents from plans where provider_price_id = $1 limit 1';
-const PACK_BY_PRICE = 'select code, name, minutes, price_cents from credit_packs where provider_price_id = $1 limit 1';
+import { resolvePriceIds } from './prices.js';
 
-export function createBillingStore(run) {
+/**
+ * @param {(sql: string, params?: unknown[]) => Promise<any[]>} run
+ * @param {{env?: Record<string, string | undefined>}} [options]
+ */
+export function createBillingStore(run, options = {}) {
+  const env = options.env ?? process.env;
   const one = async (sql, params) => (await run(sql, params))[0] ?? null;
 
   return {
     // ------------------------------------------------------------------ catalogue
+    /**
+     * The one place price ids are decided. `resolvePriceIds` lets `STRIPE_PRICE_<CODE>` override the seeded
+     * row, so the checkout route and the `invoice.paid` handler — both of which read this method — cannot
+     * disagree about which plan a price belongs to.
+     */
     async catalogue() {
       const plans = await run('select code, name, monthly_minutes, max_concurrent_jobs, max_upload_bytes, gpu_rendering, price_cents, currency, provider_price_id, features from plans where active order by price_cents');
       const packs = await run('select code, name, minutes, price_cents, currency, provider_price_id from credit_packs where active order by price_cents');
-      return { plans, packs };
+      return resolvePriceIds({ plans, packs }, env);
     },
 
     // ------------------------------------------------------------------ events

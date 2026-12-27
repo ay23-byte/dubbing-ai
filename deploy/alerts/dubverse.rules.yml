@@ -1,0 +1,129 @@
+# Alerting rules for DubVerse (Phase 12).
+#
+# Every rule here is derived from a metric the product actually exposes:
+#   * `worker:8081/metrics` — `dubverse_jobs{status}`, `dubverse_queue_oldest_seconds`,
+#     `dubverse_jobs_failed_24h`, `dubverse_dead_letters_open`, `dubverse_workers{state}`,
+#     `dubverse_readiness{check,required}`, `dubverse_spend_usd{window}`, `dubverse_storage_bytes`;
+#   * `api:8787/api/health` and `/api/ready` via blackbox-style probes.
+#
+# The thresholds are the same numbers the dashboard judges with (`src/lib/ops.ts`, OPS_THRESHOLDS). If
+# one changes, change both — `tests/deploy-config.test.ts` asserts they agree.
+#
+# Rule design notes:
+#   * `for:` is never zero. A single scrape that sees an empty worker registry during a rolling restart
+#     must not page anyone.
+#   * `NoLiveWorkers` is the one rule that needs *both* conditions (work waiting AND no worker): a
+#     quiet deployment with no workers is idle, not broken.
+#   * Every alert carries `runbook_url` and a `severity` the Alertmanager route uses.
+
+groups:
+  - name: dubverse.queue
+    interval: 30s
+    rules:
+      - alert: QueueStalled
+        expr: dubverse_queue_oldest_seconds > 600 and dubverse_jobs{status="queued"} > 0
+        for: 10m
+        labels:
+          severity: warning
+          component: worker
+        annotations:
+          summary: 'Dubbing queue is not draining (oldest job waiting {{ $value | humanizeDuration }})'
+          description: 'Jobs have been queued for more than ten minutes. Check worker heartbeats, provider readiness and database connectivity before redriving anything.'
+          runbook_url: 'https://github.com/ay23-byte/dubbing-ai/blob/main/docs/OPERATIONS.md#queuestalled'
+
+      - alert: NoLiveWorkers
+        expr: dubverse_workers{state="live"} == 0 and (dubverse_jobs{status="queued"} + dubverse_jobs{status="running"}) > 0
+        for: 5m
+        labels:
+          severity: critical
+          component: worker
+        annotations:
+          summary: 'Jobs are waiting and no worker has a fresh heartbeat'
+          description: 'Nothing can make progress. Start a worker, or check that the worker can reach the queue (its /ready probe names the failing capability).'
+          runbook_url: 'https://github.com/ay23-byte/dubbing-ai/blob/main/docs/OPERATIONS.md#noliveworkers'
+
+      - alert: StaleWorkerRegistered
+        expr: dubverse_workers{state="stale"} > 0
+        for: 15m
+        labels:
+          severity: warning
+          component: worker
+        annotations:
+          summary: 'A worker has not heartbeated for more than two minutes'
+          description: 'The reaper will reclaim its leases once they expire. If the host is gone for good, drain it in the console so the registry says so.'
+          runbook_url: 'https://github.com/ay23-byte/dubbing-ai/blob/main/docs/OPERATIONS.md#stale-worker'
+
+  - name: dubverse.failures
+    interval: 30s
+    rules:
+      - alert: JobFailureRate
+        expr: dubverse_jobs_failed_24h >= 5
+        for: 15m
+        labels:
+          severity: warning
+          component: pipeline
+        annotations:
+          summary: '{{ $value }} dubbing jobs failed in the last 24 hours'
+          description: 'Read the failure codes on the health console. A cluster with one error code is a provider or media problem; a spread of codes is usually a bad deployment.'
+          runbook_url: 'https://github.com/ay23-byte/dubbing-ai/blob/main/docs/OPERATIONS.md#jobfailurerate'
+
+      - alert: DeadLettersOpen
+        expr: dubverse_dead_letters_open >= 1
+        for: 5m
+        labels:
+          severity: critical
+          component: pipeline
+        annotations:
+          summary: '{{ $value }} dead letter(s) await a redrive'
+          description: 'A job exhausted its attempts. Its customer is waiting. Inspect the stage and error code, fix the cause, then redrive — never delete the row.'
+          runbook_url: 'https://github.com/ay23-byte/dubbing-ai/blob/main/docs/OPERATIONS.md#deadlettersopen'
+
+  - name: dubverse.providers
+    interval: 30s
+    rules:
+      - alert: ProviderUnavailable
+        expr: dubverse_readiness{required="true"} == 0
+        for: 10m
+        labels:
+          severity: critical
+          component: providers
+        annotations:
+          summary: 'Required capability {{ $labels.check }} is unavailable on every worker'
+          description: 'The worker refuses to claim jobs while a required check fails. Check credentials and model files; the readiness detail names the reason.'
+          runbook_url: 'https://github.com/ay23-byte/dubbing-ai/blob/main/docs/OPERATIONS.md#providerunavailable'
+
+      - alert: ProviderSpendSurge
+        expr: increase(dubverse_spend_usd{window="total"}[1h]) > 5
+        for: 30m
+        labels:
+          severity: warning
+          component: cost
+        annotations:
+          summary: 'Provider spend grew by more than $5 in an hour'
+          description: 'Check the cost monitor before the monthly cap does it for you. A surge is usually a retry loop, not growth.'
+          runbook_url: 'https://github.com/ay23-byte/dubbing-ai/blob/main/docs/OPERATIONS.md#spend'
+
+  - name: dubverse.platform
+    interval: 30s
+    rules:
+      - alert: WorkerMetricsMissing
+        expr: up{job="dubverse-worker"} == 0
+        for: 10m
+        labels:
+          severity: warning
+          component: monitoring
+        annotations:
+          summary: 'Prometheus cannot scrape a worker'
+          description: 'Either the worker is down or the scrape target is wrong. The health console distinguishes the two.'
+          runbook_url: 'https://github.com/ay23-byte/dubbing-ai/blob/main/docs/OPERATIONS.md#scrape'
+
+      - alert: StorageGrowing
+        expr: delta(dubverse_storage_bytes[24h]) > 10 * 1024 * 1024 * 1024
+        for: 1h
+        labels:
+          severity: info
+          component: storage
+        annotations:
+          summary: 'Stored media grew by more than 10 GiB in a day'
+          description: 'Retention should be reclaiming deleted media. Confirm the retention job is running before raising quotas.'
+          runbook_url: 'https://github.com/ay23-byte/dubbing-ai/blob/main/docs/OPERATIONS.md#storage'

@@ -46,6 +46,7 @@ import {
   sandboxEventRoute as billingSandboxEventRoute,
 } from '../server/handlers/billing.js';
 import { billingReportRoute, reconciliationRoute } from '../server/handlers/billing-admin.js';
+import { adminHealthRoute, adminUsageRoute } from '../server/handlers/admin-health.js';
 import { createSandboxProvider } from '../server/billing/provider.js';
 import { workspacesRoute, workspaceRoute, membersRoute, invitesRoute, auditRoute, accountRoute, sessionRoute } from '../server/handlers/workspaces.js';
 
@@ -300,6 +301,8 @@ const ROUTES = [
   ['/api/billing/sandbox-events', billingSandboxEventRoute, {}],
   ['/api/admin/billing-report', billingReportRoute, {}],
   ['/api/admin/reconciliation', reconciliationRoute, {}],
+  ['/api/admin/health', adminHealthRoute, {}],
+  ['/api/admin/usage', adminUsageRoute, {}],
   ['/api/auth/session', sessionRoute, {}],
 ];
 

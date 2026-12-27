@@ -480,3 +480,51 @@ describe('job creation is where the ceiling is enforced', () => {
     expect(rows.rows[0].count).toBe(1);
   });
 });
+
+/**
+ * Phase 12 closed the "sandbox price ids could be sold live" partial. These two cases prove the route
+ * (not only the unit) refuses the sale, and that an environment override actually changes what is sold.
+ */
+describe('live mode refuses placeholder prices', () => {
+  it('answers 503 PRICE_NOT_CONFIGURED and names the variable, without creating a session', async () => {
+    const before = await db.query<{ count: number }>('select count(*)::int as count from checkout_sessions where workspace_id = $1', [workspaceId]);
+    const previous = config.billingMode;
+    config.billingMode = 'live';
+    try {
+      const refused = await call(billed(), { user: owner, method: 'POST', body: { workspace_id: workspaceId, kind: 'pack', code: 'pack_60' } });
+      expect(refused.status).toBe(503);
+      expect(refused.body.error.code).toBe('PRICE_NOT_CONFIGURED');
+      expect(refused.body.error.message).toMatch(/STRIPE_PRICE_PACK_60/);
+    } finally {
+      config.billingMode = previous;
+    }
+    const after = await db.query<{ count: number }>('select count(*)::int as count from checkout_sessions where workspace_id = $1', [workspaceId]);
+    expect(after.rows[0].count).toBe(before.rows[0].count);
+  });
+
+  it('sells the item once the environment supplies a real price id', async () => {
+    const previous = { mode: config.billingMode, price: process.env.STRIPE_PRICE_PACK_60, provider: deps.billingProvider };
+    const sent: Array<Record<string, unknown>> = [];
+    const sandbox = provider as unknown as { createCheckoutSession: (input: Record<string, unknown>) => Promise<unknown> };
+    config.billingMode = 'live';
+    process.env.STRIPE_PRICE_PACK_60 = 'price_1Qpack60Live';
+    // Record what the provider was actually asked to sell: the stored session keeps the amount, not the id.
+    deps.billingProvider = {
+      ...sandbox,
+      createCheckoutSession: (input: Record<string, unknown>) => {
+        sent.push(input);
+        return sandbox.createCheckoutSession(input);
+      },
+    };
+    try {
+      const sold = await call(billed(), { user: owner, method: 'POST', body: { workspace_id: workspaceId, kind: 'pack', code: 'pack_60' } });
+      expect(sold.status).toBe(201);
+      expect(sent.at(-1)?.priceId).toBe('price_1Qpack60Live');
+    } finally {
+      config.billingMode = previous.mode;
+      deps.billingProvider = previous.provider;
+      if (previous.price === undefined) delete process.env.STRIPE_PRICE_PACK_60;
+      else process.env.STRIPE_PRICE_PACK_60 = previous.price;
+    }
+  });
+});

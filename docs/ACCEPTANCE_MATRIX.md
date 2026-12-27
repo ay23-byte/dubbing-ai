@@ -162,6 +162,36 @@ Actions run URL · `CODE` = static inspection of the merged diff.
 | ASR-11 | Diarization separates two speakers without inferring identity | E2E | item `en-two-speakers`: 2 speakers, purity 0.667 | IMPLEMENTED |
 | ASR-12 | No hardcoded transcript reachable in production | CODE + API | no creation path; `tests/simulation-debt.test.ts`; subtitles POST 405 | VERIFIED |
 
+## Phase 12 — deployment and release readiness
+
+Verification methods: **CODE** (the mechanism exists and is exercised by a unit/integration test),
+**PLAN** (a structural assertion over deployment artefacts), **DRILL** (an end-to-end rehearsal of a recovery
+procedure), **DOC** (a document a buyer or operator can follow), **OBS** (a metric or endpoint asserted by a
+test). A `VERIFIED` row names the artefact; "it deploys" is never asserted without one.
+
+| ID | Requirement | Method | Evidence | Status |
+|---|---|---|---|---|
+| INF-01 | No FFmpeg or model job runs inside a request handler | CODE | render path only reachable from the worker loop; `tests/qa/route-contracts.test.ts`; `docs/ARCHITECTURE.md` | VERIFIED |
+| INF-02 | Production topology defined (API, workers, web, migrations) | PLAN | `deploy/production/docker-compose.production.yml`, `deploy/k8s/*`; `validate-deploy.mjs` | VERIFIED |
+| INF-03 | Queue durable across a worker death | CODE | `worker/tests/test_queue.py` (lease expiry, reaper, redrive) | VERIFIED |
+| INF-04 | Backups exist and a restore is rehearsed | DRILL | `tests/backup-restore.test.ts` (5 cases incl. tamper refusal) | VERIFIED |
+| INF-05 | HTTPS is enforced with modern TLS and HSTS | PLAN | `deploy/nginx-tls.conf`, Ingress annotations; `validate-deploy.mjs` | VERIFIED |
+| INF-06 | Deployment is automated, gated and reversible | PLAN | `.github/workflows/deploy.yml` (gate/build/migrate/deploy/smoke, rollback) | VERIFIED (structure) / BLOCKED (execution: no cluster) |
+| INF-07 | Health and readiness are distinct and probed | CODE | `tests/api-server.test.ts`, worker `/ready` tests, compose/k8s probes | VERIFIED |
+| INF-08 | Container images build | — | no Docker daemon in this environment | BLOCKED |
+| INF-09 | A live deployment serves traffic | — | no cloud account, domain or cluster | BLOCKED |
+| OBS-01 | Queue depth, latency, failures, workers, spend, storage exported | OBS | `worker/tests/test_observability.py` (9), `tests/admin-health.test.ts` (10) | VERIFIED |
+| OBS-02 | A scrape that cannot read the database reports 503, not zero | OBS | `test_observability.py::test_metrics_route_reports_503_when_the_provider_cannot_read` | VERIFIED |
+| OBS-03 | Dashboards and alerts agree on thresholds | OBS | `tests/frontend/ops-health.test.ts` + `validate-deploy.mjs` threshold assertions | VERIFIED |
+| OBS-04 | Alerts reach a human | — | no Alertmanager receiver configured | BLOCKED |
+| COM-01 | Product copy matches measured capability | CODE | `tests/qa/marketing-claims.test.ts` (8 cases) | VERIFIED |
+| COM-02 | Languages described by verification status, not catalogue size | DOC | `docs/SUPPORTED_LANGUAGES.md` | VERIFIED |
+| COM-03 | Price shown equals price enforced | CODE | `tests/billing-*.test.ts` (catalogue-driven UI) | VERIFIED |
+| COM-04 | Unit economics verified against an invoice | — | no hosted provider account or invoice | BLOCKED |
+| COM-05 | Full-account data export | `GET /api/account/export` returns the caller's whole account as one document, membership-scoped, capped with a manifest, audited and rate limited; Settings → Account → Download my data | `tests/account-export.test.ts` (11), `tests/frontend/account-export.test.ts` (6) | PASS |
+| REL-01 | Every requirement has a status and an artefact | DOC | `docs/PHASE_12_RELEASE_REPORT.md` §2–§4 | VERIFIED |
+| REL-02 | Release gate is enforceable in CI | CODE | `scripts/release-gate.mjs` (42 mandatory gates), run in `deploy.yml` and locally | VERIFIED |
+
 ## Release gate
 
 A release is acceptable only when **every** row above is `VERIFIED`, or when an explicitly approved

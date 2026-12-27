@@ -1,0 +1,364 @@
+# Data plane: the API and the workers (Phase 12).
+#
+# Read this file as the answer to "where does the work happen":
+#   * `dubverse-api` is a Deployment with no volume and no CPU-hungry path. Its only job is to accept a
+#     request, enforce tenancy/entitlements, enqueue, and answer. It scales on request rate.
+#   * `dubverse-worker-cpu` is a long-running Deployment that claims jobs from the queue. It scales on
+#     queue depth (KEDA or an HPA on a custom metric), not on HTTP.
+#   * `dubverse-worker-gpu` is a separate Deployment that advertises the `gpu` pool. It is optional: a
+#     deployment without GPUs is still correct, it simply cannot claim `pool=gpu` jobs.
+#
+# Deliberately absent: a `Job` per dub. A per-job pod would re-download models on every request, lose the
+# warm cache, and pay cold-start latency; the queue (migration 0012) is the durability boundary.
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dubverse-api
+  namespace: dubverse
+  labels:
+    app.kubernetes.io/name: dubverse-api
+    app.kubernetes.io/part-of: dubverse
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dubverse-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dubverse-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: api
+          image: ghcr.io/ay23-byte/dubverse-api:REPLACE_WITH_TAG
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8787
+          envFrom:
+            - configMapRef:
+                name: dubverse-config
+            - secretRef:
+                name: dubverse-secrets
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            # Readiness is the tenancy/DB capability, not liveness: an API that cannot reach Postgres
+            # must be taken out of the load balancer, not restarted in a loop.
+            httpGet:
+              path: /api/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ['ALL']
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dubverse-api
+  namespace: dubverse
+  labels:
+    app.kubernetes.io/name: dubverse-api
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: dubverse-api
+  ports:
+    - name: http
+      port: 8787
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: dubverse-api
+  namespace: dubverse
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dubverse-api
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: dubverse-api
+  namespace: dubverse
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: dubverse-api
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      # A render is not served by the API, so scaling down is cheap; still, avoid a flap.
+      stabilizationWindowSeconds: 300
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dubverse-worker-cpu
+  namespace: dubverse
+  labels:
+    app.kubernetes.io/name: dubverse-worker
+    app.kubernetes.io/component: cpu
+    app.kubernetes.io/part-of: dubverse
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dubverse-worker
+      app.kubernetes.io/component: cpu
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dubverse-worker
+        app.kubernetes.io/component: cpu
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '8081'
+        prometheus.io/path: /metrics
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than the longest job the lease allows, so a rolling restart does not kill a render that
+      # is already 90% done. The worker stops claiming on SIGTERM and finishes what it holds.
+      terminationGracePeriodSeconds: 300
+      containers:
+        - name: worker
+          image: ghcr.io/ay23-byte/dubverse-worker:REPLACE_WITH_TAG
+          ports:
+            - name: http
+              containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: dubverse-config
+            - secretRef:
+                name: dubverse-secrets
+          env:
+            - name: WORKER_POOL
+              value: cpu
+            - name: WORKER_PORT
+              value: '8081'
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            # `/ready` names the capability that is missing (ffmpeg, ASR, MT, TTS, database). A worker
+            # that cannot do its job must not be sent work — this is rule R1 enforced by the platform.
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 1000m
+              memory: 2Gi
+            limits:
+              # Phase 11 measured 1.7 GiB RSS for a 300 s render; the limit leaves room for one more
+              # concurrent job before the kernel decides for us.
+              cpu: '2'
+              memory: 4Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ['ALL']
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: models
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: work
+          emptyDir:
+            sizeLimit: 20Gi
+        - name: models
+          persistentVolumeClaim:
+            claimName: dubverse-models
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: dubverse-worker-cpu
+  namespace: dubverse
+spec:
+  # At least one worker keeps draining during a node drain; the queue makes a brief gap survivable.
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dubverse-worker
+      app.kubernetes.io/component: cpu
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: dubverse-worker-cpu
+  namespace: dubverse
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: dubverse-worker-cpu
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    # CPU is a proxy; the honest signal is queue depth, which needs KEDA or Prometheus Adapter:
+    #   dubverse_jobs{status="queued"} / replicas. The CPU rule is the floor, not the target.
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 75
+
+---
+# Optional GPU workers. `replicas: 0` is not a valid "off" for a Deployment in every cluster, so the
+# documented way to disable this profile is to not apply the file (`kustomize` overlay or `--selector`).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dubverse-worker-gpu
+  namespace: dubverse
+  labels:
+    app.kubernetes.io/name: dubverse-worker
+    app.kubernetes.io/component: gpu
+    app.kubernetes.io/part-of: dubverse
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dubverse-worker
+      app.kubernetes.io/component: gpu
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dubverse-worker
+        app.kubernetes.io/component: gpu
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '8081'
+        prometheus.io/path: /metrics
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 300
+      nodeSelector:
+        cloud.google.com/gke-accelerator: nvidia-l4
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: worker
+          image: ghcr.io/ay23-byte/dubverse-worker:REPLACE_WITH_TAG
+          ports:
+            - name: http
+              containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: dubverse-config
+            - secretRef:
+                name: dubverse-secrets
+          env:
+            - name: WORKER_POOL
+              value: gpu
+            - name: CUDA_VISIBLE_DEVICES
+              value: '0'
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            limits:
+              nvidia.com/gpu: '1'
+              memory: 12Gi
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: models
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: work
+          emptyDir:
+            sizeLimit: 50Gi
+        - name: models
+          persistentVolumeClaim:
+            claimName: dubverse-models

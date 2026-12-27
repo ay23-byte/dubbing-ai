@@ -233,7 +233,21 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    app = create_app(readiness)
+    def metrics_provider() -> tuple[str, int]:
+        """Scrape handler: a real read of the database, or 503 — never a reassuring zero."""
+        from . import __version__
+        from .observability import collect, prometheus, snapshot_reader
+
+        if queue is None or not config.database_url:
+            return ("# dubverse_metrics_unavailable 1\n", 503)
+        try:
+            snapshot = collect(snapshot_reader(config.database_url))
+        except Exception as error:
+            log_event(logger, "warning", "metrics.unavailable", error=str(error))
+            return ("# dubverse_metrics_unavailable 1\n", 503)
+        return (prometheus(snapshot, readiness().as_dict(), version=__version__), 200)
+
+    app = create_app(readiness, metrics_provider=metrics_provider)
     loop = None
     if config.run_loop and queue is not None:
         loop = WorkerLoop(

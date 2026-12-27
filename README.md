@@ -4,41 +4,25 @@ AI video dubbing platform: upload a video, get it spoken in another language whi
 speaker's voice, the timing of the original delivery, and the background audio, with synchronised
 subtitles.
 
-> **Status: real speech recognition (Phase 03), a real translation stage (Phase 04), a real voice engine
-> (Phase 05), a real audio timing/separation/mastering engine (Phase 06), a real video rendering/export
-> engine (Phase 07), a durable twelve-stage orchestrator (Phase 08), a browser-tested studio (Phase 09) and
-> sandbox billing with server-side entitlements (Phase 10); the product image has no FFmpeg, the
-> job actions are not exposed over HTTP yet, the player still shows the original video, and no live
-> payment can be taken — checkout runs against a local sandbox provider until the account owner approves
-> live activation.** Uploads are resumable, a
-> source file is validated by its bytes (not its name) and decoded in a sandboxed subprocess, and the
-> transcript the UI shows is recognition output persisted with word timings, per-segment confidence,
-> provider/model provenance and speaker labels — or nothing at all. Translation is a worker job with six
-> providers, a glossary, a length budget and a quality report; a translated line carries the flags that
-> asked for a human, and a review edit is attributed and kept in history. Synthesis renders those lines
-> with licensed Kokoro voices — one voice per speaker, normalised numbers and names, segment-level
-> caching, and independent QA that re-recognises English, measures clipping and silence, checks speaker
-> consistency and re-renders defective segments a bounded number of times, then reports what is still
-> wrong instead of shipping it. Fifteen real WAVs across English, Hindi, Hinglish, Japanese and Spanish
-> are committed under `docs/phase05/`. Silence produces an empty transcript rather than fabricated text,
-> an unconfigured engine releases the job instead of guessing, an English-only engine refuses Hindi
-> rather than transliterating it, and with `TTS_PROVIDER` unset a synthesis request answers `503` and
-> queues nothing. **Rendering works as an engine, not yet as a product path**: nine real renders (16:9, 9:16,
-> 1:1, 720p→4K, soft and burned-in captions, multi-track) pass seven or eight verification gates each, but
-> nothing queues a render and FFmpeg lives only in the worker's dev virtualenv. Accuracy is measured, not claimed: see
-> [`docs/PHASE_03_ASR_EVALUATION.md`](docs/PHASE_03_ASR_EVALUATION.md) (WER 0.21–0.50 on English;
-> Hindi/Hinglish/Japanese/Spanish recorded as *not executable*),
-> [`docs/PHASE_04_MT_EVALUATION.md`](docs/PHASE_04_MT_EVALUATION.md) (one executed transliteration pair;
-> the four vendor pairs recorded as *not executable* with no score at all) and
-> [`docs/PHASE_05_VOICE_EVALUATION.md`](docs/PHASE_05_VOICE_EVALUATION.md) (five languages rendered;
-> English intelligibility measured with a documented ASR noise floor; the other four report
-> `asr_unavailable` rather than a score) and
-> [`docs/PHASE_06_AUDIO_REPORT.md`](docs/PHASE_06_AUDIO_REPORT.md) (20 s and 240 s cases passing all six
-> gates, a hostile case that fails the drift gate on purpose, and explicit separation limitations),
-> [`docs/PHASE_07_RENDER_REPORT.md`](docs/PHASE_07_RENDER_REPORT.md) (nine rendered exports with their gate
-> results, three gates that caught real defects, and lip-sync refused rather than simulated). Nothing in
-> this repository is production-ready until
-> [`docs/ACCEPTANCE_MATRIX.md`](docs/ACCEPTANCE_MATRIX.md) is fully `VERIFIED`.
+> **Status: release candidate `v0.12.0-rc.2`.** The pipeline is real end to end: uploads validated by
+> their bytes, a durable queue with leases and dead letters, PocketSphinx/faster-whisper recognition,
+> local NLLB translation, Kokoro synthesis, FFmpeg rendering with seven verification gates, a
+> browser-tested studio, and server-side entitlements over a sandbox billing provider. Phase 11 measured it
+> on real media (30 case-executions, thresholds registered before the runs); Phase 12 prepared and validated
+> the production deployment, added the observability to run it, and audited the whole thing; the rc.2 follow-up
+> closed the audit's three partials (account export, configurable Stripe price ids, the language catalogue).
+>
+> **What is verified:** English (US) dubbing passes every pre-registered threshold (WER 0.315, TTS lexical
+> CER 0.019, RTF 1.06–1.32, all render gates). Noisy audio passes (WER 0.382). Multi-speaker (WER 0.538,
+> number recall 0.50) and dense educational narration (WER 0.676) **fail their thresholds** and are
+> documented rather than hidden. Japanese renders at RTF 1.85–1.89 and is **not** release quality.
+>
+> **What is not done:** nothing is deployed. This repository has no cloud account, domain, Supabase project
+> or GPU host attached, so the production topology is *prepared and validated* (126 structural checks, a
+> tested API entrypoint, a verified backup/restore drill, a fail-closed deploy pipeline) but never executed.
+> Container builds are unverified (no Docker daemon here). The privacy policy and terms are drafts for
+> review. The honest matrix is [`docs/SUPPORTED_LANGUAGES.md`](docs/SUPPORTED_LANGUAGES.md); the audit is
+> [`docs/PHASE_12_RELEASE_REPORT.md`](docs/PHASE_12_RELEASE_REPORT.md).
 
 ## Quick start
 
@@ -47,7 +31,8 @@ npm ci                       # lockfile-exact install (Node >= 22)
 cp .env.example .env.local   # required for sign-in and for any /api/* route to serve
 npm run dev                  # SPA on http://localhost:5173 (proxies /api)
 npm run dev:api              # API on http://localhost:8787 (/api/health, /api/ready)
-npm run verify               # typecheck + lint ratchet + tests + licences + build
+npm run verify               # typecheck + lint ratchet + tests + licences + deploy plan + build
+node scripts/release-gate.mjs       # release readiness: documents, evidence, versions, thresholds
 node scripts/phase10-evidence.mjs   # regenerate docs/phase10 (migrations, catalogue, test counts)
 
 # Python media worker (separate process)
@@ -86,11 +71,12 @@ for sign-in. Startup fails closed with `CONFIG_INVALID` rather than serving with
 | Layer | Choice |
 |---|---|
 | Frontend | React 19 · TypeScript · Vite 7 · Tailwind CSS 4 · framer-motion · lucide-react · react-router 7 |
-| API (current) | Vercel-style Node serverless entrypoints in `api/` over a testable core in `server/` |
-| Persistence (current) | Supabase Postgres + Storage |
-| Pipelines (current) | Separate long-running Python worker: sandboxed media ingest, VAD + chunked ASR (PocketSphinx / faster-whisper / hosted Whisper), clustering diarization. MT/TTS adapters are Phase 05 |
-| Tests | Vitest |
-| CI | GitHub Actions (`typecheck`, lint ratchet, tests, build) |
+| API | Node 22, no framework: `api/**` entrypoints over a route kernel in `server/` (also runs under plain Node via `scripts/serve-api.mjs`) |
+| Persistence | Supabase Postgres (or any managed Postgres) + private object storage; 13 checksummed migrations with RLS |
+| Pipeline | Long-running Python worker: ingest, ASR, translation, TTS, render, seven gates — claimed from a durable Postgres queue, never run in a request |
+| Observability | Prometheus `/metrics` on the worker, `/api/admin/health` + a console, 9 alert rules, structured JSON logs |
+| Tests | Vitest (420), pytest (511), Playwright (14 specs), an acceptance harness with pre-registered thresholds |
+| CI/CD | GitHub Actions: CI (typecheck, lint ratchet, tests, worker suite, browser suite, docker validation) and a gated deploy pipeline (`gate → build → migrate → deploy → smoke`) |
 
 ## Repository layout
 
@@ -99,7 +85,7 @@ api/            thin serverless entrypoints (three lines each)
 server/         config, HTTP kernel, auth, repository, validation, contracts, logging, handlers
 worker/         Python media worker: queue consumer, FFmpeg pipeline, provider adapters, pytest
 db/migrations/  versioned SQL: queue, tenancy/RLS (0001–0007), transcripts + uploads (0008)
-deploy/         nginx config for the containerised frontend
+deploy/         nginx configs (plain + TLS), production compose, Kubernetes manifests, alert rules, Prometheus
 src/            React app (pages/, components/, contexts/, lib/)
 tests/          Vitest suites; test-only fakes live in tests/fakes/ (never imported by src/ or api/)
 worker/tests/   pytest suites; test-only fakes live in worker/tests/fakes.py
@@ -152,6 +138,32 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
     four advisories closed, and what a reviewer can verify without re-running anything
     ([`docs/phase11/EVIDENCE.md`](docs/phase11/EVIDENCE.md)).
 
+### Operator, buyer and legal documents (Phase 12)
+
+23. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — topology, images, environment contract, backups, rollout and
+    rollback, and **exactly what has and has not been verified**.
+24. [`docs/INSTALLATION.md`](docs/INSTALLATION.md) · [`docs/DEVELOPMENT_LINUX.md`](docs/DEVELOPMENT_LINUX.md) ·
+    [`docs/DEVELOPMENT_WINDOWS.md`](docs/DEVELOPMENT_WINDOWS.md) · [`docs/DOCKER_DEPLOYMENT.md`](docs/DOCKER_DEPLOYMENT.md)
+    · [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md) · [`docs/PROVIDERS.md`](docs/PROVIDERS.md) — getting it
+    running, on your machine and on yours.
+25. [`docs/OPERATIONS.md`](docs/OPERATIONS.md) — the runbook: every alert, what it means, what to do, and the
+    restore procedure.
+26. [`docs/API.md`](docs/API.md) — how to call the API; [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) is the
+    reference (now including the admin health surface).
+27. [`docs/SUPPORTED_LANGUAGES.md`](docs/SUPPORTED_LANGUAGES.md) — the honest matrix: catalogue vs configured vs
+    verified vs release quality, with the measured numbers.
+28. [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) · [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) ·
+    [`docs/SUPPORT_AND_FEEDBACK.md`](docs/SUPPORT_AND_FEEDBACK.md) — for the person using it.
+29. [`docs/DATA_RETENTION.md`](docs/DATA_RETENTION.md) · [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md)
+    (draft) · [`docs/TERMS_OF_SERVICE.md`](docs/TERMS_OF_SERVICE.md) (draft) ·
+    [`docs/VOICE_CONSENT_AND_AUP.md`](docs/VOICE_CONSENT_AND_AUP.md) — data, consent and acceptable use.
+30. [`docs/PRICING_MODEL.md`](docs/PRICING_MODEL.md) — measured costs, assumed prices, and which is which.
+31. [`docs/BUYER_DOCUMENTATION.md`](docs/BUYER_DOCUMENTATION.md) — technical due diligence for an acquirer.
+32. [`docs/PHASE_12_RELEASE_REPORT.md`](docs/PHASE_12_RELEASE_REPORT.md) — the final audit: implemented,
+    verified, failed, blocked, CI results, acceptance results, security findings, deployment status, cost and
+    performance, remaining limitations.
+33. [`CHANGELOG.md`](CHANGELOG.md) — versions, including what each one does not contain.
+
 ## Quality gates
 
 `npm run verify` is the single gate, and CI runs the same steps:
@@ -164,7 +176,12 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
   ownership-scoped.
 * `npm run licenses:check` — dependency licence inventory (`docs/DEPENDENCY_LICENSES.md`) is current
   and contains no denied licence.
+* `npm run deploy:check` — 126 structural assertions over the compose file, Kubernetes manifests, alert rules,
+  scrape configuration, TLS configuration, production Dockerfile and deploy workflow.
+* `node scripts/release-gate.mjs` — documentation present and filled, one version string across three files,
+  Phase 11 evidence intact, thresholds unloosened, no tracked secrets, limitations section on the landing page.
 * `npm run build` — production bundle.
+* `tests/qa/marketing-claims.test.ts` — the product page cannot re-acquire a claim the product cannot meet.
 * CI also lints and tests the Python worker (`ruff`, `pytest`), **starts** it and asserts `/health`
   is 200 while `/ready` is 503 with named checks, and validates the container configuration.
 

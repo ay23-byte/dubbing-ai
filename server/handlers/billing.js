@@ -12,6 +12,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { HttpError, notConfigured, notFound, unprocessable, forbidden } from '../http.js';
+import { assertSellable } from '../billing/prices.js';
 import { parse } from '../validation.js';
 import { assertOnlyKeys } from '../validation.js';
 import { createBillingProvider, verifySignature } from '../billing/provider.js';
@@ -104,15 +105,12 @@ export const checkoutRoute = {
         : catalogue.packs.find((pack) => pack.code === request.code);
     if (!item) throw notFound(`${request.kind === 'plan' ? 'Plan' : 'Credit pack'} ${request.code} does not exist`);
 
+    // Last gate before money moves: in live mode a placeholder id is refused here, with the variable name,
+    // instead of failing inside the provider with an opaque error the operator has to decode.
+    assertSellable({ kind: request.kind, item, billingMode: ctx.config.billingMode });
+
     const amountCents = Number(item.price_cents);
     if (amountCents < 0) throw unprocessable('That item has no price configured');
-    if (!item.provider_price_id) {
-      throw unprocessable(
-        request.kind === 'plan'
-          ? 'That plan has no provider price id; it cannot be sold until the owner creates one'
-          : 'That credit pack has no provider price id',
-      );
-    }
     const priceId = item.provider_price_id;
     if (amountCents === 0) {
       throw unprocessable('The free plan does not need a checkout session');

@@ -58,7 +58,9 @@ function translate(error) {
 /**
  * @param {{ query: (sql: string, params?: unknown[]) => Promise<{rows: any[]}> }} db
  */
+import { createAccountExport } from './account-export.js';
 import { createBillingStore } from './billing/commerce.js';
+import { createOpsStore } from './ops/health.js';
 
 export function createPostgresStore(db) {
   const rows = async (sql, params) => (await db.query(sql, params)).rows;
@@ -85,6 +87,10 @@ export function createPostgresStore(db) {
   return {
     // Commerce: plans, checkout sessions, invoices, grants and reports (P10).
     billing: createBillingStore(run),
+    // Operations: queue depth, failures, worker liveness, spend and storage (P12).
+    ops: createOpsStore(run),
+    // Account data export (P12 follow-up): everything the caller's account holds, scoped by membership.
+    account: createAccountExport(run),
     // ---------------------------------------------------------------- identity
     async getProfile(actor) {
       await requireActor(actor);
@@ -116,6 +122,23 @@ export function createPostgresStore(db) {
         membershipsRemoved: result?.memberships_removed ?? 0,
         mediaFlagged: result?.media_flagged ?? 0,
       };
+    },
+
+    /**
+     * Record that a data subject was served their own export. One row per request, with the counts, so
+     * "was this person's data handed over, and when?" has an answer that is not a log line.
+     */
+    async recordAccountExport(actor, rowCounts, requestId) {
+      await run('select app.write_audit($1, $2, $3, $4, $5, $6, $7, $8)', [
+        actor,
+        null,
+        'account.exported',
+        'account',
+        actor,
+        'success',
+        JSON.stringify({ row_counts: rowCounts ?? {} }),
+        requestId ?? null,
+      ]);
     },
 
     // ---------------------------------------------------------------- workspaces

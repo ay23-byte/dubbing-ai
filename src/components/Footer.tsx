@@ -39,7 +39,7 @@ export default function Footer() {
             </ul>
             <div className='mt-5 flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-xs leading-relaxed text-emerald-200/90'>
               <ShieldCheck className='mt-0.5 h-4 w-4 shrink-0' />
-              Cloned voices require a recorded, revocable consent artefact. Generated audio is watermarked and marked as synthetic.
+              Cloned voices require a recorded, revocable consent record. Rendered files carry a synthetic-media tag in their metadata.
             </div>
           </div>
         </div>

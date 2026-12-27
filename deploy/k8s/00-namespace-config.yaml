@@ -1,0 +1,96 @@
+# Namespace, shared configuration and the migration job (Phase 12).
+#
+# Apply order is by filename: 00 (namespace) → 10 (config) → 20 (data plane) → 30 (edge). The migration
+# Job is deliberately *not* a Helm pre-install hook here: it is a plain Job with `backoffLimit: 1` that
+# the release pipeline runs and waits on, because a failed migration must stop a deploy, not be retried
+# into a half-applied schema.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dubverse
+  labels:
+    app.kubernetes.io/part-of: dubverse
+    pod-security.kubernetes.io/enforce: restricted
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dubverse-config
+  namespace: dubverse
+data:
+  LOG_LEVEL: info
+  PORT: '8787'
+  NODE_ENV: production
+  # Never `*`: the API refuses to answer with an empty allow-list, and a wildcard would defeat the
+  # same-origin policy the SPA relies on.
+  ALLOWED_ORIGINS: https://app.example.com
+  BILLING_MODE: sandbox
+  BILLING_LIVE_APPROVED: 'false'
+  MAX_CONCURRENT_JOBS_PER_USER: '2'
+  WORKER_POLL_SECONDS: '2'
+  WORKER_CONCURRENCY: '1'
+  MONTHLY_SPEND_CAP_USD: '25'
+  DUBVERSE_MODEL_DIR: /models
+
+---
+# The shape of the secret, not its contents. Created out-of-band by the deploy pipeline from the
+# environment's secret store (`kubectl create secret generic ... --from-env-file`), never committed.
+#   DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY, SUPABASE_JWT_SECRET,
+#   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, PLATFORM_ADMIN_EMAILS, PROVIDER_API_KEY_*
+apiVersion: v1
+kind: Secret
+metadata:
+  name: dubverse-secrets
+  namespace: dubverse
+type: Opaque
+stringData:
+  DATABASE_URL: 'postgresql://REPLACE_ME'
+  SUPABASE_URL: 'https://REPLACE_ME.supabase.co'
+  SUPABASE_SERVICE_ROLE_KEY: 'REPLACE_ME'
+  SUPABASE_ANON_KEY: 'REPLACE_ME'
+  SUPABASE_JWT_SECRET: 'REPLACE_ME'
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: dubverse-migrate
+  namespace: dubverse
+  labels:
+    app.kubernetes.io/name: dubverse-migrate
+    app.kubernetes.io/part-of: dubverse
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dubverse-migrate
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: migrate
+          image: ghcr.io/ay23-byte/dubverse-worker:REPLACE_WITH_TAG
+          args: ['python', '-m', 'dubverse_worker', '--migrate']
+          envFrom:
+            - configMapRef:
+                name: dubverse-config
+            - secretRef:
+                name: dubverse-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: '1'
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ['ALL']
