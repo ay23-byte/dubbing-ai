@@ -105,6 +105,11 @@ class ProviderCapability:
     metered: bool = True
     #: Languages whose script the provider output can be checked against (all of them, in practice).
     transliteration: bool = False
+    #: Whether the provider can be told *how* to answer — a character budget, "make this shorter", a placeholder
+    #: to leave untouched. A prompt-driven model can; a bilingual seq2seq model cannot: it re-translates, and a
+    #: second translation of the same sentence is a different sentence, not a shortening. Phase 14 found this the
+    #: expensive way (see `docs/PHASE_14_REPORT.md` §4.3), so the pipeline asks before it assumes.
+    instruction_channel: bool = True
     notes: str = ""
 
     def model(self, name: str | None = None) -> ModelSpec:
@@ -317,6 +322,7 @@ SCRIPT_VARIANT = ProviderCapability(
     max_chars_per_request=100_000,
     context_segments=0,
     transliteration=True,
+    instruction_channel=False,
     metered=False,
     notes="same words, different script: transliteration, not semantic translation",
 )
@@ -359,6 +365,8 @@ NMT = ProviderCapability(
     supports_glossary=False,
     # A seq2seq model sees one segment; neighbouring sentences are sent by batching only, not as context.
     context_segments=0,
+    # A bilingual Marian model takes text and returns text: no budget, no "shorter", no placeholder discipline.
+    instruction_channel=False,
     max_segments_per_request=64,
     max_chars_per_request=20_000,
     metered=False,

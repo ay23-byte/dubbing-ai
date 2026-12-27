@@ -214,7 +214,11 @@ def _build_batch_request(
 ) -> tuple[BatchRequest, dict[str, Any]]:
     current, before, after = batch
     tables: dict[str, Any] = {}
-    if masker.glossary is not None and not capability.supports_glossary:
+    # Masking replaces a term with a placeholder the model is expected to copy verbatim. That is a reasonable
+    # request of a prompt-driven provider and a corrupting one of a bilingual seq2seq model, which splits the
+    # placeholder into subwords and mangles the sentence around it. Without an instruction channel, the glossary
+    # is verified after the fact instead of being enforced by masking.
+    if masker.glossary is not None and not capability.supports_glossary and capability.instruction_channel:
         masked_segments: list[TranslationSegment] = []
         for segment in current:
             masked = masker.mask(segment.source_text)
@@ -364,7 +368,32 @@ def translate_segments(
 
     # ---------------------------------------------------------------- length: tighten, do not truncate
     length_decisions: dict[int, LengthDecision] = {}
-    if chosen.tighten_pass:
+    if chosen.tighten_pass and not capability.instruction_channel:
+        # A provider with no instruction channel cannot be asked to shorten: asking it again translates the
+        # sentence again, and the pipeline used to accept that second answer whenever it happened to be shorter.
+        # The first Phase 14 run did exactly that and turned every over-budget line into a list of greetings.
+        for segment in segments:
+            length_decisions[segment.segment_id] = assess(
+                texts.get(segment.segment_id, ""),
+                duration_ms=segment.duration_ms,
+                language=chosen.target_language,
+            )
+        over = [
+            segment
+            for segment in segments
+            if length_decisions[segment.segment_id].advice == "tighten"
+            and length_decisions[segment.segment_id].severity == "severe"
+        ]
+        report.add(
+            CheckOutcome(
+                "length_tighten",
+                True,
+                f"{capability.name} has no instruction channel: {len(over)} segment(s) over their slot are "
+                "flagged, not retranslated",
+                flagged=len(over),
+            )
+        )
+    elif chosen.tighten_pass:
         over = []
         for segment in segments:
             text = texts.get(segment.segment_id, "")

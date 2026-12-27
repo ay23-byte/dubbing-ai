@@ -43,6 +43,9 @@ def payload() -> dict:
                 "tones": sorted(DEFAULT_REGISTRY.get(name).tones),
                 "max_segments_per_request": DEFAULT_REGISTRY.get(name).max_segments_per_request,
                 "supports_glossary": DEFAULT_REGISTRY.get(name).supports_glossary,
+                # Whether the API may promise a style, a budget or a protected term to this provider. A caller
+                # that knows the channel is absent can require the glossary check instead of trusting the model.
+                "instruction_channel": DEFAULT_REGISTRY.get(name).instruction_channel,
             }
             for name in DEFAULT_REGISTRY.names()
         },
