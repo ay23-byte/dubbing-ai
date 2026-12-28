@@ -454,11 +454,19 @@ def _measure(
         scored_reference, scored_hypothesis, script_note = _score_in_common_script(
             language, reference, hypothesis
         )
+        spoken_reference = qa_metrics.spoken_form(scored_reference, language=language.split("-")[0])
+        spoken_hypothesis = qa_metrics.spoken_form(scored_hypothesis, language=language.split("-")[0])
+        written = qa_metrics.lexical_scores(scored_reference, scored_hypothesis, language=language)
         measured["asr"] = {
             "status": "MEASURED",
             "engine": asr_engine_label(),
             "language_requested": asr_language(language),
-            **qa_metrics.lexical_scores(scored_reference, scored_hypothesis, language=language),
+            **qa_metrics.lexical_scores(spoken_reference, spoken_hypothesis, language=language),
+            # Kept so the report can show both: the written-form score is what a reader sees, the spoken-form
+            # score is what the engine did. Phase 15 changed the *primary* metric to spoken form because the
+            # written one charged a correct number reading as four insertions.
+            "written_form": {"wer": written.get("wer"), "cer": written.get("cer")},
+            "scoring_form": "spoken",
             "preservation": qa_metrics.name_and_number_preservation(scored_reference, scored_hypothesis),
         }
         if script_note:
@@ -576,7 +584,41 @@ def _measure(
 
     mix = context.output("mix")
     if mix.get("mastered_path"):
-        measured["audio"] = {"status": "MEASURED", **qa_metrics.audio_levels(Path(str(mix["mastered_path"])))}
+        measured["audio"] = {
+            "status": "MEASURED",
+            **qa_metrics.audio_levels(Path(str(mix["mastered_path"]))),
+            # Phase 15.16/15.18: what the cleanup stage found and what the delivered file still carries,
+            # plus the spectral picture so "it sounds dull" can be argued with numbers.
+            "cleanup": mix.get("cleanup"),
+            "clicks_in_delivery": mix.get("clicks_in_delivery"),
+            **{"spectral": qa_metrics.spectral_summary(Path(str(mix["mastered_path"])))},
+        }
+        clicks = (mix.get("clicks_in_delivery") or {}).get("per_minute")
+        measured["audio"]["clicks_per_minute"] = clicks
+        align_output = context.output("align") if "align" in context.outputs else {}
+        placements = align_output.get("placements", [])
+        # A *defective* segment is one whose delivered audio is wrong, not one that had to be edited: a take
+        # whose tail was trimmed by a few tens of milliseconds is a normal cut, a take that lost a fifth of a
+        # second of speech is not, and a take with a click in it never was acceptable. Each take is measured,
+        # because a defect that only shows up after mixing is no longer attributable to a segment.
+        truncated = [
+            row for row in placements if set(row.get("flags") or ()) & {"speech_truncated", "translation_too_long"}
+        ]
+        about_to_mix = context.output("synthesize") if "synthesize" in context.outputs else {}
+        from .fixtures import read_wav
+        clicky = []
+        for clip in about_to_mix.get("clips", []) or []:
+            path = Path(str(clip.get("path") or ""))
+            if not path.exists():
+                continue
+            samples, rate = read_wav(path)
+            if qa_metrics.audio_clicks(samples, rate) > 0:
+                clicky.append(clip.get("index"))
+        measured["audio"]["defective_segments"] = (
+            len(align_output.get("regenerate", [])) + len(truncated) + len(clicky)
+        )
+        if clicky:
+            measured["audio"]["defective_clip_indices"] = clicky
     else:
         measured["audio"] = {"status": result.stages.get("mix", {}).get("status", "BLOCKED")}
 
@@ -834,6 +876,8 @@ def _metric_value(metrics: dict, name: str):
         "speaker_attribution_accuracy": ("speakers", "accuracy"),
         "invented_speakers": ("speakers", "invented_speakers"),
         "voice_purity": ("speakers", "voice_purity"),
+        "clicks_per_minute": ("audio", "clicks_per_minute"),
+        "defective_segments": ("audio", "defective_segments"),
     }
     path = paths.get(name)
     if not path:

@@ -36,6 +36,22 @@ def lexical_scores(reference: str, hypothesis: str, *, language: str) -> dict:
     return score.as_record()
 
 
+def spoken_form(text: str, *, language: str) -> str:
+    """Put a written reference into the form the voice actually said, before scoring.
+
+    A transcript says "687". A correct dub says "six hundred and eighty seven", and pocketsphinx writes that
+    back as five tokens. Scored against the written transcript, that is one substitution and four insertions:
+    the harness punishing the engine for pronouncing a number properly. Both sides therefore pass through the
+    same normaliser, so WER measures whether the right *words* were spoken rather than which notation was used.
+    """
+    from ..tts.text import normalize
+
+    try:
+        return normalize(text, language).spoken
+    except Exception:  # pragma: no cover - a normaliser bug must not hide the measurement
+        return text
+
+
 UNITS = {
     "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
     "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
@@ -185,6 +201,9 @@ def speaker_consistency(segments: list[dict], speaker: str = "SPK_1") -> dict:
     }
 
 
+_SPEAKER_LABEL = re.compile(r"SPK_\d+")
+
+
 def _reference_intervals(spans) -> list[tuple[float, float, str]]:
     """The fixture's own speaker timeline: (start, end, speaker) in seconds."""
     intervals: list[tuple[float, float, str]] = []
@@ -194,7 +213,12 @@ def _reference_intervals(spans) -> list[tuple[float, float, str]]:
             speaker = span.get("speaker")
         else:
             start, end = span[0], span[1]
-            speaker = span[2] if len(span) > 2 else None
+            speaker = None
+            # A tuple's third element is the *text* in the fixture's `spoken_spans`. Only a value that looks
+            # like a diarization label is a speaker, or a single-voice fixture would be scored against its own
+            # sentences and report an attribution failure that means nothing.
+            if len(span) > 2 and isinstance(span[2], str) and _SPEAKER_LABEL.fullmatch(span[2]):
+                speaker = span[2]
         if start is None or end is None or speaker is None or float(end) <= float(start):
             continue
         intervals.append((float(start), float(end), str(speaker)))
@@ -340,6 +364,22 @@ def segment_timing(placements: list[dict], *, stretch_bound: float = 0.08) -> di
         "actions": actions,
         "stretch_bound": stretch_bound,
     }
+
+
+def audio_clicks(samples, sample_rate: int) -> int:
+    """Detected click count for a clip, via the audio engine's own detector."""
+    from ..audio.cleanup import detect_clicks
+
+    return detect_clicks(samples, sample_rate).count
+
+
+def spectral_summary(path: Path) -> dict:
+    """The delivered file's spectral picture, measured with the audio engine's own analyser."""
+    from ..audio.cleanup import spectral_report
+    from .fixtures import read_wav
+
+    samples, rate = read_wav(Path(path))
+    return spectral_report(samples, rate)
 
 
 def digest_file(path: Path) -> str:

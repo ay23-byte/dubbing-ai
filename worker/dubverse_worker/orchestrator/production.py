@@ -315,6 +315,12 @@ def synthesize(context: StageContext) -> dict:
             else:
                 speaker_voices = {label: assignment.voice_id for label, assignment in assignments.items()}
                 auto_assigned = True
+    # Phase 15.09: pace the programme, not just the line. A voice that reads 12 % slower than the speaker it
+    # replaces makes every single line "too long for its slot", and per-line stretching then spends the whole
+    # artefact budget on a problem that is one number. One probe render measures that number before the
+    # programme is spoken, and the rest of the dub is rendered at it — a re-render at a slower/faster rate, so
+    # the prosody follows, rather than a resample of already-spoken audio.
+    pace_cps: float | None = None
     for position, segment in enumerate(segments):
         destination = context.work_dir / f"segment-{position:04d}.wav"
         # Speak the translated line. Before Phase 11 this passed `str(segment)` — the Python repr of a
@@ -328,9 +334,20 @@ def synthesize(context: StageContext) -> dict:
             )
         speaker = str(segment.get("speaker") or "")
         segment_voice = speaker_voices.get(speaker, voice)
-        adapter.synthesize(text, language=target, voice=segment_voice, destination=destination)
+        # Phase 15.09: choose the pace *before* speaking, from this voice's measured characters per second
+        # and the line's own slot. Rendering at the natural rate and re-rendering the misses doubles the number
+        # of TTS calls for exactly the lines that are already the slowest; predicting first mostly avoids it.
+        opening_rate = _pace_for(len(text), _slot_ms(segment), pace_cps)
+        adapter.synthesize(
+            text, language=target, voice=segment_voice, destination=destination, rate=opening_rate
+        )
         if not destination.exists():
             raise StageFailed("synthesize", f"no audio was written for segment {position}", code="SYNTHESIS_EMPTY")
+
+        # Phase 15.09/15.16: a take arrives padded with lead-in and tail silence. Trimming it shortens the line
+        # without touching a phoneme, and it is the honest alternative to stretching a line that only looked
+        # too long because a synthesiser appended 300 ms of nothing to it.
+        padding = _trim_take(destination)
 
         # Phase 15.09: duration-aware generation. A line that is spoken at the voice's natural pace and then
         # time-stretched by 20% sounds wrong; the same line generated a little faster and stretched by 5%
@@ -340,10 +357,16 @@ def synthesize(context: StageContext) -> dict:
         slot_ms = _slot_ms(segment)
         if slot_ms:
             duration_ms = int(round(_clip_seconds(destination) * 1000))
-            # Only a clear miss is worth a second render: two passes per line doubles synthesis cost, and a
-            # line within 12 % of its slot is comfortably handled by the planner's bounded stretch.
-            decision = fit_to_slot(duration_ms, slot_ms, 1.0, tolerance=0.12)
+            # Only a clear miss is worth a second render: two passes per line doubles synthesis cost. The
+            # tolerance was 12 % in the first Phase 15 pass and that was wrong for the wrong reason — a line
+            # 10 % over still had to be stretched by 10 % on the timeline, and the planner's bound is 8 %, so
+            # those lines came back as `stretch_bounded` and were delivered as defects. 5 % is the widest
+            # tolerance that leaves the timeline's own stretch enough room to finish the job.
+            decision = fit_to_slot(duration_ms, slot_ms, opening_rate, tolerance=0.05)
             if decision.target_rate is not None:
+                # A single re-render, at the rate the slot needs — bounded by `fit_to_slot` itself, which
+                # refuses anything faster than `MAX_FIT_RATE` and flags the overflow instead. Re-rendering
+                # more than once per line is how a "fix" turns into a time-stretch artefact by another name.
                 adapter.synthesize(
                     text,
                     language=target,
@@ -351,6 +374,15 @@ def synthesize(context: StageContext) -> dict:
                     destination=destination,
                     rate=decision.target_rate,
                 )
+                _trim_take(destination)
+
+        # The first rendered line measures this voice's pace for the rest of the programme. A separate probe
+        # render cost one extra synthesis call per job and pushed the educational case over its real-time
+        # budget; the first line has to be spoken anyway.
+        if pace_cps is None:
+            spoken_ms = _clip_seconds(destination) * 1000.0
+            if spoken_ms > 0 and len(text) > 0:
+                pace_cps = len(text) * 1000.0 / spoken_ms
                 refit = {
                     "requested": True,
                     "rate": decision.target_rate,
@@ -368,8 +400,9 @@ def synthesize(context: StageContext) -> dict:
                 "voice": segment_voice,
                 "speaker": speaker or None,
                 "slot_ms": slot_ms,
-                "rate": (refit or {}).get("rate") or 1.0,
+                "rate": (refit or {}).get("rate") or opening_rate,
                 "refit": refit,
+                "padding": padding,
             }
         )
         context.report_progress(int(round(100.0 * (position + 1) / len(segments))))
@@ -379,8 +412,46 @@ def synthesize(context: StageContext) -> dict:
         "voice": voice,
         "speaker_voices": speaker_voices,
         "speaker_voices_auto_assigned": auto_assigned,
+        "pace_characters_per_second": round(pace_cps, 3) if pace_cps else None,
         "distinct_voices": sorted({clip["voice"] for clip in clips}),
     }
+
+
+#: The fastest a voice is asked to hurry. Past this the dub stops sounding like the same performance.
+MAX_PROGRAMME_RATE = 1.12
+
+
+def _pace_for(characters: int, slot_ms: int, cps: float | None) -> float:
+    """The rate a line should be spoken at, given the voice's measured pace and the slot it must fit."""
+    if not cps or not slot_ms or characters <= 0:
+        return 1.0
+    predicted_ms = 1000.0 * characters / cps
+    return round(min(max(predicted_ms / slot_ms, 1.0), MAX_PROGRAMME_RATE), 4)
+
+
+def _fade_edges(samples: np.ndarray, sample_rate: int, seconds: float = 0.005) -> np.ndarray:
+    """Raised-cosine ramps at both ends, so a placement cannot create a step discontinuity in the mix."""
+    x = np.asarray(samples, dtype=np.float64)
+    width = int(round(seconds * sample_rate))
+    if x.size < 2 * width + 1 or width < 1:
+        return x
+    ramp = 0.5 - 0.5 * np.cos(np.pi * np.arange(width) / width)
+    out = x.copy()
+    out[:width] *= ramp
+    out[-width:] *= ramp[::-1]
+    return out
+
+
+def _trim_take(path: Path) -> dict:
+    """Trim a rendered take's lead-in and tail in place; report what was removed."""
+    from ..audio.cleanup import trim_edges
+    from ..media.extract import write_wav
+
+    samples, rate = _clip_samples(path)
+    trimmed, report = trim_edges(samples, rate)
+    if report.get("trimmed"):
+        write_wav(path, trimmed, rate)
+    return report
 
 
 def _clip_samples(path: Path) -> tuple[np.ndarray, int]:
@@ -469,6 +540,9 @@ def mix(context: StageContext) -> dict:
         clip = as_mono(clip)
         if clip_rate != sample_rate:
             clip = resample(clip, clip_rate, sample_rate)
+        # Phase 15.16: a take cut into the bed at full amplitude is a step discontinuity, and a step is a click.
+        # A 5 ms raised-cosine ramp at each end removes it without touching a syllable.
+        clip = _fade_edges(clip, sample_rate)
         start = int(round(float(placement["start_ms"]) * sample_rate / 1000.0))
         end = min(start + clip.size, dialogue.size)
         if end > start:
@@ -482,15 +556,30 @@ def mix(context: StageContext) -> dict:
         options,
         duration_samples=original.size,
     )
+    # Clean before mastering: a click or a short clipping run inside a take is a defect that no amount of
+    # loudness management removes, and repairing it afterwards would move the delivered peak. Phase 15.16.
+    from ..audio.cleanup import clean
+
+    cleanup = clean(as_mono(mixed["mixed"]), sample_rate)
+    # The source ends wherever the fixture ends — mid-waveform, at a non-zero sample. That step is not a click
+    # in the programme, but it is a step in the file, and a listener with headphones hears it. Ten milliseconds
+    # of ramp at each end of the deliverable removes it before the limiter's oversampling can ring on it.
+    mixed_audio = _fade_edges(cleanup.samples, sample_rate, seconds=0.010)
     # Master the *deliverable*, not the stereo mix: downmixing after mastering changes integrated
     # loudness (uncorrelated bed channels lose ~3 LU), which would ship a file that misses its profile.
-    mastered, report = mastering.master(as_mono(mixed["mixed"]), sample_rate, options.resolved())
+    mastered, report = mastering.master(mixed_audio, sample_rate, options.resolved())
     destination = context.work_dir / "dubbed_master.wav"
     write_wav(destination, mastered, sample_rate)
+    from ..audio.cleanup import detect_clicks
+
+    delivered = detect_clicks(mastered, sample_rate)
+    seconds = original.size / sample_rate if sample_rate else 0.0
     return {
         "mastered_path": str(destination),
         "sha256": _digest(destination),
         "sample_rate": sample_rate,
+        "cleanup": cleanup.as_dict(),
+        "clicks_in_delivery": delivered.as_dict(seconds=seconds),
         "duration_seconds": round(original.size / sample_rate, 3) if sample_rate else None,
         "loudness_lufs": report["measured"]["integrated_lufs"],
         "true_peak_dbtp": report["measured"]["true_peak_dbtp"],

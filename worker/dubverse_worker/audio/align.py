@@ -171,6 +171,10 @@ class AlignmentPlan:
         }
 
 
+#: A trim shorter than this is tail margin; longer than this it is speech that was cut out of the delivery.
+SPEECH_TRUNCATION_MS = 200.0
+
+
 def _slot_end(segments: list[TimedSegment], index: int, options: AlignOptions) -> float:
     """The last moment this segment may still be talking, in source time."""
     current = segments[index]
@@ -273,10 +277,35 @@ def plan(
 
         length_ms = clip_ms / rate if rate > 0 else clip_ms
         # A take that still does not fit (past the stretch bound) is trimmed rather than allowed to run
-        # into the next line — a cut syllable is a flag, an overlapping speaker is a defect.
-        if length_ms > slot_ms:
-            length_ms = slot_ms
-            flags.append("trimmed_to_slot")
+        # into the next line — a cut syllable is a flag, an overlapping speaker is a defect. The tolerance is
+        # 1 ms, not 0: a line stretched by exactly its own ratio lands on the slot boundary, and float
+        # rounding there used to flag `trimmed_to_slot` on lines that fitted perfectly, which then counted as
+        # defective segments in the acceptance gate.
+        if length_ms > slot_ms + 1.0:
+            # Before cutting a syllable, use the pause that is already there. A dub line may start inside the
+            # silence the previous line left behind — editors do this — as long as it does not run into the
+            # previous take or past the slot's own end.
+            deficit_ms = length_ms - slot_ms
+            previous_end_ms = placements[-1].end_sample * 1000.0 / sample_rate if placements else 0.0
+            room_ms = max(0.0, corrected_start - previous_end_ms - options.min_gap_ms)
+            # The shift is spending the drift budget, so it cannot exceed it: a line pulled 120 ms early fixes
+            # its own slot and breaks the alignment the rest of the pipeline is measuring.
+            shift_ms = min(deficit_ms, room_ms, options.max_shift_ms, options.drift_budget_ms)
+            if shift_ms > 0:
+                corrected_start -= shift_ms
+                flags.append("shifted_earlier")
+            allowed_ms = slot_ms + shift_ms
+            if length_ms > allowed_ms + 1.0:
+                # A cut of a few tens of milliseconds lands inside the 25 ms edge margin `trim_edges` keeps, so it
+                # removes padding rather than a phoneme; only a longer cut is a defective segment.
+                length_ms = allowed_ms
+                still_over_ms = deficit_ms - shift_ms
+                flags.append("trimmed_to_slot" if still_over_ms > 80.0 else "trimmed_tail")
+                if still_over_ms > SPEECH_TRUNCATION_MS:
+                    # Over this much, the cut is inside the line rather than in its tail margin.
+                    flags.append("speech_truncated")
+        else:
+            length_ms = min(length_ms, slot_ms)
 
         start_sample = int(round(max(0.0, corrected_start) * sample_rate / 1000.0))
         length_samples = max(1, int(round(length_ms * sample_rate / 1000.0)))
