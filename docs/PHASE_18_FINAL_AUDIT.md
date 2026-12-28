@@ -190,9 +190,11 @@ Re-run on this commit, outputs as executed:
 | Browser | CI job "Browser tests" | pass (PR #17, 18/18 checks) |
 | Clean installation | fresh clone → `npm ci --ignore-scripts` → typecheck → tests → build | reproduced; see below |
 
-**Clean installation (task 18.18).** A fresh `git clone` of the release commit into an empty directory, with no
-`node_modules` and no build cache, then `npm ci --ignore-scripts` (0 vulnerabilities), `npm run typecheck`, the full
-Vitest suite and `npm run build` — all pass, which is what makes §5 of `docs/BUYER_DOCUMENTATION.md` a procedure rather
+**Clean installation (task 18.18).** A fresh `git clone` of commit `3a6044b` into an empty directory, with no
+`node_modules` and no build cache (`docs/phase18/evidence/CLEAN_INSTALL.txt` is the transcript), then
+`npm ci --ignore-scripts` (0 vulnerabilities), `npm run typecheck`, the full Vitest suite — **37 files, 449 tests
+passed** — `npm run build` (2 230 modules), `npm run audit:phase18` (0 problems) and `npm run release:gate` (42/42)
+— all pass, which is what makes §5 of `docs/BUYER_DOCUMENTATION.md` a procedure rather
 than a hope. The worker's Python dependencies were **not** reinstalled from PyPI in that run; the existing virtualenv
 was used for the worker suite. That is the one place where "clean" is only half true, and it is stated here rather than
 implied.
