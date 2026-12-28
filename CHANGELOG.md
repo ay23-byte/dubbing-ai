@@ -80,6 +80,9 @@ long form.
   searched for ways to avoid repeating a trigram and settled on lists of synonyms.
 - **Recognition fragments are joined into sentences** before translation: a two-word fragment is not something a
   translator can work with, and the model given one keeps writing.
+- **A rate-limit test was passing or failing on run order.** It overrode the limit but not the bucket name, so it
+  shared a counter with every earlier request to the same path and started exhausted; it now owns its bucket and
+  asserts the headers it was named after. This is what the ✗ on one docs-only commit actually was.
 - **The acceptance fixture builds its video with PyAV when there is no ffmpeg binary**, so the cross-language tests
   run in CI instead of being skipped, and the Python job installs the pinned translation closure so the provider is
   validated against a real runtime rather than a stub. The job had been red since these tests landed.
