@@ -59,6 +59,7 @@ says which ones the pipeline actually came close to.
 | integrated loudness | −14.0 LUFS ± 1.0 | `MasteringProfile('youtube')`, the pipeline default |
 | true peak | ≤ −1.0 dBTP (+0.5 dB measurement tolerance) | same profile |
 | clipped samples | 0 | the limiter exists to prevent clipping |
+| video duration error | ≤ 0.10 s | a dub may not change the programme length; one frame at 12 fps is 83 ms |
 | clicks per minute (after de-click) | ≤ 2 | a click is an audible defect; 2/min is the rate at which a listener stops noticing isolated ones |
 | delivered segments flagged defective | 0 | 15.11: a defective clip must be regenerated or the run must report it |
 | separation SDR (repository two-stem fixture) | ≥ 6.0 dB | below ~5 dB the mask does more harm than good for a bed (documented in `audio/separate.py`) |

@@ -30,8 +30,10 @@ from . import fixtures
 from .runner import evaluate, evaluate_duration, persist, run_case
 
 REPO_ROOT = fixtures.REPO_ROOT
-DEFAULT_OUT = REPO_ROOT / "docs" / "phase11" / "acceptance"
-THRESHOLDS = REPO_ROOT / "docs" / "phase11" / "thresholds.json"
+#: Phase 15 runs write their evidence next to the report, and judge it against the thresholds registered for
+#: that phase. `--out`/`--thresholds` still point anywhere, so a Phase 11 set can be re-scored for comparison.
+DEFAULT_OUT = REPO_ROOT / "docs" / "phase15" / "acceptance"
+THRESHOLDS = REPO_ROOT / "docs" / "phase15" / "thresholds.json"
 
 #: The matrix the phase is judged on, independent of what this environment can execute.
 LANGUAGES = ("en-US", "hi", "hi-Latn", "ja", "es")
@@ -147,16 +149,23 @@ def run(
     out: Path,
     reuse_fixtures: Path | None = None,
     conditions: tuple[str, ...] = (),
+    thresholds_path: Path | None = None,
 ) -> dict:
     started = time.time()
     run_dir = out / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
-    thresholds = json.loads(THRESHOLDS.read_text())
+    source_of_truth = Path(thresholds_path or THRESHOLDS)
+    thresholds = json.loads(source_of_truth.read_text())
 
     manifest = {
         "run_id": run_id,
         "started_at": datetime.now(UTC).isoformat(),
-        "thresholds": {"path": str(THRESHOLDS.relative_to(REPO_ROOT)), "sha256": _sha256(THRESHOLDS)},
+        "thresholds": {
+            "path": str(source_of_truth.relative_to(REPO_ROOT))
+            if source_of_truth.is_relative_to(REPO_ROOT)
+            else str(source_of_truth),
+            "sha256": _sha256(source_of_truth),
+        },
         "fixtures": fixtures.manifest(),
         "environment": _environment(),
         "matrix": {"languages": list(LANGUAGES), "durations": list(DURATIONS)},
@@ -339,6 +348,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--reuse-fixtures", default=None, help="reuse fixtures from a previous run directory")
     parser.add_argument(
+        "--thresholds",
+        default=str(THRESHOLDS),
+        help="thresholds file to judge against (default: the Phase 15 registration)",
+    )
+    parser.add_argument(
         "--conditions",
         default="",
         help="comma-separated content conditions for en-US 30 s: single, noisy, multi_speaker, educational",
@@ -359,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
         out=Path(args.out),
         reuse_fixtures=Path(args.reuse_fixtures) if args.reuse_fixtures else None,
         conditions=tuple(part.strip() for part in args.conditions.split(",") if part.strip()),
+        thresholds_path=Path(args.thresholds) if args.thresholds else None,
     )
     print(json.dumps({key: summary[key] for key in ("run_id", "seconds", "measured", "blocked", "failed")}))
     return 0

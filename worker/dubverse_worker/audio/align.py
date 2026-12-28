@@ -66,9 +66,19 @@ class AlignOptions:
     """Tolerances. The defaults are the ones the evaluation reports against."""
 
     #: A mismatch smaller than this is inaudible and never worth touching the audio for.
-    tolerance_ratio: float = 0.08
+    #:
+    #: Phase 15 narrowed this from 8 % to 3 %: at 8 % the acceptance band was as wide as the stretch band
+    #: (`max_stretch` 1.08), so no clip could ever be stretched and every small overflow simply overran its
+    #: slot. The three bands are now distinct — accept to 3 %, stretch to 8 %, re-translate past 8 %.
+    tolerance_ratio: float = 0.03
     #: Hard bound on time-stretch; past this the line must be re-translated (see `stretch.MAX_RATE`).
-    max_stretch: float = 1.25
+    #:
+    #: Phase 15.10 lowered this from 1.25 to 1.08. A 25 % time-scale is audible on speech — it is the point
+    #: where WSOLA starts to sound metallic — and the reason it was ever reached was that lines were
+    #: synthesised at the voice's natural pace and then squashed into the slot. Generation now fits the slot
+    #: first (`production.synthesize`), so the planner's job is the residual, and anything past 8 % is
+    #: returned as a re-translation request instead of being smeared over the picture.
+    max_stretch: float = 1.08
     #: Silence that must remain between two sequential segments.
     min_gap_ms: float = 60.0
     #: Genuine simultaneous speech: keep it when the source overlapped by at least this much and the

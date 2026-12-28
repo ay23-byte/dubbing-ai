@@ -50,6 +50,7 @@ class SpeechRecognitionAdapter:
                 start_seconds=segment.start,
                 end_seconds=segment.end,
                 source_text=segment.text,
+                speaker=getattr(segment, "speaker", None),
             )
             for segment in report.result.segments
         ]

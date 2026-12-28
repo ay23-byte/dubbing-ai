@@ -128,6 +128,10 @@
     "watermark_false_positive_rate": {
       "max": 0.05,
       "source": "A detector that fires on everything proves nothing."
+    },
+    "video_duration_delta_seconds": {
+      "max": 0.1,
+      "source": "A dub may not change the programme length: one frame at 12 fps is 83 ms, so 100 ms is the smallest bound that still fails a wrong-length render."
     }
   }
 }

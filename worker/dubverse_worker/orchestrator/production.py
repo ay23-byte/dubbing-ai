@@ -258,6 +258,25 @@ def translate(context: StageContext) -> dict:
     }
 
 
+def _slot_ms(segment: dict) -> int:
+    """How long the source speaker took for this line, or 0 when the transcript carries no timing."""
+    try:
+        start, end = segment.get("start_ms"), segment.get("end_ms")
+        if start is None or end is None:
+            return 0
+        return max(0, int(round(float(end) - float(start))))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _clip_seconds(path) -> float:
+    """Duration of a rendered clip, read from the file rather than inferred from the text length."""
+    from ..media.extract import read_wav
+
+    samples, rate = read_wav(path)
+    return samples.size / rate if rate else 0.0
+
+
 def synthesize(context: StageContext) -> dict:
     """Speak every translated segment, one voice per speaker when the payload maps them.
 
@@ -265,6 +284,8 @@ def synthesize(context: StageContext) -> dict:
     `speaker_voices` (`{"SPK_2": "kokoro:am_eric"}`); a segment whose speaker has no mapping falls back to the
     job's `voice_id`, and the voice actually used is recorded per clip so the mapping can be audited.
     """
+    from ..tts.prosody import fit_to_slot
+
     adapter = _adapter(context, "tts")
     target = str(context.payload.get("target_language") or "")
     voice = str(context.payload.get("voice_id") or "default")
@@ -273,6 +294,27 @@ def synthesize(context: StageContext) -> dict:
     segments = list(context.output("translate").get("segments", []))
     if not segments:
         raise StageFailed("synthesize", "there is nothing to speak", code="NO_SEGMENTS")
+
+    # Phase 15.07: two speakers in the source must be two voices in the dub even when nobody filled in a
+    # `speaker_voices` map. Phase 14 built that map by hand in its evaluation harness, which meant the product
+    # path still spoke a two-voice programme with one voice — the defect the harness could not see because it
+    # was the harness that hid it. The assignment is deterministic (`tts.voices.assign_voices`), so a long
+    # programme keeps each speaker's voice across runs, projects and selective regeneration.
+    auto_assigned = False
+    if not speaker_voices:
+        discovered = sorted({str(row.get("speaker")) for row in segments if row.get("speaker")})
+        if len(discovered) > 1:
+            from ..tts.voices import UnsupportedLanguage, assign_voices
+
+            try:
+                assignments = assign_voices(discovered, target, seed=f"project:{context.project_id}")
+            except UnsupportedLanguage as error:
+                # One licensed voice for this language: keep it, and say so in the output rather than
+                # silently collapsing two speakers into something that looks deliberate.
+                context.logger("warn", "tts.speaker_voices.unavailable", {"reason": str(error)})
+            else:
+                speaker_voices = {label: assignment.voice_id for label, assignment in assignments.items()}
+                auto_assigned = True
     for position, segment in enumerate(segments):
         destination = context.work_dir / f"segment-{position:04d}.wav"
         # Speak the translated line. Before Phase 11 this passed `str(segment)` — the Python repr of a
@@ -289,8 +331,46 @@ def synthesize(context: StageContext) -> dict:
         adapter.synthesize(text, language=target, voice=segment_voice, destination=destination)
         if not destination.exists():
             raise StageFailed("synthesize", f"no audio was written for segment {position}", code="SYNTHESIS_EMPTY")
+
+        # Phase 15.09: duration-aware generation. A line that is spoken at the voice's natural pace and then
+        # time-stretched by 20% sounds wrong; the same line generated a little faster and stretched by 5%
+        # does not. The fit decision comes from `tts.prosody.fit_to_slot`, the same rule the voice engine
+        # has always used, and it is applied here because this stage (not the engine) owns the timeline.
+        refit = None
+        slot_ms = _slot_ms(segment)
+        if slot_ms:
+            duration_ms = int(round(_clip_seconds(destination) * 1000))
+            # Only a clear miss is worth a second render: two passes per line doubles synthesis cost, and a
+            # line within 12 % of its slot is comfortably handled by the planner's bounded stretch.
+            decision = fit_to_slot(duration_ms, slot_ms, 1.0, tolerance=0.12)
+            if decision.target_rate is not None:
+                adapter.synthesize(
+                    text,
+                    language=target,
+                    voice=segment_voice,
+                    destination=destination,
+                    rate=decision.target_rate,
+                )
+                refit = {
+                    "requested": True,
+                    "rate": decision.target_rate,
+                    "before_ms": duration_ms,
+                    "after_ms": int(round(_clip_seconds(destination) * 1000)),
+                    "reason": decision.action,
+                }
+            elif decision.overflow:
+                refit = {"requested": False, "rate": None, "before_ms": duration_ms, "overflow": True,
+                         "reason": decision.action}
         clips.append(
-            {"index": position, "path": str(destination), "voice": segment_voice, "speaker": speaker or None}
+            {
+                "index": position,
+                "path": str(destination),
+                "voice": segment_voice,
+                "speaker": speaker or None,
+                "slot_ms": slot_ms,
+                "rate": (refit or {}).get("rate") or 1.0,
+                "refit": refit,
+            }
         )
         context.report_progress(int(round(100.0 * (position + 1) / len(segments))))
     return {
@@ -298,6 +378,7 @@ def synthesize(context: StageContext) -> dict:
         "clips": clips,
         "voice": voice,
         "speaker_voices": speaker_voices,
+        "speaker_voices_auto_assigned": auto_assigned,
         "distinct_voices": sorted({clip["voice"] for clip in clips}),
     }
 

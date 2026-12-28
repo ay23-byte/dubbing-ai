@@ -30,8 +30,70 @@ from .fixtures import (
     write_json,
 )
 
-#: Languages the offline recogniser can actually decode. Everything else is `BLOCKED` for ASR.
+#: What each shipped recogniser can decode, and in which language it must be asked. PocketSphinx ships an
+#: en-US acoustic model only; the Whisper-class engines are multilingual, and `hi-Latn` is decoded as `hi`
+#: because the recording is Hindi speech and only the *reference* is romanised.
+ASR_LANGUAGE_SUPPORT: dict[str, dict[str, str]] = {
+    "pocketsphinx": {"en-US": "en"},
+    "faster_whisper": {"en-US": "en", "hi": "hi", "hi-Latn": "hi", "ja": "ja", "es": "es"},
+    "hosted_whisper": {"en-US": "en", "hi": "hi", "hi-Latn": "hi", "ja": "ja", "es": "es"},
+}
+
+#: Languages the offline recogniser can actually decode in this environment.
 ASR_LANGUAGES = {"en-US": "en"}
+
+
+def asr_language(language: str, *, provider: str | None = None) -> str | None:
+    """The language to ask the recogniser for, or `None` when it cannot decode this one.
+
+    Phase 11 hard-coded English here, which is why four of the five matrix languages were `BLOCKED` even
+    after Phase 13 shipped a multilingual recogniser. The table above is the honest version: what the
+    configured engine can actually do, not what the one engine of the day could do.
+    """
+    name = (provider or os.environ.get("ASR_PROVIDER") or "pocketsphinx").strip().lower()
+    table = ASR_LANGUAGE_SUPPORT.get(name, ASR_LANGUAGE_SUPPORT["pocketsphinx"])
+    return table.get(language)
+
+
+def asr_engine_label(*, provider: str | None = None) -> str:
+    """The engine string written into the evidence, from the configuration rather than from memory."""
+    name = (provider or os.environ.get("ASR_PROVIDER") or "pocketsphinx").strip().lower()
+    if name == "faster_whisper":
+        model = os.environ.get("FASTER_WHISPER_MODEL") or "small"
+        compute = os.environ.get("FASTER_WHISPER_COMPUTE_TYPE") or "int8"
+        return f"faster-whisper {model} ({compute})"
+    if name == "hosted_whisper":
+        model = os.environ.get("HOSTED_WHISPER_MODEL") or "whisper-1"
+        return f"hosted whisper {model}"
+    return "pocketsphinx en-US"
+
+
+def _rerecogniser() -> tuple[object, str, str | None]:
+    """The provider used to re-recognise the dub, and the label + fallback reason to record.
+
+    Phase 11's path constructed `PocketsphinxProvider()` directly, so a faster-whisper run still scored its
+    own synthesis with a recogniser the product no longer ships. The configured engine is used when it can
+    decode English; otherwise PocketSphinx is used and the fallback is written down instead of hidden.
+    """
+    name = (os.environ.get("ASR_PROVIDER") or "").strip().lower()
+    if name in {"faster_whisper", "hosted_whisper"}:
+        try:
+            from ..asr.registry import create_asr_provider
+            from ..config import load_config
+
+            provider = create_asr_provider(load_config(dict(os.environ)))
+            return provider, asr_engine_label(), None
+        except Exception as error:
+            from ..asr.providers.pocketsphinx_provider import PocketsphinxProvider
+
+            return (
+                PocketsphinxProvider(),
+                "pocketsphinx en-US",
+                f"the configured recogniser could not be constructed ({error}); PocketSphinx was used instead",
+            )
+    from ..asr.providers.pocketsphinx_provider import PocketsphinxProvider
+
+    return PocketsphinxProvider(), "pocketsphinx en-US", None
 #: Voices for languages Kokoro speaks directly; Hinglish is spoken with the English phonemiser because
 #: Kokoro has no hi-Latn voice, which is recorded in the case rather than hidden.
 TTS_LANGUAGE = {"en-US": "en-US", "hi": "hi", "hi-Latn": "en-US", "ja": "ja", "es": "es"}
@@ -208,7 +270,8 @@ def run_case(
 
     # ---------------------------------------------------------------- speech
     asr_output = None
-    if language in ASR_LANGUAGES:
+    asr_lang = asr_language(language)
+    if asr_lang is not None:
         def build_asr(output):
             return {
                 "segment_count": output.get("segment_count"),
@@ -222,9 +285,10 @@ def run_case(
     else:
         result.stages["asr"] = {
             "status": "BLOCKED",
+            "engine": asr_engine_label(),
             "reason": (
-                f"no recogniser for {language} is installed here: PocketSphinx ships en-US only and the "
-                "Whisper-class engines need weights and budget authorization (rule R7)"
+                f"the configured recogniser ({asr_engine_label()}) cannot decode {language}; set "
+                "ASR_PROVIDER=faster_whisper with its weights installed to run this cell"
             ),
         }
 
@@ -387,12 +451,18 @@ def _measure(
     if liked.get("status") == "OK":
         reference = audio_meta["reference_transcript"]
         hypothesis = " ".join(row["text"] for row in context.output("asr").get("segments", []))
+        scored_reference, scored_hypothesis, script_note = _score_in_common_script(
+            language, reference, hypothesis
+        )
         measured["asr"] = {
             "status": "MEASURED",
-            "engine": "pocketsphinx en-US",
-            **qa_metrics.lexical_scores(reference, hypothesis, language=language),
-            "preservation": qa_metrics.name_and_number_preservation(reference, hypothesis),
+            "engine": asr_engine_label(),
+            "language_requested": asr_language(language),
+            **qa_metrics.lexical_scores(scored_reference, scored_hypothesis, language=language),
+            "preservation": qa_metrics.name_and_number_preservation(scored_reference, scored_hypothesis),
         }
+        if script_note:
+            measured["asr"]["script_normalisation"] = script_note
         measured["asr"]["preservation"]["status"] = (
             "MEASURED"
             if measured["asr"]["preservation"]["numbers_in_reference"]
@@ -445,7 +515,6 @@ def _measure(
         if language in ASR_LANGUAGES:
             # Lexical accuracy of the *rendered* speech: decode the dub and compare to the script.
             from ..asr.providers.audio_io import read_samples
-            from ..asr.providers.pocketsphinx_provider import PocketsphinxProvider
             from ..asr.transcribe import transcribe_file
 
             joined = work_dir / "dub_only.wav"
@@ -468,15 +537,18 @@ def _measure(
                 clip_audio = resample(clip_audio, rate, 16000)
                 rate = 16000
             write_wav(joined, clip_audio, rate)
-            report = transcribe_file(joined, PocketsphinxProvider(), language="en")
+            recogniser, engine_label, fallback = _rerecogniser()
+            report = transcribe_file(joined, recogniser, language="en")
             script = " ".join(str(row.get("translated_text") or "") for row in segments)
             heard = report.result.text
             measured["synthesis"]["lexical"] = {
                 "status": "MEASURED",
-                "engine": "pocketsphinx en-US on the rendered dub",
+                "engine": f"{engine_label} on the rendered dub",
                 **qa_metrics.lexical_scores(script, heard, language="en"),
                 "preservation": qa_metrics.name_and_number_preservation(script, heard),
             }
+            if fallback:
+                measured["synthesis"]["lexical"]["fallback_reason"] = fallback
         else:
             measured["synthesis"]["lexical"] = {
                 "status": "BLOCKED",
@@ -498,6 +570,7 @@ def _measure(
             "stretched": sum(1 for row in align["placements"] if row.get("action") == "stretched"),
             "regenerate": len(align.get("regenerate", [])),
         }
+        measured["timing"] = qa_metrics.segment_timing(align["placements"])
     else:
         measured["alignment"] = {"status": result.stages.get("align", {}).get("status", "BLOCKED")}
 
@@ -539,6 +612,40 @@ def _measure(
         "status": "MEASURED",
         **qa_metrics.speaker_consistency(segments),
     }
+    # Phase 11 only asked whether the dub invented a label, which cannot fail when the classifier answers
+    # "one speaker" for a two-voice recording. This scores the attribution itself against the fixture's spans.
+    measured["speakers"] = qa_metrics.speaker_attribution(
+        segments, audio_meta.get("speaker_spans") or audio_meta.get("spoken_spans")
+    )
+    clips = context.output("synthesize").get("clips", []) if "synthesize" in context.outputs else []
+    labelled = [
+        (str(clip.get("speaker") or "SPK_1"), str(clip.get("voice") or "")) for clip in clips if clip.get("voice")
+    ]
+    voices = sorted({voice for _label, voice in labelled})
+    measured["speakers"]["labels_in_dub"] = sorted({label for label, _voice in labelled})
+    measured["speakers"]["voices_in_dub"] = voices
+    if labelled:
+        # One voice per speaker, checked per speaker rather than by counting distinct values: two labels sharing
+        # one voice is the Phase 11 defect, and one label using two voices is the long-form defect (15.12).
+        per_label: dict[str, dict[str, int]] = {}
+        for label, voice in labelled:
+            bucket = per_label.setdefault(label, {})
+            bucket[voice] = bucket.get(voice, 0) + 1
+        purity = sum(max(bucket.values()) / sum(bucket.values()) for bucket in per_label.values()) / len(per_label)
+        measured["speakers"]["voice_purity"] = round(purity, 4)
+        measured["speakers"]["voice_by_speaker"] = {
+            label: max(bucket, key=bucket.get) for label, bucket in per_label.items()
+        }
+    else:
+        measured["speakers"]["voice_purity"] = None
+
+    # "Invented" is relative: a second label in a two-voice programme is correct, a second label in a
+    # single-voice one is a hallucination. The fixture says how many speakers there really are.
+    reference_counts = measured["speakers"].get("reference_speakers")
+    expected = len(reference_counts) if reference_counts else int(audio_meta.get("source_speakers") or 1)
+    detected = len(measured["speakers"]["labels_in_dub"]) or 1
+    measured["speakers"]["invented_speakers"] = max(0, detected - expected)
+    measured["speakers"]["expected_speakers"] = expected
 
     elapsed = sum(
         float(entry.get("seconds") or 0.0) for entry in result.stages.values() if isinstance(entry, dict)
@@ -553,6 +660,25 @@ def _measure(
         "dubbed_minutes": round(sourced, 3),
     }
     return measured
+
+
+def _score_in_common_script(language: str, reference: str, hypothesis: str) -> tuple[str, str, str | None]:
+    """Put a reference and a hypothesis in one script before scoring them.
+
+    `hi-Latn` is romanised Hindi, but the recogniser is asked for `hi` and answers in Devanagari — the same
+    words in a different script. Scoring one against the other without converting first reports a total
+    failure that says nothing about the audio, so the hypothesis is transliterated and the case records that
+    it was. Every other language is scored as produced.
+    """
+    if language != "hi-Latn":
+        return reference, hypothesis, None
+    try:
+        from ..mt.transliterate import to_hinglish
+
+        converted = to_hinglish(hypothesis)
+    except Exception as error:
+        return reference, hypothesis, f"transliteration unavailable ({error}); scored as produced"
+    return reference, converted, "hypothesis transliterated Devanagari to Latin before scoring"
 
 
 def _translation_engine(context: StageContext) -> str:
@@ -607,6 +733,14 @@ def evaluate(result: CaseResult, thresholds: dict) -> dict:
     verdicts: dict = {}
     limits = thresholds["metrics"]
     for name, limit in limits.items():
+        limit = resolve_limit(limit, result.language)
+        if name == "real_time_factor_ja" and result.language != "ja":
+            verdicts[name] = {
+                "verdict": "NOT_APPLICABLE",
+                "threshold": limit,
+                "reason": "the Japanese real-time factor is only meaningful on a Japanese case",
+            }
+            continue
         value = _metric_value(result.metrics, name)
         if value is None:
             preservation = result.metrics.get("asr", {}).get("preservation", {})
@@ -634,6 +768,29 @@ def evaluate(result: CaseResult, thresholds: dict) -> dict:
         else "PASS"
     )
     return verdicts
+
+
+def resolve_limit(limit: dict, language: str) -> dict:
+    """Pick the threshold that applies to this language, keeping the rationale attached.
+
+    The brief asks for language-appropriate thresholds; a single English ceiling would either pass a bad
+    Japanese transcript or fail a good Hindi one. The per-language value replaces the generic one and the
+    `language` key records which branch was used, so a verdict can always be traced back to a number.
+    """
+    by_language = (limit or {}).get("by_language")
+    if not by_language:
+        return limit
+    key = language if language in by_language else language.split("-")[0]
+    if key not in by_language:
+        return limit
+    resolved = {k: v for k, v in limit.items() if k != "by_language"}
+    value = by_language[key]
+    if "max" in resolved or set(resolved) <= {"source", "language"}:
+        resolved["max"] = value
+    else:
+        resolved["min"] = value
+    resolved["language"] = key
+    return resolved
 
 
 def _blocked_reason(metrics: dict, name: str) -> str:
@@ -669,6 +826,14 @@ def _metric_value(metrics: dict, name: str):
         "clipped_samples": ("audio", "clipped_samples"),
         "video_duration_delta_seconds": ("render", "container_duration", "seconds"),
         "real_time_factor": ("operation", "real_time_factor"),
+        "real_time_factor_ja": ("operation", "real_time_factor"),
+        "segment_duration_error_ms_median": ("timing", "duration_error_ms_median"),
+        "segment_duration_error_ms_p95": ("timing", "duration_error_ms_p95"),
+        "worst_stretch_ratio": ("timing", "worst_stretch_ratio"),
+        "stretched_beyond_bound": ("timing", "stretched_beyond_bound"),
+        "speaker_attribution_accuracy": ("speakers", "accuracy"),
+        "invented_speakers": ("speakers", "invented_speakers"),
+        "voice_purity": ("speakers", "voice_purity"),
     }
     path = paths.get(name)
     if not path:

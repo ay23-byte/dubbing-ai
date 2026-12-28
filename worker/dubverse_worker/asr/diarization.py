@@ -165,6 +165,177 @@ def window_features(
     return windows, skipped
 
 
+# ---------------------------------------------------------------- pitch
+
+#: Pitch estimation parameters. A voice's fundamental is the single most discriminative cue this
+#: repository can compute without a speaker-embedding model, and it is the cue the Phase 11/15 fixtures
+#: make separable (a male LibriVox reader at ~90 Hz against a ~200 Hz synthetic voice).
+F0_FRAME_SECONDS = 0.040
+F0_HOP_SECONDS = 0.020
+F0_MIN_HZ = 60.0
+F0_MAX_HZ = 320.0
+#: Autocorrelation below this is unvoiced (or noise); including those frames drags the median around.
+F0_VOICED_THRESHOLD = 0.45
+#: A cluster smaller than this share of windows is an octave error, not a second speaker.
+MIN_CLUSTER_SHARE = 0.15
+#: Two clusters are different speakers when their fundamentals differ by at least this ratio...
+MIN_PITCH_RATIO = 1.15
+#: ...and their spectral envelopes differ by at least this much (mean MFCC vector distance).
+MIN_TIMBRE_DISTANCE = 3.0
+#: The MFCC fallback must beat this silhouette before it is allowed to claim a second speaker.
+FALLBACK_MIN_SILHOUETTE = 0.20
+
+
+def fundamental_contour(samples: np.ndarray, sample_rate: int) -> np.ndarray:
+    """Per-frame fundamental frequency estimate, voiced frames only (autocorrelation method).
+
+    The *first* strong peak is taken rather than the strongest one: a strong second harmonic is the usual
+    cause of octave errors, and reporting a 200 Hz voice as 400 Hz would manufacture a speaker.
+    """
+    frame = int(sample_rate * F0_FRAME_SECONDS)
+    hop = int(sample_rate * F0_HOP_SECONDS)
+    low = max(2, int(sample_rate / F0_MAX_HZ))
+    high = min(frame - 1, int(sample_rate / F0_MIN_HZ))
+    if samples.size < frame or high <= low:
+        return np.zeros(0, dtype=np.float64)
+
+    values: list[float] = []
+    for start in range(0, samples.size - frame + 1, hop):
+        window = samples[start : start + frame].astype(np.float64)
+        window = window - window.mean()
+        energy = float(np.dot(window, window))
+        if energy <= 1e-8:
+            continue
+        correlation = np.correlate(window, window, mode="full")[frame - 1 :]
+        if correlation[0] <= 0:
+            continue
+        correlation = correlation / correlation[0]
+        segment = correlation[low:high]
+        if segment.size == 0:
+            continue
+        # First local maximum above the voicing threshold, not the global maximum.
+        chosen = None
+        for index in range(1, segment.size - 1):
+            peak = segment[index]
+            if peak >= F0_VOICED_THRESHOLD and peak >= segment[index - 1] and peak >= segment[index + 1]:
+                chosen = index + low
+                break
+        if chosen is None:
+            continue
+        # Sub-harmonic check: a voice whose second harmonic is louder than its fundamental peaks at twice the
+        # true frequency. If the correlation at two or three times that lag is nearly as strong, the voice is
+        # lower than it first appeared and the longer period is the fundamental.
+        reference = correlation[chosen]
+        for factor in (3, 2):
+            candidate = chosen * factor
+            if candidate < correlation.size and correlation[candidate] >= 0.85 * reference:
+                chosen = candidate
+                break
+        values.append(sample_rate / chosen)
+    return np.array(values, dtype=np.float64)
+
+
+def pitch_windows(
+    segments: list[AsrSegment], samples: np.ndarray, sample_rate: int
+) -> list[tuple[int, float, float, float, np.ndarray]]:
+    """(segment index, start, end, median F0, mean MFCC) per window that carries a usable voice."""
+    rows: list[tuple[int, float, float, float, np.ndarray]] = []
+    for index, segment in enumerate(segments):
+        cursor = max(0.0, segment.start)
+        end_limit = max(cursor, segment.end)
+        while cursor < end_limit - 1e-6:
+            window_end = min(cursor + WINDOW_SECONDS, end_limit)
+            if window_end - cursor >= MIN_WINDOW_SECONDS:
+                chunk = samples[int(cursor * sample_rate) : int(window_end * sample_rate)]
+                contour = fundamental_contour(chunk, sample_rate)
+                frames = mfcc(chunk, sample_rate)
+                if contour.size >= 5 and frames.shape[0] >= 5:
+                    rows.append((index, cursor, window_end, float(np.median(contour)), frames.mean(axis=0)))
+            if window_end >= end_limit - 1e-6:
+                break
+            cursor += WINDOW_HOP_SECONDS
+    return rows
+
+
+def _kmeans_1d(values: np.ndarray, k: int, *, iterations: int = 60) -> tuple[np.ndarray, np.ndarray]:
+    """Deterministic 1-D k-means, initialised at quantiles rather than at random."""
+    centres = np.quantile(values, np.linspace(0.2, 0.8, k))
+    labels = np.zeros(values.size, dtype=int)
+    for _ in range(iterations):
+        labels = np.argmin(np.abs(values[:, None] - centres[None, :]), axis=1)
+        updated = np.array(
+            [values[labels == index].mean() if (labels == index).any() else centres[index] for index in range(k)]
+        )
+        if np.allclose(updated, centres):
+            break
+        centres = updated
+    return labels, centres
+
+
+def pitch_split(
+    values: np.ndarray, timbres: np.ndarray, *, max_speakers: int = MAX_CLUSTERS
+) -> tuple[np.ndarray, dict]:
+    """Split windows by fundamental, then prove the groups differ in timbre too.
+
+    The rule is deliberately conservative, because inventing a speaker is worse than missing one: a cluster
+    must hold at least 15 % of the windows, the two groups' fundamentals must differ by 15 %, and their
+    mean spectral envelopes must be at least 3 MFCC units apart. A single voice with a wide pitch range
+    fails the last check, which is what makes this usable on expressive reading (and on the Phase 15
+    fixture, where an octave error would otherwise look like a second person).
+    """
+    labels = np.zeros(values.size, dtype=int)
+    record: dict = {"splits": [], "method": "pitch-clustered"}
+    if values.size < MIN_SEGMENTS_FOR_CLUSTERING + 1:
+        record["method"] = "pitch-insufficient"
+        return labels, record
+
+    threshold = MIN_CLUSTER_SHARE * values.size
+    pending = [(np.ones(values.size, dtype=bool), 0)]
+    next_label = 1
+    while pending and next_label < max_speakers:
+        mask, label = pending.pop(0)
+        subset = values[mask]
+        if subset.size < 2 * threshold:
+            continue
+        candidate_labels, centres = _kmeans_1d(subset, 2)
+        sizes = [int(np.sum(candidate_labels == index)) for index in range(2)]
+        if min(sizes) < threshold:
+            record["splits"].append({"label": label, "rejected": "cluster too small", "sizes": sizes})
+            continue
+        ratio = float(max(centres) / max(min(centres), 1e-6))
+        subset_timbres = timbres[mask]
+        envelope = [
+            subset_timbres[candidate_labels == index].mean(axis=0) for index in range(2)
+        ]
+        distance = float(np.linalg.norm(envelope[0] - envelope[1]))
+        if ratio < MIN_PITCH_RATIO or distance < MIN_TIMBRE_DISTANCE:
+            record["splits"].append(
+                {
+                    "label": label,
+                    "rejected": "not two voices",
+                    "pitch_ratio": round(ratio, 3),
+                    "timbre": round(distance, 2),
+                }
+            )
+            continue
+        indices = np.flatnonzero(mask)
+        labels[indices[candidate_labels == 1]] = next_label
+        record["splits"].append(
+            {
+                "label": label,
+                "new_label": next_label,
+                "centres_hz": [round(float(np.exp(np.log(c))), 1) for c in centres],
+                "pitch_ratio": round(ratio, 3),
+                "timbre": round(distance, 2),
+            }
+        )
+        pending.append((mask & (candidate_labels == 0), label))
+        pending.append((mask & (candidate_labels == 1), next_label))
+        next_label += 1
+    record["speakers"] = next_label
+    return labels, record
+
+
 # ---------------------------------------------------------------- clustering
 
 
@@ -232,77 +403,32 @@ def _labels_by_first_appearance(labels: np.ndarray) -> list[str]:
     return [f"SPK_{order.index(label) + 1}" for label in labels]
 
 
-def diarize_segments(
+def _labelled_segments(
     segments: list[AsrSegment],
-    samples: np.ndarray,
-    sample_rate: int,
-    *,
-    max_speakers: int = MAX_CLUSTERS,
-    known_speakers: int | None = None,
-) -> DiarizationResult:
-    """Assign `SPK_n` labels by unsupervised clustering of windowed MFCC statistics."""
-    windows, skipped = window_features(segments, samples, sample_rate)
-    if len(windows) < MIN_SEGMENTS_FOR_CLUSTERING + 1:
-        return DiarizationResult(
-            segments=tuple(segments),
-            speakers=1,
-            method="passthrough",
-            cluster_scores=(),
-        )
-
-    matrix = np.array([window[3] for window in windows])
-    matrix = (matrix - matrix.mean(axis=0)) / (matrix.std(axis=0) + 1e-9)
-
-    upper = min(max_speakers, len(windows) - 1, len(set(range(len(windows)))))
-    candidates = [known_speakers] if known_speakers else list(range(2, upper + 1))
-    candidates = [k for k in candidates if k is not None and 2 <= k <= upper]
-    if not candidates:
-        return DiarizationResult(segments=tuple(segments), speakers=1, method="passthrough")
-
-    best: tuple[float, int, np.ndarray] | None = None
-    scores: list[float] = []
-    for k in candidates:
-        labels, _inertia = _kmeans(matrix, k)
-        score = _silhouette(matrix, labels)
-        scores.append(score)
-        if best is None or score > best[0]:
-            best = (score, k, labels)
-
-    assert best is not None
-    score, k, window_labels = best
-
-    # Overlapping clusters mean the audio does not separate: one speaker is the honest answer.
-    if score < 0.12:
-        return DiarizationResult(
-            segments=tuple(segments),
-            speakers=1,
-            method="clustered-rejected",
-            cluster_scores=tuple(scores),
-        )
-
-    # Vote each segment's windows, then rename clusters by first appearance so labels are stable.
+    window_index: list[int],
+    window_labels: np.ndarray,
+) -> tuple[list[AsrSegment], int]:
+    """Vote each segment's windows into a label, fill the gaps, and rename by first appearance."""
     per_segment: dict[int, list[int]] = {}
-    for (segment_index, _start, _end, _features), label in zip(windows, window_labels, strict=True):
-        per_segment.setdefault(segment_index, []).append(int(label))
+    for segment_index, label in zip(window_index, window_labels, strict=True):
+        per_segment.setdefault(int(segment_index), []).append(int(label))
 
-    raw_labels: list[int | None] = []
+    raw: list[int | None] = []
     for index in range(len(segments)):
         votes = per_segment.get(index)
         if not votes:
-            raw_labels.append(None)
+            raw.append(None)
             continue
         counts: dict[int, int] = {}
         for label in votes:
             counts[label] = counts.get(label, 0) + 1
-        raw_labels.append(max(counts, key=counts.get))
+        raw.append(max(counts, key=counts.get))
 
-    # Fill gaps with the nearest labelled segment (a 0.1 s fragment belongs to its neighbour's speaker).
-    filled = list(raw_labels)
+    filled = list(raw)
     for index, label in enumerate(filled):
         if label is None:
             for distance in range(1, len(filled) + 1):
-                before = index - distance
-                after = index + distance
+                before, after = index - distance, index + distance
                 if before >= 0 and filled[before] is not None:
                     filled[index] = filled[before]
                     break
@@ -330,10 +456,94 @@ def diarize_segments(
                 speaker=speaker,
             )
         )
+    return labelled, len(order)
 
+
+def diarize_segments(
+    segments: list[AsrSegment],
+    samples: np.ndarray,
+    sample_rate: int,
+    *,
+    max_speakers: int = MAX_CLUSTERS,
+    known_speakers: int | None = None,
+) -> DiarizationResult:
+    """Assign `SPK_n` labels, by fundamental frequency first and MFCC clustering second.
+
+    Phase 15.07 replaced the clustering as the *first* path, because it was the wrong first question: it
+    asked "does this feature matrix separate into two clouds?", and on the Phase 15 multi-speaker fixture it
+    answered "no" and labelled a two-voice recording `SPK_1`. Pitch is a stronger and more honest cue — it
+    is what a human hears as "a different person" — so the pitch path runs first and the clustering remains
+    as the fallback for material where pitch cannot be estimated (noise, whispering, strong music).
+    """
+    if known_speakers is not None and known_speakers < 2:
+        return DiarizationResult(segments=tuple(segments), speakers=1, method="passthrough")
+
+    pitch_rows = pitch_windows(segments, samples, sample_rate)
+    if len(pitch_rows) >= MIN_SEGMENTS_FOR_CLUSTERING + 1:
+        values = np.log(np.array([row[3] for row in pitch_rows], dtype=np.float64))
+        timbres = np.array([row[4] for row in pitch_rows], dtype=np.float64)
+        labels, record = pitch_split(values, timbres, max_speakers=max_speakers)
+        if record.get("speakers", 1) >= 2:
+            labelled, count = _labelled_segments(segments, [row[0] for row in pitch_rows], labels)
+            if count >= 2:
+                record["labelled_speakers"] = count
+                return DiarizationResult(
+                    segments=tuple(labelled),
+                    speakers=count,
+                    method="pitch-clustered",
+                    cluster_scores=(),
+                )
+            record["note"] = "windows separated but every segment voted the same label"
+    else:
+        record = {"method": "pitch-insufficient", "splitters": 0}
+
+    # ---- fallback: the Phase 11 MFCC silhouette clustering -----------------
+    windows, _skipped = window_features(segments, samples, sample_rate)
+    if len(windows) < MIN_SEGMENTS_FOR_CLUSTERING + 1:
+        return DiarizationResult(segments=tuple(segments), speakers=1, method="passthrough")
+
+    matrix = np.array([window[3] for window in windows])
+    matrix = (matrix - matrix.mean(axis=0)) / (matrix.std(axis=0) + 1e-9)
+
+    upper = min(max_speakers, len(windows) - 1)
+    candidates = [known_speakers] if known_speakers else list(range(2, upper + 1))
+    candidates = [k for k in candidates if k is not None and 2 <= k <= upper]
+    if not candidates:
+        return DiarizationResult(segments=tuple(segments), speakers=1, method="passthrough")
+
+    best: tuple[float, int, np.ndarray] | None = None
+    scores: list[float] = []
+    for k in candidates:
+        candidate_labels, _inertia = _kmeans(matrix, k)
+        score = _silhouette(matrix, candidate_labels)
+        scores.append(score)
+        smallest = int(min(np.bincount(candidate_labels, minlength=k)))
+        if smallest < MIN_CLUSTER_SHARE * len(windows):
+            # A cloud of two dozen windows and one straggler is a framing artefact, not a person.
+            continue
+        if best is None or score > best[0]:
+            best = (score, k, candidate_labels)
+
+    if best is None:
+        return DiarizationResult(
+            segments=tuple(segments), speakers=1, method="clustered-rejected", cluster_scores=tuple(scores)
+        )
+    score, _k, window_labels = best
+    # The fallback has to be *more* convincing than the pitch path, not less: it cannot see a voice, only a
+    # cloud. Phase 15 raised this from 0.12 to 0.20 after the single-speaker fixture was split in two by a
+    # k = 3 solution whose third cluster was six windows of the same reader.
+    if score < FALLBACK_MIN_SILHOUETTE:
+        return DiarizationResult(
+            segments=tuple(segments),
+            speakers=1,
+            method="clustered-rejected",
+            cluster_scores=tuple(scores),
+        )
+
+    labelled, count = _labelled_segments(segments, [window[0] for window in windows], window_labels)
     return DiarizationResult(
         segments=tuple(labelled),
-        speakers=len(order),
+        speakers=count,
         method="clustered-mfcc",
         cluster_scores=tuple(scores),
     )
