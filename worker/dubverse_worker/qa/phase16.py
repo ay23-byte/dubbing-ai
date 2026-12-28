@@ -1169,8 +1169,14 @@ def main(argv: list[str] | None = None) -> int:
         wanted = {item.strip() for item in args.scenarios.split(",") if item.strip()}
         chosen = [row for row in SCENARIOS if not wanted or row["id"] in wanted]
         rows = [run_scenario(row, args.out) for row in chosen]
+        # A later invocation may re-run a subset (a probe repaired after the run). Its results replace those
+        # scenario ids and leave the rest of the file alone: the record is the union, not the last subset.
+        previous = _load(args.out / "SCENARIOS.json", key="scenarios") or []
+        merged = {row["id"]: row for row in previous}
+        merged.update({row["id"]: row for row in rows})
+        ordered = [merged[key] for key in sorted(merged)]
         (args.out / "SCENARIOS.json").write_text(
-            json.dumps({"generated_at": _now(), "scenarios": rows}, indent=2) + "\n", encoding="utf-8"
+            json.dumps({"generated_at": _now(), "scenarios": ordered}, indent=2) + "\n", encoding="utf-8"
         )
         for row in rows:
             print(f"{row['id']} {row['name'][:44]:<46} {row['status']}")
