@@ -150,10 +150,12 @@ def test_every_scenario_has_an_id_a_probe_and_an_evidence_level():
     ids = [scenario["id"] for scenario in phase16.SCENARIOS]
     assert ids == [f"16.{index:02d}" for index in range(1, 26)]
     for scenario in phase16.SCENARIOS:
-        assert scenario["probe"]["kind"] in {"pytest", "vitest", "acceptance", "blocked"}
+        assert scenario["probe"]["kind"] in {"pytest", "vitest", "acceptance", "rlimit", "blocked"}
         assert scenario["evidence_level"] in {"end-to-end", "integration", "unit", "blocked"}
         if scenario["probe"]["kind"] == "blocked":
             assert len(scenario["probe"]["reason"]) > 40, scenario["id"]
+        if scenario["probe"]["kind"] == "acceptance":
+            assert scenario["evidence_level"] == "end-to-end", scenario["id"]
 
 
 def test_scenario_probe_paths_exist():
@@ -178,3 +180,26 @@ def test_srt_cue_parsing_reads_starts_in_seconds():
 def test_a_timeout_is_bounded_even_for_a_thirty_minute_cell():
     assert phase16.cell_timeout_seconds({"duration_seconds": 30}) >= 300.0
     assert phase16.cell_timeout_seconds({"duration_seconds": 1800}) < 1800 * 20
+
+
+def test_the_fast_and_slow_scenarios_run_at_a_recorded_rate_rather_than_being_blocked():
+    probes = {scenario["id"]: scenario["probe"] for scenario in phase16.SCENARIOS}
+    fast = probes["16.05"]
+    slow = probes["16.06"]
+    assert fast["kind"] == "acceptance" and fast["fixture"]["rate"] > 1.05
+    assert slow["kind"] == "acceptance" and slow["fixture"]["rate"] < 0.95
+    # The synthesiser clamps outside this range, so asking for more would record a rate the audio does not have.
+    for probe in (fast, slow):
+        assert 0.85 <= probe["fixture"]["rate"] <= 1.35
+
+
+def test_the_music_scenario_declares_a_generated_bed_and_a_level():
+    probe = {scenario["id"]: scenario["probe"] for scenario in phase16.SCENARIOS}["16.08"]
+    assert probe["kind"] == "acceptance"
+    assert probe["fixture"]["music_db"] < 0
+
+
+def test_the_exhaustion_scenario_imposes_a_real_limit_and_expects_recovery():
+    probe = {scenario["id"]: scenario["probe"] for scenario in phase16.SCENARIOS}["16.25"]
+    assert probe["kind"] == "rlimit"
+    assert 200 <= probe["address_space_mb"] <= 2500

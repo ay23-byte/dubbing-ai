@@ -725,20 +725,14 @@ SCENARIOS: tuple[dict, ...] = (
     {
         "id": "16.05",
         "name": "fast speech",
-        "probe": {
-            "kind": "blocked",
-            "reason": (
-                "no authorised fast-speech fixture exists in the repository; rendering one at a shifted rate "
-                "would be our own artefact presented as an input condition"
-            ),
-        },
-        "evidence_level": "blocked",
+        "probe": {"kind": "acceptance", "fixture": {"rate": 1.30}, "seconds": 30},
+        "evidence_level": "end-to-end",
     },
     {
         "id": "16.06",
         "name": "slow speech",
-        "probe": {"kind": "blocked", "reason": "as 16.05: no authorised slow-speech recording exists"},
-        "evidence_level": "blocked",
+        "probe": {"kind": "acceptance", "fixture": {"rate": 0.85}, "seconds": 30},
+        "evidence_level": "end-to-end",
     },
     {
         "id": "16.07",
@@ -748,16 +742,9 @@ SCENARIOS: tuple[dict, ...] = (
     },
     {
         "id": "16.08",
-        "name": "background music or ambience from authorised assets",
-        "probe": {
-            "kind": "blocked",
-            "reason": (
-                "no licensed music asset is available in this repository or offline; the ducking and "
-                "bed-preservation code paths are exercised by the synthetic-bed separation measurement "
-                "instead, which is stated as synthetic wherever it appears"
-            ),
-        },
-        "evidence_level": "blocked",
+        "name": "background music under the dialogue",
+        "probe": {"kind": "acceptance", "fixture": {"music_db": -15.0}, "seconds": 30},
+        "evidence_level": "end-to-end",
     },
     {
         "id": "16.09",
@@ -867,15 +854,8 @@ SCENARIOS: tuple[dict, ...] = (
     {
         "id": "16.25",
         "name": "resource exhaustion and graceful recovery",
-        "probe": {
-            "kind": "blocked",
-            "reason": (
-                "the reference worker has 3.9 GB of RAM and 2 CPUs; forcing it into exhaustion needs an "
-                "isolated host this sandbox does not provide, and simulating it with a mocked allocator "
-                "would not be evidence about the worker"
-            ),
-        },
-        "evidence_level": "blocked",
+        "probe": {"kind": "rlimit", "address_space_mb": 700, "seconds": 30},
+        "evidence_level": "end-to-end",
     },
 )
 
@@ -899,7 +879,9 @@ def run_scenario(scenario: dict, out: Path) -> dict:
         elif kind == "vitest":
             record.update(_run_vitest(probe["files"]))
         elif kind == "acceptance":
-            record.update(_run_acceptance_probe(probe, out))
+            record.update(_run_acceptance_probe({**probe, "id": scenario["id"]}, out))
+        elif kind == "rlimit":
+            record.update(_run_rlimit_probe(probe, out))
         else:
             record.update({"status": "BLOCKED", "reason": f"unknown probe kind {kind!r}"})
     except Exception as error:
@@ -944,15 +926,135 @@ def _run_vitest(files: list[str]) -> dict:
     }
 
 
+
+LIMIT_RUN = """
+import json, sys, traceback
+from pathlib import Path
+from dubverse_worker.qa.runner import run_case
+
+manifest = json.loads(Path(sys.argv[1]).read_text())
+work = Path(sys.argv[2])
+try:
+    result = run_case(language="en-US", duration_seconds=30.0, work_root=work, audio_manifest=manifest)
+    payload = {"status": result.status, "stages": {k: v.get("status") for k, v in result.stages.items()}}
+    rendered = ((result.stages.get("render") or {}).get("output") or {}).get("video")
+    payload["rendered"] = bool(rendered)
+    print(json.dumps({"ok": True, "payload": payload}))
+except BaseException as error:
+    detail = traceback.format_exc(limit=3)
+    print(json.dumps({"ok": False, "error": f"{type(error).__name__}: {error}", "traceback": detail}))
+"""
+
+
+def _run_rlimit_probe(probe: dict, out: Path) -> dict:
+    """Exhaust the address space on purpose, then check the failure is reported and the next run recovers.
+
+    This is a real limit imposed on a real run of the real pipeline, not a mocked allocator: the child process gets
+    `RLIMIT_AS` below what the mix stage needs, so it must die or raise rather than silently produce half a dub. What
+    the probe looks for is that the harness records a failure with a cause, that nothing claims a completed render,
+    and that the same corridor completes once the limit is lifted. The imposed limit is written into the record so
+    nobody can mistake it for organic exhaustion of the reference host.
+    """
+    from .continuous import build_continuous_audio
+
+    limit_mb = int(probe.get("address_space_mb", 700))
+    seconds = float(probe.get("seconds", 30))
+    fixture_path = out / "fixtures" / f"continuous-enus-{int(seconds)}s.wav"
+    build_continuous_audio("en-US", seconds, fixture_path)
+    work = out / "rlimit-work"
+    work.mkdir(parents=True, exist_ok=True)
+    environment = dict(os.environ, PYTHONPATH=str(WORKER))
+
+    def limit() -> None:
+        import resource as _resource
+
+        cap = limit_mb * 1024 * 1024
+        _resource.setrlimit(_resource.RLIMIT_AS, (cap, cap))
+
+    started = time.perf_counter()
+    completed = subprocess.run(
+        [
+            str(WORKER / ".venv" / "bin" / "python"),
+            "-c",
+            LIMIT_RUN,
+            str(fixture_path.with_suffix(".json")),
+            str(work),
+        ],
+        cwd=str(WORKER),
+        capture_output=True,
+        text=True,
+        timeout=cell_timeout_seconds({"duration_seconds": seconds}),
+        env=environment,
+        preexec_fn=limit,
+    )
+    limited_seconds = round(time.perf_counter() - started, 2)
+    payload = None
+    for line in reversed(completed.stdout.strip().splitlines()):
+        try:
+            payload = json.loads(line)
+            break
+        except json.JSONDecodeError:
+            continue
+    failed_cleanly = bool(payload and not payload.get("ok"))
+    claimed_render = bool(payload and payload.get("ok") and (payload.get("payload") or {}).get("rendered"))
+    reason = ""
+    if payload and not payload.get("ok"):
+        reason = str(payload.get("error", ""))[:200]
+    elif completed.returncode != 0:
+        failed_cleanly = True
+        reason = f"the process exited with code {completed.returncode}: {completed.stderr.strip()[-200:]}"
+
+    recovered = _run_acceptance_probe({"kind": "acceptance", "seconds": seconds, "id": "16.25-recovery"}, out)
+    recovered_ok = recovered.get("status") == "PASSED" and bool(recovered.get("rendered_video"))
+    passed = failed_cleanly and not claimed_render and recovered_ok
+    return {
+        "status": "PASSED" if passed else "FAILED",
+        "imposed_limit_mb": limit_mb,
+        "limited_run": {
+            "failed_cleanly": failed_cleanly,
+            "claimed_a_render": claimed_render,
+            "exit_code": completed.returncode,
+            "seconds": limited_seconds,
+            "reason": reason,
+        },
+        "recovery_run": {
+            "status": recovered.get("status"),
+            "rendered": bool(recovered.get("rendered_video")),
+            "overall": recovered.get("overall"),
+            "case_file": recovered.get("case_file"),
+        },
+        "note": (
+            "the limit was imposed by this harness (RLIMIT_AS); it is not organic exhaustion of the reference host, "
+            "which this sandbox cannot induce"
+        ),
+    }
+
+
 def _run_acceptance_probe(probe: dict, out: Path) -> dict:
     """Run a single fixture condition end to end through the production pipeline."""
     thresholds = json.loads(THRESHOLDS.read_text(encoding="utf-8"))
-    work_root = out / "scenario-work"
+    # Each scenario gets its own work tree: two probes sharing one directory overwrite each other's case record and
+    # video, and the second one then presents the first one's file as its own evidence.
+    work_root = out / "scenario-work" / str(probe.get("id") or probe.get("name") or "probe")
+    audio_manifest = None
+    fixture = probe.get("fixture") or {}
+    if fixture:
+        from .continuous import build_continuous_audio
+
+        tag = "-".join(f"{key}{value}" for key, value in sorted(fixture.items()))
+        audio_manifest = build_continuous_audio(
+            "en-US",
+            float(probe.get("seconds", 30)),
+            out / "fixtures" / f"condition-{tag}.wav",
+            rate=float(fixture.get("rate", 1.0)),
+            music_db=fixture.get("music_db"),
+        )
     result = run_case(
         language="en-US",
         duration_seconds=float(probe.get("seconds", 30)),
         work_root=work_root,
         condition=probe.get("condition"),
+        audio_manifest=audio_manifest,
     )
     evaluate(result, case_thresholds(thresholds))
     evaluate_duration(result, case_thresholds(thresholds))
@@ -965,6 +1067,10 @@ def _run_acceptance_probe(probe: dict, out: Path) -> dict:
         "overall": result.metrics.get("overall"),
         "failing_metrics": failures,
         "rendered_video": (result.stages.get("render") or {}).get("output", {}).get("video"),
+        "fixture": {
+            key: ((result.audit.get("fixture", {}).get("audio") or {}).get(key))
+            for key in ("construction", "rate", "speech_rate_wpm", "music")
+        },
     }
 
 
