@@ -36,6 +36,13 @@ Two consequences follow directly, and neither can be engineered around without f
    recogniser, so WER/CER on those languages has no measurement behind it — the Phase 11 `BLOCKED` verdicts for those
    languages stand, and Phase 16 did not inherit them as coverage.
 
+One clarification, because the blocker above could be read as a claim about the product rather than about this host:
+the CI workflow converts and pins the OPUS-MT checkpoints and runs seven directions through the production image, and
+that check passes on this branch. The product translates; **this acceptance host cannot**, because the checkpoints are
+downloaded at build time on a networked runner and are not present here. Phase 16 does not recycle CI's numbers as its
+own evidence — that is the same rule it applies to Phase 11's and Phase 15's results — so the cross-language cells stay
+BLOCKED and their quality gate stays unmeasured until the matrix can be executed where the checkpoints live.
+
 ## 2. The 25-cell matrix
 
 Every cell is written down in `MATRIX.json` with its source language (the language the fixture is spoken in) and its
