@@ -160,6 +160,7 @@ def run_case(
     keep_media: bool = True,
     condition: str | None = None,
     target_language: str | None = None,
+    audio_manifest: dict | None = None,
 ) -> CaseResult:
     """Run one acceptance case end to end.
 
@@ -181,7 +182,16 @@ def run_case(
 
     source_wav = work_dir / "source.wav"
     source_video = work_dir / "source.mp4"
-    if condition:
+    if audio_manifest is not None:
+        # Phase 16: a caller may supply the fixture it has already built and checksummed — a continuous,
+        # non-repeating recording, for instance — instead of the tiled excerpt this harness builds by default.
+        # The manifest is recorded as given, so the case file says exactly what was spoken and where it came from.
+        import shutil as _shutil
+
+        _shutil.copyfile(str(audio_manifest["path"]), source_wav)
+        audio_meta = dict(audio_manifest)
+        audio_meta["path"] = str(source_wav)
+    elif condition:
         audio_meta = build_condition_audio(condition, source_wav, duration_seconds)
     else:
         audio_meta = build_source_audio(language, duration_seconds, source_wav)
@@ -218,6 +228,8 @@ def run_case(
 
     def stage(name: str, function, build) -> dict | None:
         started = time.perf_counter()
+        # Memory is a first-class result, not a post-hoc guess: the peak after each stage says where a case
+        # spends it, which is the difference between "the pipeline needs 2 GB" and "the measurement did".
         try:
             output = function(context)
         except StageUnavailable as error:
@@ -245,6 +257,9 @@ def run_case(
             }
             return None
         result.stages[name] = {"status": "OK", "seconds": round(time.perf_counter() - started, 3)}
+        result.stages[name]["peak_rss_mb"] = round(
+            resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0, 1
+        )
         context.outputs[name] = output
         if build:
             result.stages[name]["output"] = build(output)
