@@ -1,0 +1,115 @@
+{
+  "generated_at": "2026-12-28T10:11:43.024Z",
+  "plan": {
+    "generated_at": "2026-12-28T10:11:43.033Z",
+    "current_commit": "6ffe99b924d51a7bcf8e3213d91ea29b0773bc24",
+    "current_branch": "arena/501947aa-dubbing-ai",
+    "target_release": "v0.12.0-rc.3",
+    "released_tags_available": [
+      "v0.12.0-rc.3",
+      "v0.12.0-rc.2",
+      "v0.12.0-rc.1"
+    ],
+    "images": [
+      "image: ${DUBVERSE_WORKER_IMAGE:?set DUBVERSE_WORKER_IMAGE to the released worker image digest}",
+      "image: ${DUBVERSE_WORKER_IMAGE:?set DUBVERSE_WORKER_IMAGE}",
+      "image: ${DUBVERSE_API_IMAGE:?set DUBVERSE_API_IMAGE to the released API image digest}",
+      "image: ${DUBVERSE_WEB_IMAGE:?set DUBVERSE_WEB_IMAGE to the released web image digest}",
+      "image: prom/prometheus:v3.1.0",
+      "image: prom/alertmanager:v0.28.0"
+    ],
+    "steps": [
+      {
+        "order": 1,
+        "action": "Freeze intake",
+        "command": "set KILL_SWITCH_JOBS=true (and KILL_SWITCH_UPLOADS=true) and restart the API",
+        "why": "A rollback that races new jobs creates work the old image cannot finish. Reads stay open.",
+        "verify": "POST /api/projects returns 503 KILL_SWITCH_ACTIVE; GET /api/health still 200"
+      },
+      {
+        "order": 2,
+        "action": "Record the current state",
+        "command": "node scripts/db-backup.mjs --out backups/pre-rollback-$(date -u +%Y%m%dT%H%M%S).json",
+        "why": "If the rollback is itself a mistake, this dump is the only way back to the state being left.",
+        "verify": "the dump file exists, is 0600, and its manifest sha256 matches the payload"
+      },
+      {
+        "order": 3,
+        "action": "Roll the application back",
+        "command": "docker compose -f deploy/production/docker-compose.production.yml pull && set IMAGE_TAG=v0.12.0-rc.3",
+        "why": "The previous image is the only artefact that is known to have served traffic.",
+        "verify": "GET /api/health 200 and GET /api/ready 200 on every replica"
+      },
+      {
+        "order": 4,
+        "action": "Database",
+        "command": "no down-migrations exist by design — see database_rollback below",
+        "why": "Forward-only schema: the previous image must be able to run against the current schema, or the database must be restored.",
+        "verify": "the smoke test in step 5 passes against the current schema"
+      },
+      {
+        "order": 5,
+        "action": "Verify with the real thing",
+        "command": "node scripts/phase17-smoke.mjs",
+        "why": "Health endpoints lie; a real authenticated read and a metrics scrape do not.",
+        "verify": "every check passes, and the queue drains (oldest queued job age returns to under 60 s)"
+      },
+      {
+        "order": 6,
+        "action": "Re-open intake",
+        "command": "unset KILL_SWITCH_JOBS KILL_SWITCH_UPLOADS and restart the API",
+        "why": "The switch is only useful if it is turned off deliberately and visibly.",
+        "verify": "a job created by a test account reaches succeeded"
+      }
+    ],
+    "database_rollback": {
+      "compatible_migrations": 14,
+      "down_migrations": 0,
+      "policy": "Forward-only. Rolling back the schema means restoring the last verified backup into a fresh database and repointing DATABASE_URL, which loses every write after that backup. The plan therefore always takes a pre-rollback backup first (step 2) and states the loss window in the incident log.",
+      "latest_migrations": [
+        "0012_durable_pipeline.sql",
+        "0013_billing_commerce.sql",
+        "0014_deletion_completes.sql"
+      ]
+    }
+  },
+  "drill": {
+    "ok": true,
+    "facts": {
+      "restore_output": "[restore] verified 19 table(s) against the manifest\n[restore] restored 76 row(s) across 19 table(s) from /tmp/p17drill/backup.json",
+      "profiles": 3,
+      "jobs": 4,
+      "rls_policies": 67,
+      "migrations_recorded": 14,
+      "ops_summary_keys": 15,
+      "queue_depth_readable": true
+    }
+  },
+  "findings": [
+    {
+      "name": "plan_is_complete",
+      "ok": true,
+      "facts": {
+        "steps": 6,
+        "forward_only_migrations": 14,
+        "released_tags": 3
+      }
+    },
+    {
+      "name": "rollback_restore_drill",
+      "ok": true,
+      "facts": {
+        "restore_output": "[restore] verified 19 table(s) against the manifest\n[restore] restored 76 row(s) across 19 table(s) from /tmp/p17drill/backup.json",
+        "profiles": 3,
+        "jobs": 4,
+        "rls_policies": 67,
+        "migrations_recorded": 14,
+        "ops_summary_keys": 15,
+        "queue_depth_readable": true
+      }
+    }
+  ],
+  "passed": 2,
+  "failed": 0,
+  "note": "Application rollback is a tag change; database rollback is a restore, because the schema is forward-only. The drill proves the restore path end to end against the current migrations."
+}

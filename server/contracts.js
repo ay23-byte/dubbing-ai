@@ -98,6 +98,9 @@ export const systemStatusSchema = z.looseObject({
   capabilities: capabilitiesSchema,
 });
 
+/** Prometheus text exposition. Declared so the route keeps a contract even though the body is not JSON. */
+export const metricsScrapeSchema = z.string().min(1);
+
 export const healthSchema = z.looseObject({
   status: z.literal('ok'),
   service: z.string().min(1),

@@ -50,7 +50,10 @@ def sweep_workdirs(
     report = SweepReport()
     if not root.exists():
         return report
-    job_ids = set(store.cleanable_jobs(older_than_seconds=retention_seconds))
+    # `str()` because a real driver returns `uuid.UUID` and a directory name is a `str`; the Phase 12 tests
+    # used a fake store of strings, so the sweep silently matched nothing against PostgreSQL (found by the
+    # Phase 17 retention drill).
+    job_ids = {str(job_id) for job_id in store.cleanable_jobs(older_than_seconds=retention_seconds)}
     report.checked_jobs = len(job_ids)
     for directory in sorted(path for path in root.iterdir() if path.is_dir()):
         if directory.name not in job_ids:

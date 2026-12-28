@@ -13,6 +13,35 @@ of a running system.
 
 ---
 
+## Profiles (Phase 17.03)
+
+`APP_ENV` selects the boot rules. The API refuses to start when the profile's requirements are not met, and it
+lists *every* missing variable at once rather than failing on the first:
+
+| Profile | Requires | Notes |
+|---|---|---|
+| `development` | `ALLOWED_ORIGINS` | permissive; http origins allowed; integrations may be absent |
+| `staging` | database, Supabase pair, JWT secret, `AUTH_MODE`, `METRICS_TOKEN`, `MONTHLY_SPEND_CAP_USD`, https origins | `BILLING_MODE=live` is refused outright |
+| `production` | as staging, plus an approved owner before live billing | `AUTH_MODE=disabled` refused without `ALLOW_DISABLED_AUTH=true` |
+
+Templates: `deploy/staging/.env.staging.example`, `deploy/production/.env.production.example`. The staged
+deployment uses separate Supabase projects, separate buckets and separate Stripe keys from production.
+
+Two things the examples document that a deployment must not omit: `METRICS_TOKEN` (without it `/api/metrics`
+answers 404, and there is nothing to alert on) and the four `KILL_SWITCH_*` variables (`docs/OPERATIONS.md#kill-switches`).
+
+## Retention job
+
+`deploy/k8s/40-maintenance.yaml` runs `python -m dubverse_worker.maintenance` hourly. It deletes expired
+export objects, flagged media past the grace window, soft-deleted accounts and old rate-limit counters, and
+removes terminal jobs' scratch directories. It is idempotent and exits non-zero on failure. Docker Compose
+deployments run it from the host scheduler:
+
+```bash
+docker compose -f deploy/production/docker-compose.production.yml run --rm worker \
+  python -m dubverse_worker.maintenance --storage-root /data/storage --json
+```
+
 ## 1. Topology
 
 ```

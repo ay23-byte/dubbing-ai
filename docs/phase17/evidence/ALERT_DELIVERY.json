@@ -1,0 +1,128 @@
+{
+  "generated_at": "2026-12-28T10:11:42.942Z",
+  "rules_file": "deploy/alerts/dubverse.rules.yml",
+  "rules": [
+    {
+      "alert": "QueueStalled",
+      "severity": "warning",
+      "for": "10m"
+    },
+    {
+      "alert": "NoLiveWorkers",
+      "severity": "critical",
+      "for": "5m"
+    },
+    {
+      "alert": "StaleWorkerRegistered",
+      "severity": "warning",
+      "for": "15m"
+    },
+    {
+      "alert": "JobFailureRate",
+      "severity": "warning",
+      "for": "15m"
+    },
+    {
+      "alert": "DeadLettersOpen",
+      "severity": "critical",
+      "for": "5m"
+    },
+    {
+      "alert": "ProviderUnavailable",
+      "severity": "critical",
+      "for": "10m"
+    },
+    {
+      "alert": "ProviderSpendSurge",
+      "severity": "warning",
+      "for": "30m"
+    },
+    {
+      "alert": "WorkerMetricsMissing",
+      "severity": "warning",
+      "for": "10m"
+    },
+    {
+      "alert": "StorageGrowing",
+      "severity": "info",
+      "for": "1h"
+    }
+  ],
+  "findings": [
+    {
+      "name": "rules_are_valid",
+      "ok": true,
+      "facts": {
+        "rules": 9,
+        "groups": [
+          "dubverse.queue",
+          "dubverse.failures",
+          "dubverse.providers",
+          "dubverse.platform"
+        ],
+        "problems": []
+      }
+    },
+    {
+      "name": "prometheus_scrape_config_wires_the_alerts",
+      "ok": true,
+      "facts": {
+        "rule_files": [
+          "/etc/prometheus/rules/*.yml"
+        ],
+        "alertmanager_targets": [
+          "alertmanager:9093"
+        ],
+        "bind_mount": "- ../alerts:/etc/prometheus/rules:ro"
+      }
+    },
+    {
+      "name": "alertmanager_routes_cover_every_severity",
+      "ok": true,
+      "facts": {
+        "receivers": [
+          "default",
+          "pager",
+          "email"
+        ],
+        "default_receiver": "default"
+      }
+    },
+    {
+      "name": "synthetic_alerts_are_delivered",
+      "ok": true,
+      "facts": {
+        "delivered": 9,
+        "rules": 9,
+        "endpoint": "http://127.0.0.1:33025/alerts"
+      }
+    },
+    {
+      "name": "delivery_retries_a_transient_failure",
+      "ok": true,
+      "facts": {
+        "first_attempt_failed": true,
+        "total_attempts": 10
+      }
+    },
+    {
+      "name": "payload_arrives_intact",
+      "ok": true,
+      "facts": {
+        "received": 9,
+        "with_alertname_severity_summary_and_runbook": 9,
+        "sample": {
+          "alertname": "QueueStalled",
+          "severity": "warning",
+          "component": "worker"
+        }
+      }
+    }
+  ],
+  "passed": 6,
+  "failed": 0,
+  "external_destination": {
+    "status": "BLOCKED",
+    "reason": "No authorised Slack/PagerDuty/email destination exists for this project, so end-to-end delivery to a real receiver has not been proven. The drill proves rule validity, runbook anchors, payload shape, acceptance by an HTTP receiver and retry on failure."
+  }
+}

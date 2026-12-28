@@ -70,6 +70,17 @@ export function sendJson(res, status, body, extraHeaders = {}) {
   res.end(payload);
 }
 
+/** Raw body (Prometheus text, CSV, plain text). Same no-store and header rules as JSON. */
+export function sendText(res, status, body, contentType = 'text/plain; charset=utf-8', extraHeaders = {}) {
+  const payload = typeof body === 'string' ? body : Buffer.from(body);
+  res.statusCode = status;
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Content-Length', Buffer.byteLength(payload));
+  if (status >= 200 && status < 300) res.setHeader('Cache-Control', 'no-store');
+  for (const [name, value] of Object.entries(extraHeaders)) res.setHeader(name, value);
+  res.end(payload);
+}
+
 export function sendError(res, status, code, message, requestId, details) {
   sendJson(res, status, { error: { code, message, ...(details ? { details } : {}), requestId } });
 }

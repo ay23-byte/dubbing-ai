@@ -1,0 +1,104 @@
+{
+  "command": "node scripts/phase17-drills.mjs --force",
+  "database": "PostgreSQL 16.2 (pgserver build), socket /tmp/p17pg",
+  "note": "Three consecutive runs against the same server, unchanged code. Each run seeds, proves tenant isolation, backups, restores into a fresh database, runs the retention sweep twice and audits for orphans.",
+  "runs": [
+    {
+      "run": 1,
+      "generated_at": "2026-12-28T10:11:11.383Z",
+      "passed": 6,
+      "failed": 0,
+      "steps": [
+        {
+          "name": "seed",
+          "ok": true
+        },
+        {
+          "name": "isolation",
+          "ok": true
+        },
+        {
+          "name": "backup",
+          "ok": true
+        },
+        {
+          "name": "restore",
+          "ok": true
+        },
+        {
+          "name": "retention",
+          "ok": true
+        },
+        {
+          "name": "orphans",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "generated_at": "2026-12-28T10:11:13.903Z",
+      "passed": 6,
+      "failed": 0,
+      "steps": [
+        {
+          "name": "seed",
+          "ok": true
+        },
+        {
+          "name": "isolation",
+          "ok": true
+        },
+        {
+          "name": "backup",
+          "ok": true
+        },
+        {
+          "name": "restore",
+          "ok": true
+        },
+        {
+          "name": "retention",
+          "ok": true
+        },
+        {
+          "name": "orphans",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "generated_at": "2026-12-28T10:11:16.482Z",
+      "passed": 6,
+      "failed": 0,
+      "steps": [
+        {
+          "name": "seed",
+          "ok": true
+        },
+        {
+          "name": "isolation",
+          "ok": true
+        },
+        {
+          "name": "backup",
+          "ok": true
+        },
+        {
+          "name": "restore",
+          "ok": true
+        },
+        {
+          "name": "retention",
+          "ok": true
+        },
+        {
+          "name": "orphans",
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "all_passed": true
+}

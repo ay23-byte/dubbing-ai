@@ -142,6 +142,16 @@ describe('production entrypoint', () => {
         PORT: String(port),
         HOST: '127.0.0.1',
         ALLOWED_ORIGINS: 'https://app.example.com',
+        // The production profile refuses to start on a guess (Phase 17.03/17.04): every variable below is
+        // one the profile demands. They are well-formed fakes — nothing connects during a liveness probe.
+        DATABASE_URL: 'postgresql://api:pw@127.0.0.1:5432/dubbverse',
+        SUPABASE_URL: 'https://project.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'service-role-key-for-the-test',
+        SUPABASE_ANON_KEY: 'anon-key-for-the-test',
+        SUPABASE_JWT_SECRET: 'jwt-secret-for-the-test',
+        AUTH_MODE: 'supabase',
+        METRICS_TOKEN: 'metrics-token-for-the-test',
+        MONTHLY_SPEND_CAP_USD: '0',
       },
     });
     running.push(() => new Promise<void>((resolve) => (child.killed ? resolve() : child.on('exit', () => resolve()))));

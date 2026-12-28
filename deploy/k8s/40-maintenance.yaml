@@ -1,0 +1,115 @@
+# Retention and lifecycle job (Phase 17.20-17.22).
+#
+# Before this file existed, the sweeps in `worker/dubverse_worker/orchestrator/cleanup.py` were library
+# functions that nothing called: expired exports were never removed, media flagged by an account deletion sat
+# in the bucket forever, and the retention windows in docs/DATA_RETENTION.md were documentation rather than
+# behaviour. This CronJob is the schedule; `python -m dubverse_worker.maintenance` is the job.
+#
+# Design notes:
+#   * It runs in the worker image, because that is the image that already carries the worker code, the
+#     database driver and the storage client.
+#   * `concurrencyPolicy: Forbid` — two retention runs at once would both try to delete the same object;
+#     deleting twice is harmless but the report would lie about what happened.
+#   * `startingDeadlineSeconds` keeps a missed run from firing late during an incident.
+#   * Failures are non-zero exits and therefore visible as failed Jobs; a retention job that silently stops
+#     is how buckets grow.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: dubverse-maintenance
+  namespace: dubverse
+  labels:
+    app.kubernetes.io/name: dubverse
+    app.kubernetes.io/component: maintenance
+spec:
+  schedule: '17 * * * *' # hourly, offset from the hour to stay off the scrape and backup spikes
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: dubverse
+            app.kubernetes.io/component: maintenance
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            fsGroup: 10001
+          containers:
+            - name: maintenance
+              image: ghcr.io/ay23-byte/dubverse-worker:0.12.0
+              imagePullPolicy: IfNotPresent
+              command: ['python', '-m', 'dubverse_worker.maintenance']
+              args:
+                - '--storage-root'
+                - '/data/storage'
+                - '--workdir'
+                - '/data/work'
+                - '--json'
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef: { name: dubverse-secrets, key: DATABASE_URL }
+                - name: DATABASE_SSL
+                  value: 'true'
+                - name: WORKER_STORAGE
+                  value: 'local'
+                - name: STORAGE_ROOT
+                  value: '/data/storage'
+                - name: MAINTENANCE_MEDIA_GRACE_DAYS
+                  value: '30'
+                - name: MAINTENANCE_PROFILE_PURGE_DAYS
+                  value: '30'
+              resources:
+                requests: { cpu: '100m', memory: '256Mi' }
+                limits: { cpu: '500m', memory: '512Mi' }
+              volumeMounts:
+                - name: media
+                  mountPath: /data
+          volumes:
+            - name: media
+              persistentVolumeClaim:
+                claimName: dubverse-media
+---
+# The same job, runnable by hand during an incident (`kubectl create job --from=cronjob/dubverse-maintenance`).
+# Provided as a plain Job so a runbook step does not have to remember the CronJob's argument list.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: dubverse-maintenance-adhoc
+  namespace: dubverse
+  labels:
+    app.kubernetes.io/name: dubverse
+    app.kubernetes.io/component: maintenance
+    dubverse.dev/adhoc: 'true'
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: maintenance
+          image: ghcr.io/ay23-byte/dubverse-worker:0.12.0
+          command: ['python', '-m', 'dubverse_worker.maintenance']
+          args: ['--storage-root', '/data/storage', '--json']
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: dubverse-secrets, key: DATABASE_URL }
+            - name: WORKER_STORAGE
+              value: 'local'
+          volumeMounts:
+            - name: media
+              mountPath: /data
+      volumes:
+        - name: media
+          persistentVolumeClaim:
+            claimName: dubverse-media

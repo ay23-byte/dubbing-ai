@@ -1,0 +1,32 @@
+# gitleaks configuration (Phase 17.10/17.11).
+#
+# The default ruleset is kept. The allowlist exists because tests must contain *credential-shaped strings*
+# on purpose: a test that proves the secret scanner works has to include something that looks like a key.
+# Everything else in the allowlist is a documented false positive, listed individually rather than by
+# disabling a rule, so the file's diff shows what was excused and why.
+title = "dubverse"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test fixtures and documentation placeholders"
+paths = [
+  """tests/qa/secret-handling\\.test\\.ts""",
+  """tests/config\\.test\\.ts""",
+  """tests/qa/metrics\\.test\\.ts""",
+  """scripts/phase17-smoke\\.mjs""",
+  """docs/SECURITY\\.md""",
+]
+regexes = [
+  # Placeholders the documentation and env examples use on purpose.
+  """REPLACE_ME[A-Z_]*""",
+  """sk_live_['"]? \\+""",
+  """smoke-service-role-key""",
+  """smoke-jwt-secret""",
+  """smoke-anon-key""",
+  """service-role-key-for-the-test""",
+  """jwt-secret-for-the-test""",
+  """metrics-token-for-the-test""",
+  """anon-key-for-the-test""",
+]

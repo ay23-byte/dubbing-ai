@@ -1,0 +1,96 @@
+{
+  "generated_at": "2026-12-28T10:12:32.639Z",
+  "host": {
+    "cpus": 2,
+    "note": "shared 2-vCPU sandbox"
+  },
+  "thresholds_declared_before_run": {
+    "error_rate_max": 0.01,
+    "p95_ms_max": 1500,
+    "p99_ms_max": 5000,
+    "min_requests": 200,
+    "rate_limit_overshoot_max": 0
+  },
+  "results": {
+    "requests": 41988,
+    "concurrency": 50,
+    "duration_s": 20,
+    "throughput_rps": 2099.4,
+    "p50_ms": 15.9,
+    "p95_ms": 60,
+    "p99_ms": 87.9,
+    "max_ms": 858.8,
+    "error_rate": 0,
+    "statuses": {
+      "200": 41988
+    }
+  },
+  "local_routes": {
+    "requests": 41988,
+    "concurrency": 50,
+    "duration_s": 20,
+    "throughput_rps": 2099.4,
+    "p50_ms": 15.9,
+    "p95_ms": 60,
+    "p99_ms": 87.9,
+    "max_ms": 858.8,
+    "error_rate": 0,
+    "statuses": {
+      "200": 41988
+    }
+  },
+  "remote_routes": {
+    "requests": 111,
+    "concurrency": 50,
+    "duration_s": 20,
+    "throughput_rps": 5.5,
+    "p50_ms": 14045,
+    "p95_ms": 14280.4,
+    "p99_ms": 14283.2,
+    "max_ms": 14304.3,
+    "error_rate": 1,
+    "statuses": {
+      "502": 48,
+      "503": 63
+    },
+    "excluded_from_verdict": true,
+    "why": "Supabase is not reachable from this sandbox; these routes measure a missing dependency, not API capacity."
+  },
+  "rate_limiter": {
+    "limit": 5,
+    "allowed": 5,
+    "denied": 15,
+    "overshoot": 0
+  },
+  "checks": [
+    {
+      "name": "no_unexpected_errors",
+      "ok": true,
+      "detail": "0.00 % (limit 1 %)"
+    },
+    {
+      "name": "p95_latency",
+      "ok": true,
+      "detail": "60 ms (limit 1500)"
+    },
+    {
+      "name": "p99_latency",
+      "ok": true,
+      "detail": "87.9 ms (limit 5000)"
+    },
+    {
+      "name": "enough_requests",
+      "ok": true,
+      "detail": "41988 (min 200)"
+    },
+    {
+      "name": "limiter_is_atomic",
+      "ok": true,
+      "detail": "5/20 allowed against a limit of 5"
+    }
+  ],
+  "passed": 5,
+  "failed": 0,
+  "pipeline_note": "Pipeline throughput is not measured here: it is CPU-bound and was measured in Phase 16 (70-78 product seconds per audio minute, 2.33 GB peak RSS for a 2-minute job on this host).",
+  "server_log_tail": "{\"ts\":\"2026-12-28T10:12:32.523Z\",\"level\":\"info\",\"service\":\"dubbing-ai-api\",\"requestId\":\"92157f3c-4995-49fe-a92f-60b69828b217\",\"correlationId\":\"92157f3c-4995-49fe-a92f-60b69828b217\",\"event\":\"request.completed\",\"method\":\"GET\",\"path\":\"/api/ready\",\"status\":503,\"durationMs\":14071,\"userId\":null}\n{\"ts\":\"2026-12-28T10:12:32.523Z\",\"level\":\"info\",\"service\":\"dubbing-ai-api\",\"event\":\"http.request\",\"method\":\"GET\",\"path\":\"/api/ready\",\"status\":503,\"durationMs\":14071,\"requestId\":\"92157f3c-4995-49fe-a92f-60b69828b217\"}\n{\"ts\":\"2026-12-28T10:12:32.620Z\",\"level\":\"info\",\"service\":\"dubbing-ai-api\",\"event\":\"server.shutdown\",\"signal\":\"SIGTERM\",\"drainMs\":15000}\n{\"ts\":\"2026-12-28T10:12:32.622Z\",\"level\":\"info\",\"service\":\"dubbing-ai-api\",\"event\":\"server.stopped\",\"signal\":\"SIGTERM\"}\n"
+}

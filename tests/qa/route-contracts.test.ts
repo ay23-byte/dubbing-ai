@@ -22,6 +22,8 @@ type Spec = {
   auth?: boolean | string;
   summary?: string;
   rateLimit?: unknown;
+  // Prometheus text routes declare their media type; JSON routes leave it unset (Phase 17.16).
+  contentType?: string;
 };
 
 async function loadSpecs(): Promise<{ file: string; name: string; spec: Spec }[]> {
@@ -56,6 +58,9 @@ const PUBLIC_ENDPOINTS = [
   'catalog.js#plansRoute',
   'catalog.js#testimonialsRoute',
   'catalog.js#voicesRoute',
+  // Prometheus scrape. Anonymous to the kernel because a scraper has no user session; the handler itself
+  // requires the METRICS_TOKEN bearer and answers 404 when no token is configured (Phase 17.16).
+  'metrics.js#metricsRoute',
   'system.js#healthRoute',
   'system.js#readyRoute',
   'system.js#systemStatusRoute',
@@ -118,6 +123,9 @@ describe('route contracts', () => {
     const specs = await loadSpecs();
     const offenders: string[] = [];
     for (const { file, name, spec } of specs) {
+      // A text route declares its own content type and answers with a string on purpose (Prometheus
+      // exposition, Phase 17.16). It is exempt from the object rule and nothing else is.
+      if (spec.contentType && spec.contentType.startsWith('text/')) continue;
       // An empty array is a legitimate list response, so it is not in this list.
       for (const bad of [undefined, null, 42, 'text']) {
         if (spec.response?.safeParse(bad).success) offenders.push(`${file}#${name} accepted ${String(bad)}`);

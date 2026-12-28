@@ -182,6 +182,82 @@ rows. Storage objects are **not** in the dump: restore the bucket from the provi
 the retention job to reconcile `media_assets` against the bucket. Rehearse this quarterly — the drill is
 `tests/backup-restore.test.ts` for the database half, and a real bucket copy for the other half.
 
+## Kill switches
+
+Four environment variables, each refusing **writes** and leaving reads open. The API evaluates them before
+authentication, so a switch can be pulled when the identity provider itself is the problem. Each refusal is a
+`503 KILL_SWITCH_ACTIVE` naming the variable, and every switch is exported as `dubverse_kill_switch{scope}` so
+the dashboard shows the cause next to the errors it produces.
+
+| Switch | Refuses | Use when |
+|---|---|---|
+| `KILL_SWITCH_WRITES=true` | every non-GET request | the database is in doubt, or a migration went wrong |
+| `KILL_SWITCH_JOBS=true` | new dubbing jobs (running ones finish) | provider outage, runaway spend, provider quota exhausted |
+| `KILL_SWITCH_UPLOADS=true` | new uploads (existing media still served) | storage provider incident, suspected abuse |
+| `KILL_SWITCH_BILLING=true` | checkout and plan changes (webhooks still apply entitlements) | a pricing or webhook defect |
+
+Procedure:
+
+1. Set the variable in the deployment's secret/config store and restart the API (the switch is read at boot).
+2. Confirm: `curl -s -X POST https://api.example.com/api/projects` → `503` with `"scope":"jobs"`, and
+   `curl -s https://api.example.com/api/health` → `200`.
+3. Confirm the gauge: `curl -s -H "Authorization: Bearer $METRICS_TOKEN" https://api.example.com/api/metrics | grep kill_switch`.
+4. Fix the underlying problem. Re-open deliberately, and say so in the incident log — a switch nobody turns
+   off becomes the outage.
+
+## Metrics endpoint
+
+`GET /api/metrics` returns Prometheus text (`text/plain; version=0.0.4`).
+
+* Requires `Authorization: Bearer $METRICS_TOKEN`. **Without `METRICS_TOKEN` configured the route answers 404**
+  — it cannot be exposed by omission.
+* If the operational queries fail, the scrape still returns 200 with `dubverse_metrics_degraded 1` rather than
+  500, because a 500 makes the whole target `up == 0` and hides the facts that still work.
+* Series: `dubverse_api_requests_total`, `dubverse_api_request_seconds_sum`,
+  `dubverse_api_request_duration_seconds` (histogram), `dubverse_api_jobs{status}`,
+  `dubverse_api_queue_oldest_seconds`, `dubverse_api_queue_stuck_jobs`, `dubverse_api_dead_letters_open`,
+  `dubverse_api_jobs_failed_24h`, `dubverse_api_workers_{registered,live,stale}`,
+  `dubverse_api_spend_24h_usd`, `dubverse_api_storage_bytes`, `dubverse_kill_switch{scope}`,
+  `dubverse_build_info` (profile, auth mode, billing mode, whether live money can move).
+* The API's gauges are prefixed `dubverse_api_` on purpose: the worker already exports `dubverse_jobs{status}`
+  and `dubverse_queue_oldest_seconds`, and two targets exporting the same series makes a rule double-count.
+
+## Retention job
+
+`python -m dubverse_worker.maintenance` — hourly CronJob (`deploy/k8s/40-maintenance.yaml`), idempotent,
+non-zero exit on failure, JSON report. Run it by hand during an incident:
+
+```bash
+kubectl create job --from=cronjob/dubverse-maintenance maintenance-manual -n dubverse
+kubectl logs -n dubverse job/maintenance-manual | tail -40
+```
+
+A run that removes nothing is normal. A run that *fails* is not: check the object-store credentials first,
+then `maintenance_runs` in Postgres for the last successful report. Retention windows and their semantics are
+in `docs/DATA_RETENTION.md`.
+
+## Rollback
+
+```bash
+node scripts/deploy-rollback.mjs --plan            # prints the six-step plan for the current tree
+node scripts/deploy-rollback.mjs --plan --to v1.4.0
+```
+
+The application rolls back by image tag. **The database does not roll back**: `db/migrations` has no `down`
+files by design, because a reverse migration assumes nobody wrote data in between. Rolling the schema back
+means restoring the last verified backup, which loses every write after it — so the plan's second step is
+always a pre-rollback dump. The executable half is
+`node scripts/deploy-rollback.mjs --drill --backup <file>`, which restores that dump into a fresh database and
+reads it with the API's own ops query (`docs/phase17/evidence/ROLLBACK.json`).
+
+## Load and capacity
+
+`node scripts/load-test.mjs --duration 20 --concurrency 50` measures the API edge against a real database:
+latency distribution, error rate, and the atomicity of the rate limiter. Thresholds are declared in the script
+before the run. On this 2-vCPU host: 41 988 requests in 20 s, p50 15.9 ms, p95 60.0 ms, p99 87.9 ms, 0 errors,
+limiter exact under 20-way concurrency. Routes that depend on Supabase are measured separately and excluded
+from the verdict — a missing dependency is not API capacity.
+
 ## Routine checks
 
 | Cadence | Check |

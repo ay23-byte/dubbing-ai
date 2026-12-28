@@ -1,0 +1,89 @@
+{
+  "generated_at": "2026-12-28T10:11:32.738Z",
+  "database": "postgresql://postgres@/postgres?host=/tmp/p17pg",
+  "duration_ms": 14805,
+  "findings": [
+    {
+      "name": "starts_under_production_profile",
+      "ok": true,
+      "facts": {
+        "port": "35409"
+      }
+    },
+    {
+      "name": "health_is_liveness_only",
+      "ok": true,
+      "facts": {
+        "status": 200
+      }
+    },
+    {
+      "name": "ready_reports_dependencies_honestly",
+      "ok": true,
+      "facts": {
+        "status": 503,
+        "database": false,
+        "queue": false,
+        "auth": true,
+        "note": "Supabase is not reachable from this sandbox: readiness must fail, not pretend"
+      }
+    },
+    {
+      "name": "metrics_refuses_anonymous_scrape",
+      "ok": true,
+      "facts": {
+        "status": 401
+      }
+    },
+    {
+      "name": "metrics_serves_prometheus_text",
+      "ok": true,
+      "facts": {
+        "status": 200,
+        "bytes": 6001,
+        "content_type": "text/plain; version=0.0.4; charset=utf-8",
+        "queue_metric_present": true
+      }
+    },
+    {
+      "name": "metrics_leaks_no_configuration",
+      "ok": true,
+      "facts": {
+        "leaked": []
+      }
+    },
+    {
+      "name": "graceful_shutdown_on_sigterm",
+      "ok": true,
+      "facts": {
+        "exit_code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "kill_switch_refuses_job_creation",
+      "ok": true,
+      "facts": {
+        "status": 503,
+        "code": "KILL_SWITCH_ACTIVE",
+        "scope": "jobs"
+      }
+    },
+    {
+      "name": "kill_switch_leaves_reads_open",
+      "ok": true,
+      "facts": {
+        "status": 200
+      }
+    },
+    {
+      "name": "kill_switch_is_visible_in_metrics",
+      "ok": true,
+      "facts": {
+        "gauge_present": true
+      }
+    }
+  ],
+  "passed": 10,
+  "failed": 0
+}
