@@ -30,6 +30,7 @@ from .capabilities import (
     GEMINI,
     GOOGLE_CLOUD,
     MADLAD,
+    NMT,
     OPENAI,
     SCRIPT_VARIANT,
     CapabilityRegistry,
@@ -42,13 +43,14 @@ from .providers.deepl import DeepLProvider
 from .providers.gemini import GeminiProvider
 from .providers.google_cloud import GoogleCloudProvider
 from .providers.local_madlad import LocalMadladProvider
+from .providers.local_nmt import LocalNmtProvider
 from .providers.openai_chat import OpenAiChatProvider
 from .providers.script_variant import ScriptVariantProvider
 
 #: Providers this build can construct.
 _LOGGER = logging.getLogger("dubverse_worker.mt.registry")
 
-PROVIDER_NAMES = ("gemini", "openai", "deepl", "google_cloud", "madlad", "script_variant")
+PROVIDER_NAMES = ("nmt", "gemini", "openai", "deepl", "google_cloud", "madlad", "script_variant")
 
 #: Names that appear in the wild and are refused with an explanation. Silently remapping them would hide
 #: a licence decision from whoever wrote the configuration.
@@ -64,6 +66,7 @@ FORBIDDEN_PROVIDERS: dict[str, str] = {
 DISABLED_VALUES = frozenset({"", "none", "off", "disabled", "false", "no"})
 
 CAPABILITIES: dict[str, ProviderCapability] = {
+    "nmt": NMT,
     "gemini": GEMINI,
     "openai": OPENAI,
     "deepl": DEEPL,
@@ -166,6 +169,22 @@ def build_provider(
 
     if capability.kind == "script":
         return ScriptVariantProvider(capability=capability)
+
+    if capability.kind == "local" and key == "nmt":
+        nmt = LocalNmtProvider(
+            model=selected_model,
+            model_root=(source.get("MT_NMT_MODEL_DIR") or None),
+            device=(source.get("MT_NMT_DEVICE") or "cpu"),
+            compute_type=(source.get("MT_NMT_COMPUTE_TYPE") or "int8"),
+            # Greedy: see `local_nmt.DEFAULT_BEAM` — beam 4 was measured turning sentences into synonym lists.
+            beam_size=int(source.get("MT_NMT_BEAM") or 1),
+            capability=capability,
+        )
+        availability = nmt.validate()
+        if not availability.available:
+            # Fail at construction, not after a job was claimed: the detail names the missing directions.
+            raise ProviderNotConfigured("mt", availability.detail)
+        return nmt
 
     if capability.kind == "local":
         local = LocalMadladProvider(

@@ -27,6 +27,8 @@ const PY_ENGINE_LOCKS = [
   join(ROOT, 'worker', 'requirements.asr.lock.txt'),
   join(ROOT, 'worker', 'requirements.tts.lock.txt'),
   join(ROOT, 'worker', 'requirements.cuda.lock.txt'),
+  // Phase 14 — machine-translation runtime (worker/requirements.mt.lock.txt)
+  join(ROOT, 'worker', 'requirements.mt.lock.txt'),
 ];
 /** Model weights and system binaries (ffmpeg, espeak-ng) are not pip/npm packages: they live in the manifest. */
 const MODEL_MANIFEST = join(ROOT, 'worker', 'dubverse_worker', 'model_manifest.json');
@@ -145,6 +147,10 @@ const PYTHON_LICENSES = {
   flatbuffers: 'Apache-2.0',
   protobuf: 'BSD-3-Clause',
   onnxruntime: 'MIT',
+  // Phase 14 — machine-translation runtime (worker/requirements.mt.lock.txt). The OPUS-MT *weights* are not a
+  // pip package: they are CC-BY-4.0 with attribution, provisioned by `mt.fetch_nmt` and recorded per direction in
+  // PROVENANCE.json (see docs/PHASE_14_REPORT.md §3.3).
+  sentencepiece: 'Apache-2.0',
   // Phase 13 — optional GPU runtime (worker/requirements.cuda.lock.txt)
   'nvidia-cublas-cu12': 'NVIDIA CUDA Toolkit licence',
   'nvidia-cudnn-cu12': 'NVIDIA cuDNN SLA',

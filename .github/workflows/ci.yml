@@ -140,16 +140,44 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: worker/requirements.lock.txt
+          cache-dependency-path: |
+            worker/requirements.lock.txt
+            worker/requirements.mt.lock.txt
 
       - name: 'Install worker dependencies (pinned lock)'
         run: python -m pip install -r requirements.lock.txt
+
+      - name: 'Install the translation runtime (pinned lock)'
+        # ctranslate2 + sentencepiece, torch-free. The `nmt` tests check that the provider declares and validates
+        # its directions against a real runtime; skipping them here would be the "it works if you install it
+        # yourself" claim this project keeps refusing to make.
+        run: python -m pip install -r requirements.mt.lock.txt
+
 
       - name: 'Worker lint (ruff)'
         run: python -m ruff check .
 
       - name: 'Worker tests (pytest)'
-        run: python -m pytest tests -q
+        # The runner log for this repository cannot be downloaded from the environment that reviews it, so a
+        # failure publishes its own tail as an annotation instead of only an exit code.
+        run: |
+          set -o pipefail
+          # `shell: bash` runs with -e, so a failing pipeline would abort before the diagnosis below.
+          set +e
+          python -m pytest tests -q 2>&1 | tee "$RUNNER_TEMP/pytest.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            python3 - <<'PY'
+          import os
+          import pathlib
+
+          log = pathlib.Path(os.environ["RUNNER_TEMP"]) / "pytest.log"
+          text = "\n".join(log.read_text(errors="replace").splitlines()[-30:])
+          print("::error title=pytest tail::" + text.replace("%", "%25").replace("\n", "%0A")[-3000:])
+          PY
+            exit "$status"
+          fi
 
       - name: 'Worker starts and reports readiness honestly'
         # The worker must start, answer liveness, and *refuse* readiness without a database or

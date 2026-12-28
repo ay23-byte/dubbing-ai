@@ -94,7 +94,8 @@
         "neutral"
       ],
       "max_segments_per_request": 50,
-      "supports_glossary": true
+      "supports_glossary": true,
+      "instruction_channel": true
     },
     "gemini": {
       "languages": [
@@ -120,7 +121,8 @@
         "neutral"
       ],
       "max_segments_per_request": 60,
-      "supports_glossary": true
+      "supports_glossary": true,
+      "instruction_channel": true
     },
     "google_cloud": {
       "languages": [
@@ -142,7 +144,8 @@
         "neutral"
       ],
       "max_segments_per_request": 100,
-      "supports_glossary": false
+      "supports_glossary": false,
+      "instruction_channel": true
     },
     "madlad": {
       "languages": [
@@ -164,7 +167,22 @@
         "neutral"
       ],
       "max_segments_per_request": 8,
-      "supports_glossary": false
+      "supports_glossary": false,
+      "instruction_channel": true
+    },
+    "nmt": {
+      "languages": [
+        "en",
+        "es",
+        "hi",
+        "ja"
+      ],
+      "tones": [
+        "neutral"
+      ],
+      "max_segments_per_request": 64,
+      "supports_glossary": false,
+      "instruction_channel": false
     },
     "openai": {
       "languages": [
@@ -190,7 +208,8 @@
         "neutral"
       ],
       "max_segments_per_request": 60,
-      "supports_glossary": true
+      "supports_glossary": true,
+      "instruction_channel": true
     },
     "script_variant": {
       "languages": [
@@ -201,7 +220,8 @@
         "neutral"
       ],
       "max_segments_per_request": 200,
-      "supports_glossary": false
+      "supports_glossary": false,
+      "instruction_channel": false
     }
   }
 }

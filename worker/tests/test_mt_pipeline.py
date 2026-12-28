@@ -16,7 +16,7 @@ import json
 from decimal import Decimal
 
 import pytest
-from dubverse_worker.mt.capabilities import GEMINI, ProviderCapability, with_extra_models
+from dubverse_worker.mt.capabilities import GEMINI, ModelSpec, ProviderCapability, with_extra_models
 from dubverse_worker.mt.glossary import Glossary, GlossaryTerm
 from dubverse_worker.mt.pipeline import (
     TranslationOptions,
@@ -422,3 +422,74 @@ def test_the_summary_is_a_report_a_reviewer_can_act_on():
     json.dumps(record)  # must be storable as jsonb without a custom encoder
 
     assert outcome.as_dict()["status"] == "passed"
+
+
+# ---------------------------------------------------------------- providers with no instruction channel
+
+#: The shape of a bilingual seq2seq provider: no placeholders, no budget, no "make it shorter".
+NO_CHANNEL = ProviderCapability(
+    name="bilingual",
+    kind="local",
+    models=(ModelSpec("bilingual", notes="local seq2seq, no prompt"),),
+    default_model="bilingual",
+    languages=frozenset({"en", "hi"}),
+    tones=frozenset({"neutral"}),
+    pricing="free",
+    structured="text",
+    supports_glossary=False,
+    pairs=frozenset({("en", "hi")}),
+    context_segments=0,
+    instruction_channel=False,
+    metered=False,
+)
+
+
+def test_a_provider_without_an_instruction_channel_is_never_asked_to_shorten():
+    """Phase 14's first real run turned every over-budget line into a list of greetings this way.
+
+    The tighten pass is a *second* translation of the same text, accepted whenever it came back shorter. A model
+    that cannot be told "make this shorter" does not shorten it; it translates it again, differently. The pass is
+    therefore skipped by capability, the overruns are flagged, and the first translation survives.
+    """
+    long_text = "Good morning, this is Priya calling from Aurora Support and I wanted to confirm the order."
+    provider = ScriptedProvider({1: long_text}, capability=NO_CHANNEL)
+    result = translate_segments(
+        segments("Good morning, this is Priya calling from Aurora Support."),
+        options(tighten_pass=True),
+        chain=FallbackChain([provider], policy=RetryPolicy(attempts=1), sleep=lambda _s: None),
+    )
+    assert len(provider.batches) == 1, "a second translation pass must not happen"
+    assert result.segments[0].text == long_text
+    checks = {check.name: check for check in result.report.checks}
+    assert "no instruction channel" in checks["length_tighten"].detail
+
+
+def test_a_provider_without_an_instruction_channel_is_not_sent_placeholders():
+    """A glossary is not enforced by masking for a model that cannot copy a placeholder.
+
+    Masking asks the model to leave `__GLOSSARY_1__` alone; a bilingual seq2seq model splits it into subwords and
+    mangles the line around it. The term is verified after the fact instead, and the finding is reported.
+    """
+    provider = ScriptedProvider({1: "ऑरोरा सपोर्ट से सुप्रभात।"}, capability=NO_CHANNEL)
+    glossary = Glossary(
+        name="names",
+        source_language="en",
+        target_language="hi",
+        terms=(GlossaryTerm(source="Aurora Support", target="ऑरोरा सपोर्ट"),),
+    )
+    translate_segments(
+        segments("Good morning from Aurora Support."),
+        options(glossary=glossary),
+        chain=FallbackChain([provider], policy=RetryPolicy(attempts=1), sleep=lambda _s: None),
+    )
+    sent = provider.batches[0].segments[0].source_text
+    assert sent == "Good morning from Aurora Support.", "the source must reach the model unaltered"
+    assert "GLOSSARY" not in sent.upper()
+
+
+def test_the_local_engine_declares_that_it_has_no_instruction_channel():
+    from dubverse_worker.mt.capabilities import NMT, SCRIPT_VARIANT
+
+    assert NMT.instruction_channel is False
+    assert SCRIPT_VARIANT.instruction_channel is False
+    assert GEMINI.instruction_channel is True

@@ -19,6 +19,7 @@ from typing import Any
 
 import numpy as np
 
+from ..asr.punctuate import merge_fragments
 from .stages import StageContext, StageFailed, StageRegistry, StageUnavailable
 
 
@@ -156,9 +157,18 @@ def asr(context: StageContext) -> dict:
         }
 
     rows = [row(position, segment) for position, segment in enumerate(segments)]
+    # Join the recogniser's pause-sized fragments into sentences before anything translates them: a two-word
+    # fragment gives a translator nothing to work with, and a bilingual model given nothing keeps writing.
+    raw_count = len(rows)
+    rows = merge_fragments(rows, language=language)
     if not any(item["text"].strip() for item in rows):
         raise StageFailed("asr", "recognition returned segments with no text", code="EMPTY_TRANSCRIPT")
-    return {"segment_count": len(rows), "language": language, "segments": rows}
+    return {
+        "segment_count": len(rows),
+        "raw_segment_count": raw_count,
+        "language": language,
+        "segments": rows,
+    }
 
 
 def diarize(context: StageContext) -> dict:
@@ -169,25 +179,96 @@ def diarize(context: StageContext) -> dict:
 
 
 def translate(context: StageContext) -> dict:
+    """Translate the transcript, and return rows in the shape every later stage reads.
+
+    Two defects are fixed here, both found by actually running the stage in Phase 14:
+
+    * the stage used to return the adapter's `Segment` objects. `synthesize` and `align` read dictionaries
+      (`segment.get("translated_text")`), so the first real cross-language job would have failed with an
+      `AttributeError` after paying a translation provider. The rows below are the same fields the ASR stage
+      emits, with `translated_text` added and the source text kept beside it;
+    * the engine's quality report was discarded. `TranslationAdapter.last_outcome` holds the per-segment
+      findings (language of the output, entity preservation, length fit, glossary honour) and the run-level
+      checks; a caller that wants to know whether the text is trustworthy needs them, and a job that loses
+      them can only claim "a provider answered".
+
+    Glossary and context are payload-driven, so a job can pin terminology without a code change.
+    """
+    from ..adapters import Segment
+
     adapter = _adapter(context, "mt")
     target = str(context.payload.get("target_language") or "")
     if not target:
         raise StageFailed("translate", "the job payload has no target language", code="MISSING_TARGET", retryable=False)
     source = str(context.payload.get("source_language") or "en")
+    rows = list(context.output("asr").get("segments", []))
+    if not rows:
+        raise StageFailed("translate", "there is no transcript to translate", code="NO_TRANSCRIPT", retryable=False)
+
+    settings = dict(context.payload.get("translation") or {})
+    if "glossary" in context.payload and "glossary" not in settings:
+        settings["glossary"] = context.payload["glossary"]
+
+    candidates = [
+        Segment(
+            index=int(row.get("index", position)),
+            start_seconds=float(row.get("start_ms", 0)) / 1000.0,
+            end_seconds=max(float(row.get("end_ms", 0)) / 1000.0, float(row.get("start_ms", 0)) / 1000.0 + 0.001),
+            source_text=str(row.get("text") or ""),
+        )
+        for position, row in enumerate(rows)
+    ]
     context.report_progress(10)
-    translated = adapter.translate(context.output("asr").get("segments", []), source=source, target=target)
+    translated = adapter.translate(candidates, source=source, target=target, **settings)
     context.report_progress(90)
+
+    by_index = {segment.index: segment for segment in translated}
+    output: list[dict] = []
+    for position, row in enumerate(rows):
+        index = int(row.get("index", position))
+        result = by_index.get(index)
+        output.append(
+            {
+                "index": index,
+                "start_ms": int(row.get("start_ms", 0)),
+                "end_ms": int(row.get("end_ms", 0)),
+                "source_text": str(row.get("text") or ""),
+                "translated_text": str(getattr(result, "translated_text", "") or ""),
+                "speaker": row.get("speaker"),
+            }
+        )
+
+    outcome = getattr(adapter, "last_outcome", None)
+    quality = outcome.as_dict() if outcome is not None and hasattr(outcome, "as_dict") else None
+    if not any(item["translated_text"].strip() for item in output):
+        raise StageFailed(
+            "translate",
+            "the translation provider returned no text for any segment",
+            code="EMPTY_TRANSLATION",
+            retryable=True,
+        )
     return {
         "target_language": target,
-        "segment_count": len(translated),
-        "segments": translated,
+        "source_language": source,
+        "provider": getattr(adapter, "name", None),
+        "model": getattr(adapter, "model", None),
+        "segment_count": len(output),
+        "segments": output,
+        "quality": quality,
     }
 
 
 def synthesize(context: StageContext) -> dict:
+    """Speak every translated segment, one voice per speaker when the payload maps them.
+
+    Phase 14.12: a dub with one voice for two speakers has lost something the source had. The payload may carry
+    `speaker_voices` (`{"SPK_2": "kokoro:am_eric"}`); a segment whose speaker has no mapping falls back to the
+    job's `voice_id`, and the voice actually used is recorded per clip so the mapping can be audited.
+    """
     adapter = _adapter(context, "tts")
     target = str(context.payload.get("target_language") or "")
     voice = str(context.payload.get("voice_id") or "default")
+    speaker_voices = {str(key): str(value) for key, value in dict(context.payload.get("speaker_voices") or {}).items()}
     clips: list[dict] = []
     segments = list(context.output("translate").get("segments", []))
     if not segments:
@@ -203,12 +284,22 @@ def synthesize(context: StageContext) -> dict:
             raise StageFailed(
                 "synthesize", f"segment {position} has no text to speak", code="SEGMENT_EMPTY", retryable=False
             )
-        adapter.synthesize(text, language=target, voice=voice, destination=destination)
+        speaker = str(segment.get("speaker") or "")
+        segment_voice = speaker_voices.get(speaker, voice)
+        adapter.synthesize(text, language=target, voice=segment_voice, destination=destination)
         if not destination.exists():
             raise StageFailed("synthesize", f"no audio was written for segment {position}", code="SYNTHESIS_EMPTY")
-        clips.append({"index": position, "path": str(destination)})
+        clips.append(
+            {"index": position, "path": str(destination), "voice": segment_voice, "speaker": speaker or None}
+        )
         context.report_progress(int(round(100.0 * (position + 1) / len(segments))))
-    return {"clip_count": len(clips), "clips": clips, "voice": voice}
+    return {
+        "clip_count": len(clips),
+        "clips": clips,
+        "voice": voice,
+        "speaker_voices": speaker_voices,
+        "distinct_voices": sorted({clip["voice"] for clip in clips}),
+    }
 
 
 def _clip_samples(path: Path) -> tuple[np.ndarray, int]:

@@ -440,13 +440,27 @@ describe('projects are scoped by workspace, not by whoever asks', () => {
     });
 
     it('rate-limits a burst and advertises the window', async () => {
-      const limited = route(workspacesRoute, { rateLimit: { limit: 2, windowSeconds: 60, scope: 'user' } });
+      // Its own bucket: without a name the kernel keys the window on the request path, so this burst
+      // shared a counter with every earlier `/api/workspaces` call in this file and started already
+      // exhausted — the assertion below then failed on the run order rather than on the limiter. The
+      // counter row is cleared first for the same reason (CI ran it green and red on the same commit).
+      const limit = { name: 'tenancy-burst', limit: 2, windowSeconds: 60, scope: 'user' };
+      await db.query('delete from rate_limit_counters where bucket = $1', [`${limit.name}:user:${dave.id}`]);
+
+      const limited = route(workspacesRoute, { rateLimit: limit });
       const statuses = [];
+      const responses = [];
       for (let i = 0; i < 3; i += 1) {
         const response = await callRoute(limited, { token: tokenFor(dave) });
         statuses.push(response.statusCode);
+        responses.push(response);
       }
+
       expect(statuses).toEqual([200, 200, 429]);
+      expect(responses[0].getHeader('x-ratelimit-limit')).toBe('2');
+      expect(responses[0].getHeader('x-ratelimit-remaining')).toBe('1');
+      expect(responses[1].getHeader('x-ratelimit-remaining')).toBe('0');
+      expect(new Date(String(responses[0].getHeader('x-ratelimit-reset'))).getTime()).toBeGreaterThan(Date.now());
     });
 
     it('sets CORS headers only for allow-listed origins', async () => {

@@ -1,0 +1,29 @@
+# Provisioning-only closure — converting OPUS-MT checkpoints for CTranslate2.
+#
+# This file is *not* installed into the serving image. It exists for `python -m dubverse_worker.mt.fetch_nmt
+# --convert`, which runs once per model revision (in `.github/workflows/phase14-crosslingual.yml`, or by an
+# operator with a mirror) and writes int8 checkpoints plus a `PROVENANCE.json` digest record. Serving then needs
+# only `requirements.mt.lock.txt` (CTranslate2 + SentencePiece, ~40 MB) and the pinned files.
+#
+# Why the split: `TransformersConverter` loads the checkpoint with torch before exporting it. torch is a ~2.5 GB
+# dependency that does nothing at inference time for a 77 M-parameter Marian model, and the Phase 12 rule is that
+# the serving image contains no engine it does not execute.
+#
+# Licences: transformers Apache-2.0 · torch BSD-3-Clause · huggingface-hub Apache-2.0 · safetensors Apache-2.0 ·
+#           tokenizers Apache-2.0 · sentencepiece Apache-2.0 · ctranslate2 MIT. The converted *weights* remain
+#           OPUS-MT CC-BY-4.0 with attribution, recorded in each checkpoint's PROVENANCE.json.
+#
+# tokenizers and huggingface-hub are pinned to what transformers 4.57.6 accepts (`tokenizers<=0.23.0`,
+# `huggingface-hub<1.0`); the serving locks carry newer pins of both, which is safe precisely because this
+# closure is installed into its own throw-away virtualenv.
+#
+# transformers is pinned to the 4.x line on purpose: the 5.x line renamed model-loading entry points that
+# CTranslate2 4.9.5's converter calls by name, and a provisioning script that breaks on a minor bump is a worse
+# trade than a pin we re-verify when we regenerate.
+ctranslate2==4.9.5
+huggingface-hub==0.36.2
+safetensors==0.8.0
+sentencepiece==0.2.3
+tokenizers==0.22.2
+torch==2.16.0
+transformers==4.57.6

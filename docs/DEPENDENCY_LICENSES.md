@@ -14,7 +14,7 @@ Model weights, datasets and media binaries are inventoried separately in
 * CI runs `node scripts/license-inventory.mjs --check` and fails on any violation or any
   Python dependency missing from the inventory map.
 
-## Summary — 242 npm packages, 67 Python packages, 8 models/binaries
+## Summary — 242 npm packages, 68 Python packages, 8 models/binaries
 
 | Licence | npm |
 |---|---|
@@ -58,7 +58,7 @@ Model weights, datasets and media binaries are inventoried separately in
 | cffi | 2.1.1 | MIT-0 | worker/requirements.lock.txt |
 | click | 8.5.1 | BSD-3-Clause | worker/requirements.lock.txt, worker/requirements.asr.lock.txt |
 | cloudpickle | 3.1.3 | BSD-3-Clause | worker/requirements.tts.lock.txt |
-| ctranslate2 | 4.9.5 | MIT | worker/requirements.asr.lock.txt |
+| ctranslate2 | 4.9.5 | MIT | worker/requirements.asr.lock.txt, worker/requirements.mt.lock.txt |
 | dlinfo | 2.0.0 | MIT | worker/requirements.tts.lock.txt |
 | docopt | 0.6.2 | MIT | worker/requirements.lock.txt |
 | espeakng-loader | 0.2.4 | GPL-3.0 | worker/requirements.tts.lock.txt |
@@ -83,12 +83,12 @@ Model weights, datasets and media binaries are inventoried separately in
 | misaki | 0.9.4 | Apache-2.0 | worker/requirements.tts.lock.txt |
 | mojimoji | 0.0.13 | Apache-2.0 | worker/requirements.tts.lock.txt |
 | num2words | 0.5.14 | LGPL-2.1 | worker/requirements.lock.txt |
-| numpy | 2.4.6 | BSD-3-Clause | worker/requirements.lock.txt, worker/requirements.asr.lock.txt |
+| numpy | 2.4.6 | BSD-3-Clause | worker/requirements.lock.txt, worker/requirements.asr.lock.txt, worker/requirements.mt.lock.txt |
 | nvidia-cublas-cu12 | 12.9.3.13 | NVIDIA CUDA Toolkit licence | worker/requirements.cuda.lock.txt |
 | nvidia-cudnn-cu12 | 9.29.0.40 | NVIDIA cuDNN SLA | worker/requirements.cuda.lock.txt |
 | onnxruntime | 1.32.0 | MIT | worker/requirements.asr.lock.txt, worker/requirements.tts.lock.txt |
 | opentelemetry-api | 1.46.2 | Apache-2.0 | worker/requirements.lock.txt |
-| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | worker/requirements.lock.txt, worker/requirements.asr.lock.txt, worker/requirements.tts.lock.txt |
+| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | worker/requirements.lock.txt, worker/requirements.asr.lock.txt, worker/requirements.tts.lock.txt, worker/requirements.mt.lock.txt |
 | phonemizer | 3.6.0 | GPL-3.0 | worker/requirements.tts.lock.txt |
 | pluggy | 1.7.0 | MIT | worker/requirements.lock.txt |
 | pocketsphinx | 5.1.1 | BSD-2-Clause | worker/requirements.lock.txt |
@@ -100,9 +100,10 @@ Model weights, datasets and media binaries are inventoried separately in
 | pydantic-core | 2.50.5 | MIT | worker/requirements.lock.txt |
 | pyopenjtalk-plus | 0.4.1.post11 | MIT | worker/requirements.tts.lock.txt |
 | pytest | 9.2.0 | MIT | worker/requirements.lock.txt |
-| pyyaml | 6.0.5 | MIT | worker/requirements.asr.lock.txt |
+| pyyaml | 6.0.5 | MIT | worker/requirements.asr.lock.txt, worker/requirements.mt.lock.txt |
 | regex | 2026.12.25 | Apache-2.0 AND CNRI-Python | worker/requirements.tts.lock.txt |
 | ruff | 0.8.4 | MIT | worker/requirements.lock.txt |
+| sentencepiece | 0.2.3 | Apache-2.0 | worker/requirements.mt.lock.txt |
 | sniffio | 1.3.1 | MIT OR Apache-2.0 | worker/requirements.lock.txt |
 | sounddevice | 0.5.6 | MIT | worker/requirements.lock.txt |
 | starlette | 1.11.2 | BSD-3-Clause | worker/requirements.lock.txt |

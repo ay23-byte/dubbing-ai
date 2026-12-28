@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "created_on": "2026-12-26",
+  "description": "Phase 14 cross-language dubbing evaluation set: five source recordings, seven directions, per-line reference translations.",
+  "provenance": {
+    "source_audio": "Rendered by this repository in Phase 05 with Kokoro-82M (Apache-2.0) from the Phase 05 script; no third-party recording is used, so no rights are implicated.",
+    "reference_translations": "Written by the maintainer while implementing Phase 14, from the source line each one translates.",
+    "bilingual_review": "NOT_PERFORMED",
+    "bilingual_review_reason": "No independent bilingual reviewer was available in this environment. The automated metrics are therefore the only quality evidence, and docs/PHASE_14_REPORT.md states that plainly rather than implying a human sign-off.",
+    "entity_design": "Every line carries a proper noun (Aurora Support, Priya), a number (48213) or a date (12 March) on purpose: a dubbing product that loses them has failed even when the sentence reads well."
+  },
+  "sources": {
+    "en": {
+      "language": "en",
+      "audio_dir": "docs/phase05/audio/en-US",
+      "licence": "Kokoro-82M (Apache-2.0) output rendered by this repository",
+      "lines": [
+        {"speaker": "SPK_1", "text": "Good morning, this is Priya calling from Aurora Support."},
+        {"speaker": "SPK_1", "text": "Your order 48213 was shipped on 12 March and arrives on Tuesday."},
+        {"speaker": "SPK_2", "text": "Thank you. Please send the receipt to priya@example.com."}
+      ]
+    },
+    "hi": {
+      "language": "hi",
+      "audio_dir": "docs/phase05/audio/hi",
+      "licence": "Kokoro-82M (Apache-2.0) output rendered by this repository",
+      "lines": [
+        {"speaker": "SPK_1", "text": "सुप्रभात, मैं ऑरोरा सपोर्ट से प्रिया बोल रही हूँ।"},
+        {"speaker": "SPK_1", "text": "आपका ऑर्डर 48213 बारह मार्च को भेज दिया गया था।"},
+        {"speaker": "SPK_2", "text": "धन्यवाद। कृपया रसीद ईमेल पर भेज दीजिए।"}
+      ]
+    },
+    "es": {
+      "language": "es",
+      "audio_dir": "docs/phase05/audio/es",
+      "licence": "Kokoro-82M (Apache-2.0) output rendered by this repository",
+      "lines": [
+        {"speaker": "SPK_1", "text": "Buenos días, le llamo de Atención al Cliente de Aurora."},
+        {"speaker": "SPK_1", "text": "Su pedido 48213 se envió el doce de marzo."},
+        {"speaker": "SPK_2", "text": "Gracias. Por favor, envíe el recibo por correo electrónico."}
+      ]
+    },
+    "ja": {
+      "language": "ja",
+      "audio_dir": "docs/phase05/audio/ja",
+      "licence": "Kokoro-82M (Apache-2.0) output rendered by this repository",
+      "lines": [
+        {"speaker": "SPK_1", "text": "おはようございます。オーロラサポートのプリヤです。"},
+        {"speaker": "SPK_1", "text": "ご注文番号48213は三月十二日に発送しました。"},
+        {"speaker": "SPK_2", "text": "ありがとうございます。領収書をメールでお願いします。"}
+      ]
+    }
+  },
+  "pairs": [
+    {
+      "id": "en-hi",
+      "source": "en",
+      "target": "hi",
+      "glossary": {
+        "name": "phase14-support-names",
+        "terms": [
+          {"source": "Aurora Support", "do_not_translate": true},
+          {"source": "Priya", "do_not_translate": true},
+          {"source": "priya@example.com", "do_not_translate": true}
+        ]
+      },
+      "reference_lines": [
+        "सुप्रभात, मैं ऑरोरा सपोर्ट से प्रिया बोल रही हूँ।",
+        "आपका ऑर्डर 48213 बारह मार्च को भेज दिया गया था और मंगलवार को पहुँचेगा।",
+        "धन्यवाद। कृपया रसीद priya@example.com पर भेज दीजिए।"
+      ]
+    },
+    {
+      "id": "hi-en",
+      "source": "hi",
+      "target": "en",
+      "glossary": {
+        "name": "phase14-support-names",
+        "terms": [
+          {"source": "ऑरोरा सपोर्ट", "target": "Aurora Support"},
+          {"source": "प्रिया", "target": "Priya"}
+        ]
+      },
+      "reference_lines": [
+        "Good morning, this is Priya speaking from Aurora Support.",
+        "Your order 48213 was shipped on 12 March.",
+        "Thank you. Please send the receipt by email."
+      ]
+    },
+    {
+      "id": "en-hi-Latn",
+      "source": "en",
+      "target": "hi-Latn",
+      "glossary": {
+        "name": "phase14-support-names",
+        "terms": [
+          {"source": "Aurora Support", "do_not_translate": true},
+          {"source": "Priya", "do_not_translate": true}
+        ]
+      },
+      "reference_lines": [
+        "Suprabhat, main Aurora Support se Priya bol rahi hoon.",
+        "Aapka order 48213 barah March ko bhej diya gaya tha aur Tuesday ko pahunchega.",
+        "Dhanyavaad. Kripya receipt priya@example.com par bhej dijiye."
+      ]
+    },
+    {
+      "id": "en-es",
+      "source": "en",
+      "target": "es",
+      "glossary": {
+        "name": "phase14-support-names",
+        "terms": [
+          {"source": "Aurora Support", "target": "Atención al Cliente de Aurora"},
+          {"source": "Priya", "do_not_translate": true}
+        ]
+      },
+      "reference_lines": [
+        "Buenos días, le llamo de Atención al Cliente de Aurora.",
+        "Su pedido 48213 se envió el doce de marzo y llega el martes.",
+        "Gracias. Por favor, envíe el recibo a priya@example.com."
+      ]
+    },
+    {
+      "id": "es-en",
+      "source": "es",
+      "target": "en",
+      "glossary": {
+        "name": "phase14-support-names",
+        "terms": [
+          {"source": "Aurora", "do_not_translate": true}
+        ]
+      },
+      "reference_lines": [
+        "Good morning, I am calling from Aurora Customer Service.",
+        "Your order 48213 was shipped on 12 March.",
+        "Thank you. Please send the receipt by email."
+      ]
+    },
+    {
+      "id": "en-ja",
+      "source": "en",
+      "target": "ja",
+      "glossary": {
+        "name": "phase14-support-names",
+        "terms": [
+          {"source": "Aurora Support", "target": "オーロラサポート"},
+          {"source": "Priya", "target": "プリヤ"}
+        ]
+      },
+      "reference_lines": [
+        "おはようございます。オーロラサポートのプリヤです。",
+        "ご注文番号48213は三月十二日に発送し、火曜日に到着します。",
+        "ありがとうございます。領収書を priya@example.com までお送りください。"
+      ]
+    },
+    {
+      "id": "ja-en",
+      "source": "ja",
+      "target": "en",
+      "glossary": {
+        "name": "phase14-support-names",
+        "terms": [
+          {"source": "オーロラサポート", "target": "Aurora Support"},
+          {"source": "プリヤ", "target": "Priya"}
+        ]
+      },
+      "reference_lines": [
+        "Good morning. This is Priya from Aurora Support.",
+        "Your order number 48213 was shipped on 12 March.",
+        "Thank you. Please send the receipt by email."
+      ]
+    }
+  ]
+}

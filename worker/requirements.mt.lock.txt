@@ -1,0 +1,25 @@
+# Machine-translation runtime lock — the OPUS-MT / CTranslate2 path.
+#
+# What it covers: `dubverse_worker.mt.providers.local_nmt`, which runs bilingual Marian checkpoints through
+# CTranslate2 (int8, CPU) and tokenises with SentencePiece. Two packages carry the work; the rest of the
+# closure is shared with the runtime and ASR locks and is pinned identically here so this file can be read
+# as a complete answer to "what does translation need".
+#
+# Licences: CTranslate2 MIT · SentencePiece Apache-2.0 · numpy BSD-3-Clause · PyYAML MIT · packaging
+#           Apache-2.0/BSD. The *weights* are not in this lock — they are OPUS-MT (CC-BY-4.0), provisioned and
+#           digest-pinned by `python -m dubverse_worker.mt.fetch_nmt --convert …` and verified by `--check`.
+#
+# What is deliberately absent:
+#   * torch, transformers and sentencepiece-conversion tooling — those belong to `requirements-mt-convert.txt`,
+#     which only ever runs at provisioning time. A 400 MB torch wheel has no business in the serving image to
+#     translate 77 M parameters.
+#   * sacrebleu — the metrics in `mt/metrics.py` (chrF, TER, BLEU, entity recall) are implemented in-repo so the
+#     numbers are reproducible in an offline container.
+#
+# Regenerate: `pip install --no-cache-dir ctranslate2==4.9.5 sentencepiece==0.2.3` in a clean Python 3.11
+# virtualenv, then `pip check` and `pytest worker/tests/test_phase14_nmt.py worker/tests/test_phase14_locks.py`.
+ctranslate2==4.9.5
+numpy==2.4.6
+packaging==26.4
+PyYAML==6.0.5
+sentencepiece==0.2.3

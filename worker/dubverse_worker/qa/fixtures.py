@@ -16,6 +16,7 @@ import hashlib
 import json
 import wave
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -23,20 +24,45 @@ import numpy as np
 from ..media.extract import write_wav
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+@cache
+def _transcript(entry: str | Path) -> str:
+    """The transcript for one recording: literal text, or the vendored transcript file."""
+    if isinstance(entry, Path):
+        if not entry.exists():
+            raise FileNotFoundError(
+                f"the transcript {entry} is part of the Phase 11 test fixtures and is not shipped in the "
+                "production image; pass the text with the dataset instead of importing it from here"
+            )
+        return entry.read_text(encoding="utf-8").strip()
+    return entry
+
 AUDIO_DIR = REPO_ROOT / "worker" / "tests" / "fixtures" / "audio"
 PHASE05_AUDIO = REPO_ROOT / "docs" / "phase05" / "audio"
 
 
 @dataclass(frozen=True)
 class Source:
-    """One authorised recording, with the text that is actually spoken in it."""
+    """One authorised recording, with the text that is actually spoken in it.
+
+    `transcripts` holds either the text itself or the file it lives in, and `scripts` reads it on demand. That
+    indirection is not cosmetic: this module is imported by the cross-language runner *inside the production
+    image*, which ships the worker package but not the Phase 11 test fixtures, and reading those transcripts at
+    import time made the whole QA package unimportable there — the run died before it could report a direction.
+    """
 
     id: str
     language: str
     files: tuple[Path, ...]
-    scripts: tuple[str, ...]
+    transcripts: tuple[str | Path, ...]
     licence: str
     conditions: tuple[str, ...]
+
+    @property
+    def scripts(self) -> tuple[str, ...]:
+        """What is spoken in each file, read when it is asked for."""
+        return tuple(_transcript(entry) for entry in self.transcripts)
 
 
 SOURCES: dict[str, Source] = {
@@ -44,9 +70,9 @@ SOURCES: dict[str, Source] = {
         id="librivox-austen",
         language="en-US",
         files=(AUDIO_DIR / "librivox-austen-0880.wav", AUDIO_DIR / "librivox-austen-0920.wav"),
-        scripts=(
-            (AUDIO_DIR / "librivox-austen-0880.txt").read_text().strip(),
-            (AUDIO_DIR / "librivox-austen-0920.txt").read_text().strip(),
+        transcripts=(
+            AUDIO_DIR / "librivox-austen-0880.txt",
+            AUDIO_DIR / "librivox-austen-0920.txt",
         ),
         licence="LibriVox recording of a public-domain text (Sense and Sensibility, 1811), vendored by cmusphinx",
         conditions=("clean", "single-speaker", "16 kHz mono"),
@@ -55,7 +81,7 @@ SOURCES: dict[str, Source] = {
         id="kokoro-hi",
         language="hi",
         files=(PHASE05_AUDIO / "hi.wav",),
-        scripts=(
+        transcripts=(
             "सुप्रभात, मैं ऑरोरा सपोर्ट से प्रिया बोल रही हूँ। आपका ऑर्डर 48213 बारह मार्च को भेज दिया गया था। "
             "धन्यवाद। कृपया रसीद ईमेल पर भेज दीजिए।",
         ),
@@ -66,7 +92,7 @@ SOURCES: dict[str, Source] = {
         id="kokoro-hinglish",
         language="hi-Latn",
         files=(PHASE05_AUDIO / "hi-Latn.wav",),
-        scripts=(
+        transcripts=(
             "Namaste, main Aurora Support se Priya bol rahi hoon. Aapka order 48213 kal subah deliver ho "
             "jayega. Dhanyavaad, receipt email par bhej dijiye.",
         ),
@@ -77,7 +103,7 @@ SOURCES: dict[str, Source] = {
         id="kokoro-ja",
         language="ja",
         files=(PHASE05_AUDIO / "ja.wav",),
-        scripts=(
+        transcripts=(
             "おはようございます。オーロラサポートのプリヤです。ご注文番号48213は三月十二日に発送しました。"
             "ありがとうございます。領収書をメールでお願いします。",
         ),
@@ -88,7 +114,7 @@ SOURCES: dict[str, Source] = {
         id="kokoro-es",
         language="es",
         files=(PHASE05_AUDIO / "es.wav",),
-        scripts=(
+        transcripts=(
             "Buenos días, le llamo de Atención al Cliente de Aurora. Su pedido 48213 se envió el doce de "
             "marzo. Gracias. Por favor, envíe el recibo por correo electrónico.",
         ),
@@ -349,13 +375,70 @@ def _synthesise_script(script: str, destination: Path, seconds: float) -> tuple[
     return samples[: int(seconds * SOURCE_RATE_HZ)], repeats
 
 
+def _pyav_source_video(audio_path: Path, destination: Path, seconds: float) -> dict:
+    """Build the fixture with PyAV when there is no ffmpeg binary.
+
+    The acceptance fixture is a test pattern over real speech, and it exists so the *pipeline* can be exercised —
+    not so that a container image without the ffmpeg CLI cannot run the tests at all. PyAV ships the same encoders
+    as a library, so the fixture is built from numpy frames and the recording is muxed under them.
+    """
+    import av
+    import numpy as np
+
+    rate, width, height = 12, 640, 360
+    frames = max(1, int(round(seconds * rate)))
+    container = av.open(str(destination), mode="w")
+    try:
+        try:
+            video = container.add_stream("libx264", rate=rate)
+        except Exception:
+            video = container.add_stream("mpeg4", rate=rate)
+        video.width, video.height = width, height
+        video.pix_fmt = "yuv420p"
+
+        source = av.open(str(audio_path))
+        audio_in = source.streams.audio[0]
+        audio_rate = audio_in.rate or 16_000
+        audio_out = container.add_stream("aac", rate=audio_rate)
+
+        for index in range(frames):
+            picture = np.zeros((height, width, 3), dtype=np.uint8)
+            picture[:, :, 0] = (np.arange(width) * 255 // width).astype(np.uint8)[None, :]
+            # A moving band, kept inside the uint8 range: numpy 2 raises instead of wrapping, which is how this
+            # off-by-256 was found the first time the fallback ran in CI.
+            picture[:, :, 1] = np.uint8((index * 4) % 256)
+            picture[:, :, 2] = np.uint8(64)
+            for frame in video.encode(av.VideoFrame.from_ndarray(picture, format="rgb24")):
+                container.mux(frame)
+        for frame in video.encode():
+            container.mux(frame)
+
+        resampler = av.AudioResampler(format="fltp", layout="mono", rate=audio_rate)
+        for frame in source.decode(audio_in):
+            for resampled in resampler.resample(frame):
+                for packet in audio_out.encode(resampled):
+                    container.mux(packet)
+        for packet in audio_out.encode():
+            container.mux(packet)
+        source.close()
+    finally:
+        container.close()
+    return {
+        "path": str(destination),
+        "sha256": digest(destination),
+        "seconds": seconds,
+        "video": f"numpy pattern {width}x{height}@{rate}fps, pyav",
+        "audio": f"aac {audio_rate} from the authorised source, pyav",
+    }
+
+
 def build_source_video(audio_path: Path, destination: Path, seconds: float) -> dict:
     """Mux the source audio under a deterministic test pattern, using the worker's own FFmpeg."""
     from ..render import bin as bin_module
 
     tools = bin_module.resolve()
     if not tools.available:
-        raise RuntimeError("no ffmpeg binary is available to build the acceptance fixture")
+        return _pyav_source_video(audio_path, destination, seconds)
     command = [
         tools.ffmpeg,
         "-hide_banner",
