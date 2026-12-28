@@ -773,7 +773,7 @@ def verify(context: StageContext) -> dict:
             "independent verification failed: " + json.dumps(problems, default=str)[:800],
             code="VERIFY_FAILED",
         )
-    from ..qa import production_asr
+    from .. import production_asr
 
     lexical = {"executed": False, "reason": "second-pass ASR not configured"}
     if production_asr.required():
