@@ -74,6 +74,10 @@ class Expectation:
     #: Frames to compare against a reference render, proving burned-in captions are visible.
     burn_check: tuple[float, float] | None = None  # (timestamp_seconds, minimum_pixel_difference)
     duration_tolerance_seconds: float = 0.2
+    #: Phase 15.24: does this delivery have to carry the synthetic-voice disclosure in its own metadata?
+    #: Off for the generic verifier, which also judges files this product did not make; on for every render we
+    #: produce, because every one of those contains synthetic speech.
+    require_disclosure: bool = False
 
 
 def _normalise_probe(payload: dict, *, reader: str) -> dict:
@@ -103,6 +107,7 @@ def _normalise_probe(payload: dict, *, reader: str) -> dict:
         "duration_seconds": to_float(fmt.get("duration")),
         "size_bytes": int(to_float(fmt.get("size"))),
         "bit_rate": int(to_float(fmt.get("bit_rate"))),
+        "tags": {str(key).lower(): str(value) for key, value in (fmt.get("tags") or {}).items()},
         "video": None
         if video is None
         else {
@@ -148,6 +153,9 @@ def probe(path: Path, tools: bin_mod.Toolchain) -> dict:
     import av
 
     with av.open(str(path)) as container:
+        # Container-level tags matter as much as the streams here: the synthetic-voice disclosure lives in
+        # them, and a verifier that cannot read them would report a correct render as undisclosed.
+        container_tags = {str(key).lower(): str(value) for key, value in (container.metadata or {}).items()}
         streams = []
         for stream in container.streams:
             entry: dict = {
@@ -179,7 +187,11 @@ def probe(path: Path, tools: bin_mod.Toolchain) -> dict:
         duration = float(container.duration / 1_000_000) if container.duration else 0.0
         payload = {
             "streams": streams,
-            "format": {"format_name": container.format.name if container.format else None, "duration": duration},
+            "format": {
+                "format_name": container.format.name if container.format else None,
+                "duration": duration,
+                "tags": container_tags,
+            },
         }
     normalised = _normalise_probe(payload, reader="pyav")
     normalised["size_bytes"] = Path(path).stat().st_size if Path(path).exists() else 0
@@ -276,6 +288,33 @@ def verify(
         "format": info.get("format"),
         "probe_reader": info.get("reader"),
     }
+
+    # 1b. disclosure ------------------------------------------------------------
+    # Phase 15.24: a synthetic-voice delivery has to say so *in the file*, after it leaves the product, because
+    # container metadata is the only channel that travels with the audio when a platform strips the sidecar
+    # JSON. The gate reads the container back rather than trusting the command that wrote it, and it only
+    # applies to deliveries this product made: the generic verifier also judges files it did not create, and
+    # holding those to a disclosure rule they never agreed to would be a false failure.
+    tags = {key: value for key, value in (info.get("tags") or {}).items() if value}
+    if expectation.require_disclosure:
+        disclosed_text = " ".join(tags.values()).lower()
+        disclosure_problems = []
+        if not tags:
+            disclosure_problems.append("the container carries no metadata at all")
+        elif not any(marker in disclosed_text for marker in ("synthetic", "generated")):
+            disclosure_problems.append(f"no synthetic-voice disclosure among the container tags ({sorted(tags)})")
+        gates["synthetic_disclosure"] = {
+            "passed": not disclosure_problems,
+            "required": True,
+            "problems": disclosure_problems,
+            "tags": tags,
+        }
+    else:
+        gates["synthetic_disclosure"] = {
+            "passed": True,
+            "required": False,
+            "note": "this verification did not ask for a disclosure gate",
+        }
 
     # 2. streams ----------------------------------------------------------------
     stream_problems = []

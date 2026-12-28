@@ -100,3 +100,29 @@ The acceptance gates this phase will be judged on:
 3. no clipping and no audible timing artifact (bounded stretch, measured per segment);
 4. speaker identity is consistent and *measured* (attribution accuracy, not "the dub did not add a label");
 5. real audio and video artefacts are attached to the run, and every number in the report is regenerated from them.
+
+## 6. State at the end of Phase 15
+
+The table in §4 is what the audit found; this is what the phase left behind. Evidence and the numbers behind
+each row are in `docs/PHASE_15_REPORT.md`.
+
+| Task | Start | End | What changed |
+|---|---|---|---|
+| 15.02 Multi-speaker | PARTIAL | IMPLEMENTED | speaker label survived the adapter/`Segment` boundary; attribution measured 1.00, purity 1.00, invented 0 |
+| 15.03 Educational/technical | PARTIAL | IMPLEMENTED | WER 0.6762 → 0.2300 spoken form (0.7143 written form, disclosed in the report) |
+| 15.05 Hindi/Hinglish | PARTIAL | IMPLEMENTED | lakh/crore grouping, Devanagari digits, ₹ forms |
+| 15.06 Technical words, maths | ABSENT/PARTIAL | IMPLEMENTED | operators, exponents (pre-NFKC), fractions, roots, acronym allowlist, units, e-mail/URL |
+| 15.07 Diarization + consistency | PARTIAL | IMPLEMENTED | pitch-first diarizer kept its labels end to end; attribution scored against labelled spans |
+| 15.09 Duration-aware synthesis | PARTIAL | IMPLEMENTED | programme pacing from measured characters-per-second; take-edge trimming; 0 ms timing error |
+| 15.11 Detect/regenerate defects | IMPLEMENTED | IMPLEMENTED | bounded re-render, `speech_truncated` classification, per-take click QC, 0 defective delivered |
+| 15.13 Commercial separation | IMPLEMENTED | IMPLEMENTED | SDR now measured per case (6.0–7.6 dB) instead of asserted |
+| 15.16 De-click, clipping, silence | PARTIAL | IMPLEMENTED | `audio/cleanup.py` repairs; the mix no longer creates the clicks it measures |
+| 15.15 Ducking | IMPLEMENTED | IMPLEMENTED | applied depth measured from the gain curve (9.0 dB) |
+| 15.19 Japanese performance | PARTIAL | **UNRESOLVED** | end-to-end blocked at recognition (no ja model, no egress); synthesis RTF 0.908 measured |
+| 15.23 Watermarking | ABSENT | IMPLEMENTED | spread-spectrum 32-bit mark, 32/32 bits after AAC 128 kbps, 0 false positives |
+| 15.24 Disclosure in exports | IMPLEMENTED | IMPLEMENTED | `verify.synthetic_disclosure` reads the tag back out of the container, with a negative test |
+| 15.27 Lip-sync | BLOCKED | BLOCKED (by design) | unchanged: no licensed weights, no authorised material, no hardware |
+
+Still partial at the end of the phase, with the reason: 15.12 (no multi-minute drift measurement), 15.14
+(ducking and separation artefacts measured, no listening panel), 15.22 (studio preview exists, per-segment
+gain/rate controls do not).

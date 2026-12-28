@@ -343,6 +343,8 @@ def render(
         subtitle_tracks=len(soft_tracks),
         audio_languages=tuple(track.language for track in audio_tracks),
         expected_onset_seconds=inputs.first_speech_seconds,
+        # Every file this engine produces contains synthetic speech, so every file says so (Phase 15.24).
+        require_disclosure=True,
         subtitle_files={fmt: entry["path"] for fmt, entry in written.items()},
         subtitle_cue_count=len(cues),
         burn_check=(cues[0].start_ms / 1000.0 + 0.05, verify_mod.BURN_PIXEL_DIFF) if burn_path else None,

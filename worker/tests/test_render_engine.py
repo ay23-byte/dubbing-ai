@@ -728,3 +728,29 @@ def test_lip_sync_can_only_be_enabled_when_all_four_checks_pass() -> None:
     # The model card says `unverified_here`, so a caller's `licence_verified=True` is not enough on its own.
     assert policy.checks["licence_verified"] is False
     assert policy.enabled is False
+
+
+@needs_ffmpeg
+def test_a_delivery_without_a_disclosure_fails_its_own_gate(tmp_path: Path) -> None:
+    """Phase 15.24: the gate reads the container, so a file that carries no disclosure cannot pass it.
+
+    The positive side is covered by the render tests above, which now verify a real muxed file with
+    `require_disclosure=True`; this is the negative control that keeps the gate from being a rubber stamp.
+    """
+    source = tmp_path / "clip.mp4"
+    bin_mod.run(
+        commands.synthetic_video_command(TOOLS.ffmpeg, out=source, width=320, height=180, fps=10, seconds=1.0),
+        timeout=300,
+    )
+    result = verify.verify(
+        source,
+        verify.Expectation(
+            duration_seconds=1.0, width=320, height=180, fps=10.0, audio_channels=1, require_disclosure=True
+        ),
+        tools=TOOLS,
+        workdir=tmp_path / "verify-disclosure",
+    )
+    gate = result["gates"]["synthetic_disclosure"]
+    assert gate["required"] is True
+    assert gate["passed"] is False
+    assert gate["problems"]
