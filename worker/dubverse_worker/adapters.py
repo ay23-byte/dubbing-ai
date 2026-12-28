@@ -31,6 +31,10 @@ class Segment:
     end_seconds: float
     source_text: str
     translated_text: str = ""
+    #: Diarization label (`SPK_1`, `SPK_2`, …) when the recogniser produced one. Phase 15.07: this used to be
+    #: dropped at the adapter boundary, so every stage downstream saw a one-speaker programme even when the
+    #: diarizer had found two voices — the dub then spoke both with one voice and nothing recorded it.
+    speaker: str | None = None
 
     @property
     def duration_seconds(self) -> float:

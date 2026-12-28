@@ -45,8 +45,11 @@ TONE_PROFILES: dict[str, tuple[float, int, int]] = {
 MIN_RATE = 0.80
 MAX_RATE = 1.20
 
-#: How much faster we may re-synthesise to fit a slot before accepting an overflow.
-MAX_FIT_RATE = 1.25
+#: How much faster we may re-synthesise to fit a slot before accepting an overflow. 1.25 was the Phase 14
+#: value and it is a rate no listener mistakes for the same speaker: at a quarter faster the consonants start
+#: colliding. 1.12 is the most this pipeline will ask a voice to hurry, and it is a *re-render*, not a
+#: time-stretch, so the formants move with the rate instead of being resampled behind it.
+MAX_FIT_RATE = 1.12
 
 
 @dataclass(frozen=True)

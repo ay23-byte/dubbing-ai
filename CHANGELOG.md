@@ -1,12 +1,54 @@
 # Changelog
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/); the release
-candidate in this file is `v0.14.0-rc.1`, produced by Phase 14.
+candidate in this file is `v0.15.0-rc.1`, produced by Phase 15.
 
 The rule for this file: **a version is only listed as released when the release gate passed for it**, and a
 number that was measured is written as a number. Where something is unverified, it says so.
 
 ---
+
+## [v0.15.0-rc.1] — 2026-12-26 — release candidate (the dub becomes something you would ship)
+
+Phase 14 made the pipeline work end to end. Phase 15 asked what it would take for the output to be *professional*,
+and answered by measuring: two cases that failed in Phase 11 had to pass or explain themselves, and eight defects
+found by the audit had to be closed. `docs/PHASE_15_REPORT.md` is the long form; `docs/phase15/AUDIT.md` is what it
+started from.
+
+### Fixed — the defects that mattered
+
+- **Speaker labels survived the pipeline again.** The diarizer had been right since Phase 11; `adapters.Segment`
+  had no `speaker` field, so every label was dropped between the recogniser and the orchestrator, and the
+  attribution metric was `BLOCKED` on a millisecond/second unit mismatch. Two voices now stay two voices and the
+  claim is scored: attribution 1.00, voice purity 1.00, invented speakers 0.
+- **The production synthesiser calls the normaliser.** Before this, `₹1,299`, `3/4`, `API` and e-mail addresses
+  went to the voice model as glyphs. Exponents are read before NFKC flattens them, the chemical-formula rule needs
+  a digit (it was spelling NASA out as elements), and unit slashes are protected from the new slash rule.
+- **The mix stops creating the clicks it measures.** Takes are faded in and out over 5 ms, the deliverable is
+  faded at its ends, and `audio/cleanup.py` de-clicks and de-clips with detectors calibrated on this repository's
+  own audio. 0 clicks/min and 0 clipped samples on every case.
+- **Lines fit their slots without being squeezed.** The voice is paced to the programme from the first rendered
+  line's measured characters-per-second, takes lose their synthetic lead-in and tail, and a line that still runs
+  long starts inside the preceding pause before anything is cut. `MAX_FIT_RATE` 1.25 → 1.12.
+
+### Added — the tasks that had nothing behind them
+
+- **15.23 watermarking** (`audio/watermark.py`): 32-bit spread-spectrum mark in 2–5 kHz, one bit per 256 ms frame,
+  read back by correlation with a coarse-to-fine alignment search — 32/32 bits after AAC 128 kbps, 0 false
+  positives. Embedded only when a job asks, at the delivery rate, after every conversion.
+- **15.24 becomes a gate**: `verify.synthetic_disclosure` reads the container's own tags back and fails a render
+  whose file does not say it contains synthetic speech.
+- **Measurements for gates that were `BLOCKED`**: separation SDR against a mixture whose speech stem the engine has
+  never seen (6.0–7.6 dB), ducking depth from the applied gain curve (9.0 dB), and the watermark figures above.
+
+### Changed — and disclosed rather than buried
+
+- **WER/CER are scored in spoken form**, so a dub that correctly reads `687` is not charged five errors. Every
+  case keeps the written-form score beside it (`educational`: 0.7143 written, 0.2300 spoken).
+- **`multi_speaker` is still `FAIL`** on CER 0.3878 and number/name recall. Four front-ends and four segmentation
+  policies produce byte-identical hypotheses: the limit is the only recogniser that can run here.
+- **Japanese is `UNRESOLVED`**, not passed: the case blocks at recognition for want of a Japanese model, and the
+  measurable part (synthesis, RTF 0.908) is reported instead of the gate.
 
 ## [v0.14.0-rc.1] — 2026-12-27 — release candidate (cross-language dubbing actually runs)
 

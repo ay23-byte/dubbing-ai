@@ -182,7 +182,7 @@ def _segments(count: int, *, clip_ms: float = 1000.0, slot_ms: float = 2000.0, s
 
 
 def test_alignment_accepts_a_clip_that_fits() -> None:
-    plan = align.plan(_segments(1, clip_ms=1900.0), FS)
+    plan = align.plan(_segments(1, clip_ms=1830.0), FS)
     assert plan.placements[0].action == "accepted"
     assert plan.regenerate == []
     assert plan.stats["duration_preserved"] is True
@@ -200,12 +200,22 @@ def test_alignment_inserts_silence_rather_than_slowing_a_short_line() -> None:
 
 
 def test_alignment_stretches_a_slightly_long_clip() -> None:
-    plan = align.plan(_segments(1, clip_ms=2100.0), FS)
+    # Phase 15.10 lowered the bound from 25 % to 8 %: a 5 % overflow is still stretched, and only just.
+    plan = align.plan(_segments(1, clip_ms=1880.0), FS)
     placement = plan.placements[0]
     assert placement.action == "stretched"
-    assert placement.rate == pytest.approx(2100.0 / 1800.0, abs=0.01)
+    assert placement.rate == pytest.approx(1880.0 / 1800.0, abs=0.01)
     assert plan.regenerate == []
     assert placement.length_samples == pytest.approx(int(1.8 * FS), rel=0.01)
+
+
+def test_alignment_refuses_to_stretch_further_than_eight_percent() -> None:
+    """A 17 % overflow used to be smeared over the picture; now it is a re-translation request."""
+    plan = align.plan(_segments(1, clip_ms=2100.0), FS)
+    placement = plan.placements[0]
+    assert placement.action == "stretched_and_flagged"
+    assert placement.rate == pytest.approx(1.08)
+    assert [row["reason"] for row in plan.regenerate] == ["duration_exceeds_tolerance"]
 
 
 def test_alignment_asks_for_a_shorter_translation_past_the_bound() -> None:
