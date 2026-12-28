@@ -1,7 +1,7 @@
 {
   "name": "dubbing-ai",
   "private": true,
-  "version": "0.16.0-rc.1",
+  "version": "0.18.0-rc.1",
   "type": "module",
   "description": "AI video dubbing SaaS \u2014 genuine transcription, translation, voice synthesis and video re-rendering.",
   "engines": {
@@ -30,7 +30,9 @@
     "db:backup": "node scripts/db-backup.mjs",
     "db:restore": "node scripts/db-restore.mjs",
     "release:gate": "node scripts/release-gate.mjs",
-    "billing:check": "node scripts/check-billing-config.mjs"
+    "billing:check": "node scripts/check-billing-config.mjs",
+    "sbom": "node scripts/sbom.mjs",
+    "audit:phase18": "node scripts/phase18-audit.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.99.1",

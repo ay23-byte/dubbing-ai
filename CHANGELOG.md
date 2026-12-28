@@ -1,10 +1,96 @@
 # Changelog
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/); the release
-candidate in this file is `v0.16.0-rc.1`, produced by Phase 16.
+candidate in this file is `v0.18.0-rc.1`, produced by Phase 18. Phase 17 shipped after 0.16.0-rc.1 and is
+recorded below; the 25-cell acceptance matrix is still not executed, so 0.18.0-rc.1 is a candidate and not a
+release.
 
 The rule for this file: **a version is only listed as released when the release gate passed for it**, and a
 number that was measured is written as a number. Where something is unverified, it says so.
+
+---
+
+## [v0.18.0-rc.1] — 2026-12-26 — the release audit that decided not to call it a release
+
+Phase 18 audited all eighteen phases against the repository rather than against the phase reports, and published
+what it found. The headline is uncomfortable and deliberate: **the release candidate is not commercially ready**,
+because the acceptance matrix that proves cross-language quality has not been executed and several external
+prerequisites (legal review, a hosted environment, a translation model, a pager, a GPU host) belong to an operator,
+not to this repository. `docs/PHASE_18_FINAL_AUDIT.md` is the verdict; this entry lists what changed in the code and
+the record.
+
+### Added
+
+- **A mechanical repository audit** (`scripts/phase18-audit.mjs`, `npm run audit:phase18`): duplicate requirement
+  ids, statuses outside the vocabulary, a summary table that disagrees with its own rows, TODO markers in product
+  code, simulated behaviour defined outside `tests/`, unused declared dependencies, broken relative links, version
+  drift, advertised features with no implementation or no evidence, and credential-shaped strings. It exits non-zero,
+  so the ledger cannot silently rot again. Current run: **0 problems** across 328 requirements, 806 tracked files.
+- **A CycloneDX 1.5 SBOM** (`scripts/sbom.mjs`, `npm run sbom`) built from `package-lock.json` and the worker's six
+  `requirements*.lock.txt` files: **396 components, 328 npm + 68 Python**, each with a purl and, for npm, the licence
+  from the installed manifest.
+- **`docs/BUYER_DOCUMENTATION.md` rewritten as a handover package**: architecture, technical inventory, setup,
+  deployment, environment template, schema, API surface, licence inventory, security posture, test evidence, known
+  limitations, maintenance, infrastructure cost assumptions, ownership and third-party disclosures — each section
+  naming the artefact that proves it, and each gap stated as a gap.
+- **`docs/PHASE_18_FINAL_AUDIT.md`**: the twelve-section readiness report, including per-phase completion and the
+  requirement-by-requirement evidence index.
+
+### Changed
+
+- **`docs/IMPLEMENTATION_LEDGER.md` repaired**: twenty-five colliding identifiers renumbered (`OPS-001…007` →
+  `OPS-101…107`, `COM-005…007` → `COM-101…103`, `MT-001…010` → `MT-101…110`, `REL-004` → `REL-104`), nine
+  non-vocabulary statuses mapped onto the six-word vocabulary with their qualifiers preserved, stale
+  `NOT_STARTED` rows restated with executed evidence, and the summary table regenerated from the rows. It now
+  covers **328 requirements** where the previous table counted 149. Totals: 253 VERIFIED, 46 IMPLEMENTED,
+  2 IN_PROGRESS, 10 NOT_STARTED, 13 BLOCKED, 4 FAILED.
+- **`README.md`** states the current version, what is verified, what is blocked and where the audit lives, instead of
+  describing the product Phase 12 shipped.
+- Version strings agree again (`package.json`, `package-lock.json`, `worker/dubverse_worker/__init__.py`,
+  `worker/pyproject.toml`).
+
+### Known limitations carried forward, unchanged and unsoftened
+
+- The 25-cell acceptance matrix is **not executed**: 2 cells ran, both failed their registered gates. 23 cells are
+  blocked (no translation model, compute window, disk).
+- No translation provider is installed in the shipped image, so genuinely cross-language dubbing cannot run out of
+  the box; same-language (`en-US` → `en-US`) dubbing is what the recorded evidence covers.
+- No sample media ships with the application; a demonstration needs the operator's own authorised media.
+- No marketplace, no legal review, no hosted staging or production deployment, no GPU execution evidence.
+
+## [v0.17.0] — 2026-12-26 — production infrastructure, retention and operations
+
+Phase 17 built the operational layer and exercised it on a real PostgreSQL 16 instance, without a cloud account.
+Thirty-two tasks: twenty-five delivered, seven blocked (and named). Evidence: `docs/PHASE_17_REPORT.md`,
+`docs/phase17/evidence/*.json`.
+
+### Added
+
+- **Retention and deletion** (`worker/dubverse_worker/maintenance.py`, migration `0014_deletion_completes.sql`):
+  account deletion completes asynchronously, storage objects are swept, orphaned rows are reconciled; the deletion
+  path was repaired (defect C-2) and the workdir sweep fixed (C-3).
+- **Operational endpoints**: `/api/metrics` (Prometheus text format, token-gated, 401 without a token), honest
+  `/api/ready` (503 with the blocking dependency named), kill switches (`server/switches.js`) that answer 503.
+- **Backup, restore and rollback drills** (`scripts/phase17-drills.mjs`, `scripts/deploy-rollback.mjs`): seed,
+  isolation, backup, restore, retention and orphan checks — 6/6, three consecutive runs; restore verified 19 tables,
+  58 rows, 67 policies, 14 migrations.
+- **Alert rules and delivery** (`deploy/k8s/40-maintenance.yaml`, `scripts/test-alert-delivery.mjs`): nine rules,
+  anchors verified, 9/9 webhooks delivered, retry after 500 → 200.
+- **A load test** (`scripts/load-test.mjs`): 41 988 requests in 20 s at 50 concurrency, p50 15.9 ms, p95 60.0 ms,
+  p99 87.9 ms, error rate 0, limiter 5/20 allowed, 0 overshoot.
+- **Security scanning** (`.github/workflows/security-scan.yml`, `.gitleaks.toml`) and `docs/SECURITY_AUDIT_PHASE_17.md`.
+
+### Fixed
+
+- Nine defects found by the drills and the smoke test, including: a CommonJS import in a migration (C-1), the
+  deletion path (C-2), the workdir sweep (C-3), the kill switch not engaging (H-1), profile validation (H-2), API
+  metrics absent (H-3), the retention job (H-4), a missing storage client (H-5) and `DATABASE_SSL` unread (H-6).
+
+### Blocked in this phase, listed rather than hidden
+
+- Image builds (no Docker daemon in the audit environment), Supabase auth/JWT/RLS (no project), remote-media SSRF
+  (no such code path exists), alert delivery to a real pager, live rollback, staging/production deployment, the
+  Stripe sandbox, and a production smoke test.
 
 ---
 

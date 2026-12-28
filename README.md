@@ -4,31 +4,40 @@ AI video dubbing platform: upload a video, get it spoken in another language whi
 speaker's voice, the timing of the original delivery, and the background audio, with synchronised
 subtitles.
 
-> **Status: release candidate `v0.12.0-rc.2`.** The pipeline is real end to end: uploads validated by
-> their bytes, a durable queue with leases and dead letters, PocketSphinx/faster-whisper recognition,
-> local NLLB translation, Kokoro synthesis, FFmpeg rendering with seven verification gates, a
-> browser-tested studio, and server-side entitlements over a sandbox billing provider. Phase 11 measured it
-> on real media (30 case-executions, thresholds registered before the runs); Phase 12 prepared and validated
-> the production deployment, added the observability to run it, and audited the whole thing; Phase 13 put the
-> AI engines *into* the production image and executed them there, because Phase 12's own audit found the image
-> had no engine at all.
+> **Status: release candidate `v0.18.0-rc.1` — audited, not commercially ready.** Eighteen phases are complete and
+> the final audit (`docs/PHASE_18_FINAL_AUDIT.md`) is in. The pipeline is real end to end: uploads validated by their
+> bytes, a durable queue with leases and dead letters, PocketSphinx/faster-whisper recognition, local NLLB
+> translation, Kokoro synthesis, FFmpeg rendering with seven verification gates, a browser-tested studio, and
+> server-side entitlements over a sandbox billing provider.
 >
-> **What is verified:** English (US) dubbing passes every pre-registered threshold (WER 0.315, TTS lexical
-> CER 0.019, RTF 1.06–1.32, all render gates). Noisy audio passes (WER 0.382). Multi-speaker (WER 0.538,
-> number recall 0.50) and dense educational narration (WER 0.676) **fail their thresholds** and are
-> documented rather than hidden. Japanese renders at RTF 1.85–1.89 and is **not** release quality. Kokoro
-> synthesis was executed in eight languages (RTF 0.823–1.007, no clipping after two takes were limited), and
-> the production renderer produced a real H.264/AAC file that passed all seven of its gates.
+> **What is verified, with numbers.** English (US) dubbing passes every pre-registered threshold on the two cells
+> that ran (WER 0.315, TTS lexical CER 0.019, RTF 1.06–1.32, all render gates). Noisy audio passes (WER 0.382).
+> Multi-speaker (WER 0.538, number recall 0.50) and dense educational narration (WER 0.676) **fail their
+> thresholds** and are documented rather than hidden. Japanese renders at RTF 1.85–1.89 and is **not** release
+> quality. Kokoro synthesis was executed in eight languages (RTF 0.823–1.007). The production renderer produced a
+> real H.264/AAC file that passed all seven of its gates. The operational layer was exercised on PostgreSQL 16:
+> backup/restore 6/6 drills, three consecutive runs; a load test of 41 988 requests at p95 60 ms with a zero error
+> rate; nine alert rules with 9/9 webhook deliveries. **328 requirements are tracked; 253 carry executed evidence,
+> 46 are implemented, 13 are blocked, 4 have failed.**
 >
-> **What is not done:** nothing is deployed. This repository has no cloud account, domain, Supabase project
-> or GPU host attached, so the production topology is *prepared and validated* (126 structural checks, a
-> tested API entrypoint, a verified backup/restore drill, a fail-closed deploy pipeline) but never executed.
-> **GPU inference is unverified**: the GPU image builds and has never run a transcription (no device).
-> Whisper checkpoint digests are resolved by the evidence workflow and are marked `unpinned` until applied.
-> The privacy policy and terms are drafts for review. The honest matrix is
-> [`docs/SUPPORTED_LANGUAGES.md`](docs/SUPPORTED_LANGUAGES.md); the audits are
-> [`docs/PHASE_12_RELEASE_REPORT.md`](docs/PHASE_12_RELEASE_REPORT.md) and
-> [`docs/PHASE_13_REPORT.md`](docs/PHASE_13_REPORT.md).
+> **What is not done — the four things that stop a commercial release.** These are named here, in the changelog and
+> in the audit, and none of them is a documentation gap:
+> 1. **The 25-cell acceptance matrix has not been executed.** Two cells ran and both failed their registered gates
+>    (name recall 0.750 and 0.727 against a 1.0 gate). 23 cells are blocked: no translation provider is installed in
+>    the shipped image, and two need a longer compute window than the audit host allows. So there is **no recorded
+>    evidence of genuinely cross-language dubbing quality** — the recorded evidence is `en-US` → `en-US`.
+> 2. **Nothing is deployed.** No cloud account, domain, Supabase project, pager or GPU host is attached. The
+>    topology is *prepared and validated* (126 structural checks, a tested API entrypoint, verified backup/restore,
+>    a fail-closed deploy pipeline) but has never run against a hosted environment. GPU inference is unverified.
+> 3. **The legal layer is a draft.** The privacy policy and terms carry a draft banner, the consent record stores
+>    the signed artefact but not a consent-text version or checksum, and no lawyer has reviewed the EU AI Act
+>    Art. 50 / BIPA-style position.
+> 4. **No sample media ships.** A demonstration needs the operator's own authorised media; `public/` holds icons
+>    only.
+>
+> Read [`docs/SUPPORTED_LANGUAGES.md`](docs/SUPPORTED_LANGUAGES.md) for the honest language matrix,
+> [`docs/PHASE_18_FINAL_AUDIT.md`](docs/PHASE_18_FINAL_AUDIT.md) for the readiness verdict and
+> [`docs/BUYER_DOCUMENTATION.md`](docs/BUYER_DOCUMENTATION.md) for the handover package.
 
 ## Quick start
 
@@ -100,6 +109,10 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
 ```
 
 ## Documentation (read in this order)
+
+The release verdict is [`docs/PHASE_18_FINAL_AUDIT.md`](docs/PHASE_18_FINAL_AUDIT.md); the handover package
+(architecture, inventory, setup, deployment, schema, API, licences, security, evidence, limitations, cost
+assumptions, ownership) is [`docs/BUYER_DOCUMENTATION.md`](docs/BUYER_DOCUMENTATION.md).
 
 1. [`AGENTS.md`](AGENTS.md) — contribution rules, quality gates, definition of done.
 2. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — as-built vs target architecture, data model,
@@ -186,6 +199,14 @@ docs/           architecture, roadmap, ledger, acceptance matrix, security, depl
   scrape configuration, TLS configuration, production Dockerfile and deploy workflow.
 * `node scripts/release-gate.mjs` — documentation present and filled, one version string across three files,
   Phase 11 evidence intact, thresholds unloosened, no tracked secrets, limitations section on the landing page.
+  Current run: **42/42 mandatory gates pass**, with six environmental items listed as unverifiable (image builds,
+  a live deployment, real Supabase JWTs, TLS issuance, a real pager, GPU execution).
+* `npm run audit:phase18` — the repository audit: duplicate requirement ids, statuses outside the ledger's
+  vocabulary, a summary table that disagrees with its own rows, TODO markers in product code, simulated behaviour
+  defined outside `tests/`, unused declared dependencies, broken relative links, version drift, advertised features
+  with no implementation or no evidence, and credential-shaped strings. Current run: **0 problems**.
+* `npm run sbom` — CycloneDX 1.5 bill of materials from `package-lock.json` and the worker lockfiles
+  (`docs/phase18/SBOM.cdx.json`, 396 components); `npm run sbom -- --check` fails if it is stale.
 * `npm run build` — production bundle.
 * `tests/qa/marketing-claims.test.ts` — the product page cannot re-acquire a claim the product cannot meet.
 * CI also lints and tests the Python worker (`ruff`, `pytest`), **starts** it and asserts `/health`

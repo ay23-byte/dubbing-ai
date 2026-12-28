@@ -1,0 +1,26 @@
+# Clean installation — task 18.18
+# git clone of 3a6044b into an empty directory; no node_modules, no build cache, npm cache warm.
+
+## npm ci --ignore-scripts
+
+found 0 vulnerabilities
+
+## npm run typecheck
+typecheck exit=0
+
+## npx vitest run
+[2m Test Files [22m [1m[32m37 passed[39m[22m[90m (37)[39m
+[2m      Tests [22m [1m[32m449 passed[39m[22m[90m (449)[39m
+[2m   Duration [22m 47.31s[2m (tests 92%, import 5%, transform 2%)[22m
+
+## npm run build
+✓ 2230 modules transformed.
+✓ built in 5.44s
+
+## npm run audit:phase18
+
+ledger rows: 383 · tracked: 807 files / 103.6 MB · features verified: 17/17 · markers: 0
+→ docs/phase18/evidence/AUDIT.json
+
+## npm run release:gate
+[gate] 42/42 passed, 0 advisory, 0 failed
