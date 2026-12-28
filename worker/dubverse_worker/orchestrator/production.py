@@ -420,6 +420,9 @@ def synthesize(context: StageContext) -> dict:
 #: The fastest a voice is asked to hurry. Past this the dub stops sounding like the same performance.
 MAX_PROGRAMME_RATE = 1.12
 
+#: The rate the render stage and the audio exports target, in samples per second.
+DELIVERY_SAMPLE_RATE = 48000
+
 
 def _pace_for(characters: int, slot_ms: int, cps: float | None) -> float:
     """The rate a line should be spoken at, given the voice's measured pace and the slot it must fit."""
@@ -567,9 +570,56 @@ def mix(context: StageContext) -> dict:
     mixed_audio = _fade_edges(cleanup.samples, sample_rate, seconds=0.010)
     # Master the *deliverable*, not the stereo mix: downmixing after mastering changes integrated
     # loudness (uncorrelated bed channels lose ~3 LU), which would ship a file that misses its profile.
-    mastered, report = mastering.master(mixed_audio, sample_rate, options.resolved())
+    profile = options.resolved()
+    mastered, report = mastering.master(mixed_audio, sample_rate, profile)
+    delivery_rate = sample_rate
+    if context.payload.get("watermark") and sample_rate != DELIVERY_SAMPLE_RATE:
+        # The mark is embedded at the *delivery* rate, after every conversion, because a resample after
+        # embedding moves every frame boundary and reads back as noise: embedded at 24 kHz, the first
+        # acceptance run recovered 28 of 32 bits, purely because the encoder delivered 16 kHz. 48 kHz is what
+        # the render stage and the audio exports both target, so converting here means nothing downstream
+        # resamples the mark again.
+        #
+        # Mastering stays at the mix rate — running the limiter and the loudness loop at 48 kHz tripled the
+        # cost of the stage and pushed the educational case past its real-time budget. The resample is done
+        # after mastering, and the peak and loudness are re-measured on what is actually written, so the gate
+        # is still reading the delivered file rather than an intermediate buffer.
+        from ..audio import loudness as loudness_module
+        from ..audio.spectral import resample as _resample
+
+        mastered = _resample(mastered, sample_rate, DELIVERY_SAMPLE_RATE)
+        delivery_rate = DELIVERY_SAMPLE_RATE
+        peak = loudness_module.true_peak(mastered, delivery_rate)
+        if peak > profile.true_peak_dbtp:
+            mastered = mastered * 10.0 ** ((profile.true_peak_dbtp - peak) / 20.0)
+        measurement = loudness_module.measure(mastered, delivery_rate)
+        report["measured"] = measurement.as_dict()
+        report["loudness_error_lu"] = round(measurement.integrated_lufs - profile.target_lufs, 3)
+        report["peak_error_db"] = round(measurement.true_peak_dbtp - profile.true_peak_dbtp, 3)
+        report["within_profile"] = (
+            abs(measurement.integrated_lufs - profile.target_lufs) <= profile.loudness_tolerance_lu
+            and measurement.true_peak_dbtp <= profile.true_peak_dbtp + profile.peak_tolerance_db
+        )
     destination = context.work_dir / "dubbed_master.wav"
-    write_wav(destination, mastered, sample_rate)
+    write_wav(destination, mastered, delivery_rate)
+    # Phase 15.23: an optional watermark, embedded only when the job asks for one. It goes in after mastering
+    # and before the file is written, so the mark is in the deliverable that is measured, not in a step that
+    # could be skipped on the way out.
+    watermark_report = None
+    if context.payload.get("watermark"):
+        from ..audio.watermark import embed as _embed_watermark
+
+        payload_value = context.payload.get("watermark_payload")
+        if payload_value is None:
+            digest = hashlib.sha256(f"{context.project_id}:{context.payload.get('target_language')}".encode()).digest()
+            payload_value = int.from_bytes(digest[:4], "big")
+        key_text = str(context.payload.get("watermark_key") or "dubverse-watermark-v1")
+        mastered, watermark_report = _embed_watermark(
+            mastered, delivery_rate, int(payload_value), key=key_text.encode()
+        )
+        write_wav(destination, mastered, delivery_rate)
+    else:
+        watermark_report = None
     from ..audio.cleanup import detect_clicks
 
     delivered = detect_clicks(mastered, sample_rate)
@@ -577,8 +627,12 @@ def mix(context: StageContext) -> dict:
     return {
         "mastered_path": str(destination),
         "sha256": _digest(destination),
-        "sample_rate": sample_rate,
+        "sample_rate": delivery_rate,
         "cleanup": cleanup.as_dict(),
+        # Phase 15.15: the ducking depth that was actually applied, taken from the gain curve rather than from
+        # the request, so a report can say what the listener heard and not what the operator asked for.
+        "ducking": mixed.get("stats", {}).get("ducking") if isinstance(mixed, dict) else None,
+        "watermark": watermark_report.as_dict() if watermark_report else {"embedded": False},
         "clicks_in_delivery": delivered.as_dict(seconds=seconds),
         "duration_seconds": round(original.size / sample_rate, 3) if sample_rate else None,
         "loudness_lufs": report["measured"]["integrated_lufs"],

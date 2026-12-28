@@ -366,6 +366,27 @@ def segment_timing(placements: list[dict], *, stretch_bound: float = 0.08) -> di
     }
 
 
+def decode_audio(path) -> tuple:
+    """Read any delivered audio (wav or a codec inside a container) back as (samples, sample_rate)."""
+    from pathlib import Path
+
+    import numpy as np
+
+    from .fixtures import read_wav
+
+    target = Path(path)
+    if target.suffix.lower() == ".wav":
+        return read_wav(target)
+    import av
+
+    with av.open(str(target)) as container:
+        stream = container.streams.audio[0]
+        rate = stream.codec_context.sample_rate
+        blocks = [frame.to_ndarray().reshape(-1) for frame in container.decode(stream)]
+    samples = np.concatenate(blocks).astype(np.float64) if blocks else np.zeros(0)
+    return samples, rate
+
+
 def audio_clicks(samples, sample_rate: int) -> int:
     """Detected click count for a clip, via the audio engine's own detector."""
     from ..audio.cleanup import detect_clicks

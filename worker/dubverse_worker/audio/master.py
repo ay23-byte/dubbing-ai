@@ -407,6 +407,7 @@ def export(
     *,
     fmt: str | None = None,
     bit_depth: int = 16,
+    bit_rate: int = 192_000,
 ) -> dict:
     """Write a deliverable. WAV/FLAC by hand, M4A (AAC) through PyAV, which is already a worker dependency.
 
@@ -469,7 +470,7 @@ def export(
             audio.sample_rate = sample_rate
             with av.open(str(target), mode="w", format="mp4") as container:
                 stream = container.add_stream("aac", rate=sample_rate, layout=layout)
-                stream.bit_rate = 192_000
+                stream.bit_rate = bit_rate
                 for packet in stream.encode(audio):
                     container.mux(packet)
                 for packet in stream.encode(None):

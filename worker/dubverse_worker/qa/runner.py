@@ -203,6 +203,10 @@ def run_case(
         "target_language": target,
         "voice_id": "default",
         "render_spec": {"profile": "source", "subtitle_mode": "soft", "audio_exports": ()},
+        # Phase 15.23: evidence runs carry the watermark so its survival through an encode is measured, not
+        # asserted. The payload is a fixed number here so the verification knows what it should read back.
+        "watermark": True,
+        "watermark_payload": 0x5EED1234,
     }
     context = StageContext(
         job_id=case_id,
@@ -619,6 +623,14 @@ def _measure(
         )
         if clicky:
             measured["audio"]["defective_clip_indices"] = clicky
+        mix_stats = (mix.get("mix") or {}).get("ducking") or {}
+        if mix_stats.get("ducking"):
+            measured["audio"]["ducking"] = mix_stats
+            measured["audio"]["ducking_depth_db"] = abs(float(mix_stats.get("min_gain_db") or 0.0))
+        measured["separation"] = _measure_separation(Path(str(mix["mastered_path"])))
+        measured["watermark"] = _measure_watermark(
+            context, source_audio=Path(str(context.output("extract")["audio_path"])), work_dir=work_dir
+        )
     else:
         measured["audio"] = {"status": result.stages.get("mix", {}).get("status", "BLOCKED")}
 
@@ -702,6 +714,91 @@ def _measure(
         "dubbed_minutes": round(sourced, 3),
     }
     return measured
+
+
+def _measure_separation(mastered: Path) -> dict:
+    """SDR of the separation engine on this programme's own speech, against a known bed.
+
+    These fixtures are speech only, so there is nothing real to separate: the mixture is built here from the
+    delivered dub plus a deterministic chordal bed, which is stated in the result rather than implied. What is
+    measured is real — the engine is handed a mixture whose speech stem it has never seen and is scored against
+    it — and the alternative, reporting the separation gate as unmeasurable, would leave 15.13 unevidenced.
+    """
+    import numpy as np
+
+    from ..audio import separate
+    from ..audio.spectral import as_mono
+    from . import metrics as scoring
+
+    samples, rate = scoring.decode_audio(mastered)
+    speech = as_mono(samples)
+    if speech.size < rate:
+        return {"status": "BLOCKED", "reason": "the delivered programme is too short to separate"}
+    time_axis = np.arange(speech.size) / rate
+    bed = (
+        0.12 * np.sin(2 * np.pi * 220.0 * time_axis)
+        + 0.08 * np.sin(2 * np.pi * 277.0 * time_axis)
+        + 0.06 * np.sin(2 * np.pi * 330.0 * time_axis)
+    )
+    mixture = speech + bed
+    started = time.perf_counter()
+    result = separate.separate(mixture, rate)
+    elapsed = time.perf_counter() - started
+    score = separate.separation_score(result.dialogue, speech)
+    return {
+        "status": "MEASURED",
+        "sdr_db": score["sdr_db"],
+        "gain": score["gain"],
+        "provider": result.provider,
+        "seconds": round(elapsed, 2),
+        "artifacts": result.artifacts,
+        "mixture": "synthetic chordal bed (220/277/330 Hz) added to this programme's delivered dub; "
+        "the delivered dub is the reference speech stem",
+    }
+
+
+def _measure_watermark(context: StageContext, *, source_audio: Path, work_dir: Path) -> dict:
+    """Did the mark survive the delivery chain, and does unmarked audio stay unmarked?
+
+    The mark is verified on an AAC encode at the registered bitrate rather than on the WAV it was written into:
+    a watermark that only exists in the master is a claim about a file nobody receives. The false-positive rate
+    comes from the same detector run over the *source* recording, which carries no mark.
+    """
+    from ..audio import master as mastering
+    from ..audio import watermark as marking
+    from . import metrics as scoring
+
+    request = context.payload.get("watermark")
+    mixed = context.output("mix") if "mix" in context.outputs else {}
+    report = (mixed or {}).get("watermark") or {}
+    if not request or not report.get("embedded"):
+        return {
+            "status": "NOT_APPLICABLE",
+            "reason": "this run requested no watermark" if not request else report.get("note") or "not embedded",
+        }
+    expected = int(context.payload.get("watermark_payload") or 0)
+    key = str(context.payload.get("watermark_key") or "dubverse-watermark-v1").encode()
+    encoded = work_dir / "watermark-qc.m4a"
+    samples, rate = scoring.decode_audio(Path(str(mixed["mastered_path"])))
+    mastering.export(samples, encoded, rate, fmt="m4a", bit_rate=128_000)
+    recovered_samples, recovered_rate = scoring.decode_audio(encoded)
+    found = marking.detect(recovered_samples, recovered_rate, key=key)
+    comparison = marking.compare(expected, found)
+    control_samples, control_rate = scoring.decode_audio(source_audio)
+    control = marking.detect(control_samples, control_rate, key=key)
+    return {
+        "status": "MEASURED",
+        "algorithm": report.get("algorithm"),
+        "payload_hex": report.get("payload_hex"),
+        "bit_accuracy": comparison["bit_accuracy"],
+        "bits": comparison["bits"],
+        "bits_correct": comparison["bits_correct"],
+        "payload_match": comparison["payload_match"],
+        "false_positive_rate": 1.0 if control.detected else 0.0,
+        "control_confidence": round(control.confidence, 3),
+        "encode": {"codec": "aac", "bit_rate": 128_000, "sample_rate": recovered_rate},
+        "detection": found.as_dict(),
+    }
 
 
 def _score_in_common_script(language: str, reference: str, hypothesis: str) -> tuple[str, str, str | None]:
@@ -878,6 +975,10 @@ def _metric_value(metrics: dict, name: str):
         "voice_purity": ("speakers", "voice_purity"),
         "clicks_per_minute": ("audio", "clicks_per_minute"),
         "defective_segments": ("audio", "defective_segments"),
+        "watermark_bit_accuracy": ("watermark", "bit_accuracy"),
+        "watermark_false_positive_rate": ("watermark", "false_positive_rate"),
+        "separation_sdr_db": ("separation", "sdr_db"),
+        "ducking_depth_db": ("audio", "ducking_depth_db"),
     }
     path = paths.get(name)
     if not path:
