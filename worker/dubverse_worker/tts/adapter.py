@@ -22,6 +22,26 @@ from .types import SynthesisOptions
 from .voices import assign_voices, resolve_voice
 
 
+def _speakable(text: str, language: str) -> tuple[str, dict]:
+    """Apply the text normaliser, and record what it changed.
+
+    Failure to normalise must never fail a synthesis: the normaliser refuses empty or oversized input, and a
+    stage that already has text should speak it rather than raise. The fallback is recorded instead.
+    """
+    from .text import normalize
+
+    try:
+        normalized = normalize(text, language)
+    except Exception as error:
+        return text, {"applied": False, "reason": f"{type(error).__name__}: {error}"}
+    return normalized.spoken, {
+        "applied": True,
+        "rules": list(normalized.rules),
+        "warnings": list(normalized.warnings),
+        "spoken_characters": len(normalized.spoken),
+    }
+
+
 @dataclass
 class SynthesisAdapter:
     """Adapter over the provider chain, keeping the last call's provenance for the report."""
@@ -55,8 +75,12 @@ class SynthesisAdapter:
         # the voice, or the engine pronounces the line with the wrong phoneme set and produces noise.
         spoken_as = spec.language or language
         requested_rate = float(max(0.85, min(1.35, rate or 1.0)))
+        # Phase 15.04-15.06: normalise before speaking. The engine (`tts.synth`) has always done this, but the
+        # adapter the production stages use went straight to the provider, so "₹1,299", "3/4", "API" and
+        # "priya@example.com" reached the model exactly as written and were read as glyphs or skipped.
+        spoken_text, normalisation = _speakable(text, spoken_as)
         provider, audio = self.chain.synthesize(
-            text, spec, SynthesisOptions(language=spoken_as, voice_id=spec.id, rate=requested_rate)
+            spoken_text, spec, SynthesisOptions(language=spoken_as, voice_id=spec.id, rate=requested_rate)
         )
         write_wav(destination, audio.samples, audio.sample_rate)
         self.last = {
@@ -71,6 +95,7 @@ class SynthesisAdapter:
             # Recorded because a dub that hits its slot by making the voice talk fast is a real trade-off,
             # not a free win: the report has to be able to say which segments were sped up at generation.
             "requested_rate": round(requested_rate, 3),
+            "normalisation": normalisation,
         }
         return Path(destination)
 

@@ -155,6 +155,7 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "minus": "minus", "point": "point", "to": "to", "version": "version {v}",
         "at": "at", "and": "and", "number": "number", "of": "of", "am": "A M", "pm": "P M",
         "date": "{month} {day}{ordinal}, {year}", "day_month": "{day} {month}", "until": "to",
+        "over": "over", "power_short": " to the power of {b}", "square_root": "the square root of",
     },
     "es": {
         "percent": "{n} por ciento", "power": "{a} por diez elevado a {b}", "plus": "más",
@@ -162,12 +163,14 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "at": "a las", "and": "y", "number": "número", "of": "de", "am": "de la mañana",
         "pm": "de la tarde", "date": "{day} de {month} de {year}", "day_month": "{day} de {month}",
         "until": "hasta",
+        "over": "sobre", "power_short": " elevado a {b}", "square_root": "la raíz cuadrada de",
     },
     "hi": {
         "percent": "{n} प्रतिशत", "power": "{a} गुणा दस की घात {b}", "plus": "प्लस",
         "minus": "माइनस", "point": "दशमलव", "to": "से", "version": "संस्करण {v}",
         "at": "बजे", "and": "और", "number": "नंबर", "of": "का", "am": "सुबह", "pm": "शाम",
         "date": "{day} {month} {year}", "day_month": "{day} {month}", "until": "तक",
+        "over": "बटा", "power_short": " की घात {b}", "square_root": "का वर्गमूल",
     },
     "ja": {
         "percent": "{n}パーセント", "power": "{a}かける十の{b}乗", "plus": "プラス",
@@ -287,6 +290,134 @@ def digit_words(digits: str, language: str) -> str:
 def _plural_unit(table: dict[str, tuple[str, str]], unit: str, value: float) -> str:
     singular, plural = table[unit]
     return singular if abs(value - 1) < 1e-9 else plural
+
+
+# ---------------------------------------------------------------- technical speech
+#
+# Phase 15.06. A technical or educational script is full of things a reader says differently from how they are
+# written: exponents, roots, comparisons, fractions, acronyms, addresses. Feeding them to a neural voice
+# produces either a stutter or a wrong word, and the Phase 11 educational case is exactly this material.
+
+#: Glyphs that are said as a phrase, per language.
+MATH_WORDS: dict[str, dict[str, str]] = {
+    "en": {
+        "√": " square root of ",
+        "≤": " is less than or equal to ",
+        "≥": " is greater than or equal to ",
+        "≠": " is not equal to ",
+        "≈": " is approximately ",
+        "±": " plus or minus ",
+        "∞": " infinity ",
+        "∫": " the integral of ",
+        "Σ": " the sum of ",
+        "→": " gives ",
+        "°": " degrees ",
+    },
+    "es": {
+        "√": " raíz cuadrada de ",
+        "≤": " es menor o igual que ",
+        "≥": " es mayor o igual que ",
+        "≠": " no es igual a ",
+        "≈": " es aproximadamente ",
+        "±": " más o menos ",
+        "∞": " infinito ",
+        "∫": " la integral de ",
+        "Σ": " la suma de ",
+        "→": " da ",
+        "°": " grados ",
+    },
+    "hi": {
+        "√": " का वर्गमूल ",
+        "≤": " से छोटा या बराबर ",
+        "≥": " से बड़ा या बराबर ",
+        "≠": " के बराबर नहीं ",
+        "≈": " लगभग ",
+        "±": " प्लस माइनस ",
+        "∞": " अनंत ",
+        "∫": " का समाकल ",
+        "Σ": " का योग ",
+        "→": " देता है ",
+        "°": " डिग्री ",
+    },
+}
+
+#: Words for the exponent, per language.
+EXPONENT_WORDS = {"en": " to the power of ", "es": " elevado a ", "hi": " की घात "}
+
+#: Fraction names. Only the ones a script actually uses; anything else falls back to "x over y".
+FRACTIONS = {
+    "en": {"1/2": "one half", "1/3": "one third", "2/3": "two thirds", "1/4": "one quarter",
+           "3/4": "three quarters", "1/8": "one eighth"},
+    "es": {"1/2": "un medio", "1/3": "un tercio", "2/3": "dos tercios", "1/4": "un cuarto",
+           "3/4": "tres cuartos", "1/8": "un octavo"},
+    "hi": {"1/2": "आधा", "1/3": "एक तिहाई", "2/3": "दो तिहाई", "1/4": "एक चौथाई",
+           "3/4": "तीन चौथाई", "1/8": "एक आठवाँ"},
+}
+
+#: Acronyms that are *said as words*, not spelled out. Everything else in capitals is spelled.
+PRONOUNCEABLE_ACRONYMS = frozenset(
+    {"NASA", "NATO", "UNESCO", "UNICEF", "OPEC", "AIDS", "SARS", "COVID", "LASER", "RADAR", "SCUBA", "GIF", "JPEG"}
+)
+
+#: A capitals token longer than this is not an initialism this rule can reason about.
+MAX_ACRONYM_LENGTH = 6
+
+#: Tokens that look like acronyms but are units: the unit pass turns "4 GB" into "four gigabytes", which is
+#: better than "four G B", so they are excluded from the spelling rule.
+UNIT_TOKENS = frozenset({"KB", "MB", "GB", "TB", "PB", "Hz", "KHZ", "MHZ", "GHZ", "KW", "KWH", "MW"})
+
+_SUPERSCRIPT_DIGITS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
+_EMAIL = re.compile(r"\b([\w.+-]+)@([\w-]+(?:\.[\w-]+)+)\b")
+_URL = re.compile(r"\bhttps?://([^\s/]+)(/[^\s]*)?")
+
+
+def _spell_out(token: str) -> str:
+    """`API` -> `A P I`, which is how these are read aloud."""
+    return " ".join(letter for letter in token)
+
+
+def _fraction_words(text: str, language: str, rules: list[str]) -> str:
+    table = FRACTIONS.get(language, FRACTIONS["en"])
+
+    def replace(match: re.Match[str]) -> str:
+        numerator, denominator = int(match.group(1)), int(match.group(2))
+        if denominator == 0:
+            return match.group(0)
+        written = f"{numerator}/{denominator}"
+        if written in table:
+            rules.append(f"fraction {written}")
+            return table[written]
+        rules.append("fraction")
+        return (
+            f"{number_words(numerator, language)} {_template(language, 'over')} "
+            f"{number_words(denominator, language)}"
+        )
+
+    return re.sub(r"(?<![\w/])(\d{1,3})/(\d{1,3})(?![\w/])", replace, text)
+
+
+def _devanagari_digits(text: str, language: str, rules: list[str]) -> str:
+    """Devanagari digits are digits: `४८२१३` has to be said as a number, not skipped."""
+    if not any("०" <= char <= "९" for char in text):
+        return text
+    rules.append("devanagari digits")
+
+    def replace(match: re.Match[str]) -> str:
+        digits = "".join(str("०१२३४५६७८९".index(char)) for char in match.group(0))
+        return number_words(int(digits), language)
+
+    return re.sub("[०-९]+", replace, text)
+
+
+def _indian_grouping(text: str, language: str, rules: list[str]) -> str:
+    """`1,20,000` is one lakh twenty thousand, not a malformed number."""
+    pattern = re.compile(r"(?<![\w.,])(\d{1,2}(?:,\d{2})+,\d{3})(?![\w.,])")
+
+    def replace(match: re.Match[str]) -> str:
+        rules.append("indian digit grouping")
+        return str(int(match.group(1).replace(",", "")))
+
+    return pattern.sub(replace, text)
 
 
 # ------------------------------------------------------------------ pronunciation
@@ -541,6 +672,10 @@ class TextNormalizer:
             formula = match.group(1)
             if not re.fullmatch(r"(?:[A-Z][a-z]?\d*)+", formula) or len(formula) < 2:
                 return formula
+            # A digit is what separates a formula from an acronym: the same pattern matches "NASA" and "CO2",
+            # and spelling NASA out letter by letter as chemical elements is how Phase 15 found this.
+            if not re.search(r"\d", formula):
+                return formula
             rules.append("chemical formula")
             parts = re.findall(r"([A-Z][a-z]?)(\d*)", formula)
             spoken = []
@@ -682,6 +817,84 @@ class TextNormalizer:
                 rules.append(f"abbreviation {written}")
         return text
 
+    def _technical(self, text: str, language: str, rules: list[str]) -> str:
+        """Say technical, mathematical and written-only forms the way a reader says them.
+
+        Phase 15.06. Order matters here: fractions and exponents become words before the generic number pass
+        sees their digits, and the acronym rule runs last so it cannot spell out something an earlier pass
+        produced.
+        """
+        lang = base_language(language)
+
+        def caret_exponent(match: re.Match[str]) -> str:
+            words = number_words(abs(int(match.group(2))), lang)
+            if match.group(2).startswith("-"):
+                words = f"{_template(language, 'minus')} {words}"
+            return f"{match.group(1)}{_template(language, 'power_short').format(b=words)}"
+
+        text = re.sub(r"(?<![\w])(\w+)\^(\d+|-[0-9])", caret_exponent, text)
+
+        # Roots written with a radicand: `√16` is "the square root of sixteen".
+        text = re.sub(
+            r"√\s?(\d[\d,]*)",
+            lambda m: f"{_template(language, 'square_root')} {number_words(int(m.group(1).replace(',', '')), lang)}",
+            text,
+        )
+        if "√" in text:
+            rules.append("square root")
+
+        for glyph, spoken in MATH_WORDS.get(lang, MATH_WORDS["en"]).items():
+            if glyph in text:
+                rules.append(f"maths {glyph}")
+                text = text.replace(glyph, spoken)
+
+        text = _fraction_words(text, lang, rules)
+        text = _indian_grouping(text, lang, rules)
+        text = _devanagari_digits(text, lang, rules)
+
+        # Addresses. A reader says "at" and "dot", not the glyphs.
+        def email(match: re.Match[str]) -> str:
+            rules.append("email address")
+            local = match.group(1).replace(".", " dot ").replace("_", " underscore ").replace("+", " plus ")
+            domain = match.group(2).replace(".", " dot ")
+            return f"{local} {_template(language, 'at')} {domain}"
+
+        text = _EMAIL.sub(email, text)
+
+        def url(match: re.Match[str]) -> str:
+            rules.append("web address")
+            host = match.group(1).replace(".", " dot ").replace("/", " slash ")
+            path = (match.group(2) or "").lstrip("/")
+            path = path.replace("/", " slash ").replace(".", " dot ").replace("_", " underscore ")
+            return f"{host} slash {path}".strip()
+
+        text = _URL.sub(url, text)
+
+        # `HTTP/2`, `I/O`, `and/or`: a slash between two short tokens is said aloud. Fractions were already
+        # converted above, and units ("km/h") are handled by their own pass, which runs next.
+        def slash(match: re.Match[str]) -> str:
+            left, right = match.group(1), match.group(2)
+            # `km/h` is a unit, not two words: the units pass owns it and would no longer recognise it.
+            if f"{left}/{right}".lower() in {"km/h", "m/s", "mps", "g/l", "ml/l"}:
+                return match.group(0)
+            rules.append("slash")
+            return f"{left} slash {right}"
+
+        if lang in {"en", "es"}:
+            text = re.sub(r"(?<![\w/])([A-Za-z]{1,4})/([A-Za-z0-9]{1,4})(?![\w/])", slash, text)
+
+        # Acronyms: spell out what is not a word, leave what is (NASA is not "N A S A").
+        def acronym(match: re.Match[str]) -> str:
+            token = match.group(0)
+            if token in PRONOUNCEABLE_ACRONYMS or token in UNIT_TOKENS or len(token) > MAX_ACRONYM_LENGTH:
+                return token
+            rules.append(f"acronym {token}")
+            return _spell_out(token)
+
+        if lang in {"en", "es"}:
+            text = re.sub(r"(?<![\w])([A-Z]{2,})(?![\w])", acronym, text)
+        return text
+
     def _symbols(self, text: str, language: str, rules: list[str]) -> str:
         for symbol, spoken in _SYMBOLS.items():
             if symbol in text:
@@ -693,6 +906,9 @@ class TextNormalizer:
         text = _SUB.sub(lambda m: str("₀₁₂₃₄₅₆₇₈₉".index(m.group(0))), text)
         text = text.replace("—", ", ").replace("–", ", ").replace("(", ", ").replace(")", ", ")
         text = text.replace(";", ".").replace("&", " and ")
+        # After replacing a semicolon the next word begins a sentence; TTS prosody and a recogniser both read
+        # a lowercase sentence start as an error, and a listener hears an odd pause.
+        text = re.sub(r"\.\s+([a-zà-ÿа-я])", lambda m: ". " + m.group(1).upper(), text)
         text = re.sub(r"[ \t]+", " ", text)
         text = re.sub(r"\s+([,.!?।])", r"\1", text)
         text = re.sub(r"([,.!?।])(?=[^\s.,!?।])", r"\1 ", text)
@@ -721,11 +937,24 @@ class TextNormalizer:
             rules.extend(markup_rules)
 
         def prepare(chunk: str) -> str:
+            # Exponents first: NFKC (which the rest of this pipeline needs, for ligatures and full-width
+            # forms) turns `r²` into `r2`, and by then the fact that it was a power is gone.
+            def exponent(match: re.Match[str]) -> str:
+                rules.append("superscript")
+                digits = match.group(2).translate(_SUPERSCRIPT_DIGITS)
+                value = int(digits.lstrip("-"))
+                words = number_words(value, base_language(language))
+                if digits.startswith("-"):
+                    words = f"{_template(language, 'minus')} {words}"
+                return f"{match.group(1)}{_template(language, 'power_short').format(b=words)}"
+
+            chunk = re.sub(r"(\w)([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)", exponent, chunk)
             chunk = unicodedata.normalize("NFKC", chunk)
             chunk, applied = self.dictionary.apply(chunk, language)
             if applied:
                 rules.extend(f"pronunciation {item}" for item in applied)
             chunk = self._abbreviations(chunk, language, rules)
+            chunk = self._technical(chunk, language, rules)
             chunk = self._symbols(chunk, language, rules)
             chunk = self._numbers(chunk, language, rules)
             chunk = self._punctuation(chunk, language)
