@@ -100,8 +100,9 @@ A few numbers need their meaning stated, or they will be read as something they 
 
 ## 5. The cells that ran — and the uncomfortable result
 
-Two cells ran, three times each. Every measurement below is identical across the three passes (the harness stores
-them separately; the stability gate compares verdicts cell by cell).
+Two cells ran, three times each. Every quality measurement below — WER through cue timing — is identical across the
+three passes, which are stored separately and compared cell by cell by the stability gate. Only the timings and the
+memory high-water move, so those are given as the range the three passes produced rather than as one reading.
 
 | Measurement | `english-30s` | `english-120s` | Gate | Verdict |
 |---|---|---|---|---|
@@ -128,12 +129,16 @@ Three things in that table deserve to be stated plainly rather than buried:
 1. **Neither executed cell passes.** Name recall fails on both: three of four names in the 30-second script and
    sixteen of twenty-two in the two-minute script survive the round trip through synthesis and re-recognition. The
    misses are proper nouns — the place names the script uses — and a recogniser that was never trained on them will
-   mis-hear them however cleanly they were spoken. The gate is right to fail this: a viewer hearing "Bristol" where
-   the script said "Bristol" is not the question; the question is whether the delivered audio is intelligible to a
-   machine listener, and on names it measurably is not.
-2. **The two-minute cell has two defective segments**: one segment was sent back for re-translation because it did not
-   fit its slot, and one lost speech to truncation. On a two-minute programme with twenty-one segments that is a 10 %
-   defect rate, and Phase 15's gate says zero.
+   mis-hear them however cleanly they were spoken, so part of this failure belongs to the measurement instrument. That
+   does not make it a pass: the gate asks whether a listener can recover the name from the delivered audio, an ASR is
+   the only independent listener available here, and it recovers three of four and sixteen of twenty-two. What the
+   number cannot tell us is how much of the miss is the synthesiser's pronunciation and how much is the recogniser's
+   vocabulary — which is exactly why the human review in §8 is not optional.
+2. **The two-minute cell has two defective segments.** One is identifiable: the alignment stage requested
+   re-translation for a segment that did not fit its slot. The other is a take the harness counted as defective —
+   truncated speech or a click — and the record does not break that count down by cause, which is a gap in the evidence
+   rather than in the pipeline. On a two-minute programme with twenty-one segments, two defects is a 10 % rate against
+   a gate of zero.
 3. **Memory scales badly with programme length.** The mix stage peaks at **858 MB for thirty seconds** and
    **2.23 GB for two minutes** — roughly 110× and 290× the size of the float64 programme itself. The measurement is in
    the case records stage by stage. At that trajectory a 15-minute cell needs more memory than this host has, which is
