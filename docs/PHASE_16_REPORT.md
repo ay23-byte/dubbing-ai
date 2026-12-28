@@ -76,8 +76,9 @@ recording repeated as evidence about a long one.
 - **Thresholds registered first.** `docs/phase16/thresholds.json` (34 gates) was committed before any case ran; it
   records the sha256 of the Phase 15 file it inherits, and a test fails if any inherited bound was weakened.
 - **Three consecutive passes.** `pass-1`, `pass-2` and `pass-3` each carry their own case records, their own resource
-  numbers and their own git commit (`5a0a50c`, clean tree, `git_dirty: false` in all three). The harness compares verdicts cell by cell across the three and reports a flake as
-  a failure of the stability gate even when two of the three passed.
+  numbers and their own git commit (`25e0854`, clean tree, `git_dirty: false` in all three). The harness compares
+  verdicts cell by cell across the three and reports a flake as a failure of the stability gate even when two of the
+  three passed.
 - **The real pipeline.** Every executed case calls the production stages — upload, validate, extract, ASR, translate,
   synthesize, align, mix, render — and the render stage's seven verification gates. Nothing is re-implemented for the
   matrix; there is no mocked recogniser, no scripted translation and no probe render.
@@ -126,9 +127,9 @@ memory high-water move, so those are given as the range the three passes produce
 | True peak | −0.77 dBTP | −0.90 dBTP | ≤ −1.0 dBTP | PASS |
 | Clipped samples / clicks | 0 / 0 | 0 / 0 | = 0 | PASS |
 | Subtitle cue timing (from the delivered MP4) | median 12 ms, max 34 ms | median 12 ms, max 36 ms | ≤ 200 ms | PASS |
-| Real-time factor (product stages) | 1.27 – 1.33 | 1.30 – 1.36 | ≤ 1.6 | PASS |
-| Throughput per programme minute | 76 – 80 s | 78 – 82 s | ≤ 96 s | PASS |
-| Peak RSS (own process) | 990 – 999 MB | 2234 MB | ≤ 3072 MB | PASS |
+| Real-time factor (product stages) | 1.17 – 1.27 | 1.20 – 1.30 | ≤ 1.6 | PASS |
+| Throughput per programme minute | 70 – 76 s | 72 – 78 s | ≤ 96 s | PASS |
+| Peak RSS (own process) | 993 – 1122 MB | 2331 – 2333 MB | ≤ 3072 MB | PASS |
 | Cost | $0.00/min | $0.00/min | local engines | — |
 
 Three things in that table deserve to be stated plainly rather than buried:
@@ -147,10 +148,10 @@ Three things in that table deserve to be stated plainly rather than buried:
    rather than in the pipeline. On a two-minute programme with twenty-one segments, two defects is a 10 % rate against
    a gate of zero.
 3. **Memory scales badly with programme length.** The mix stage peaks at **858 MB for thirty seconds** and
-   **2.23 GB for two minutes** — roughly 110× and 290× the size of the float64 programme itself. The measurement is in
+   **2.33 GB for two minutes** — roughly 110× and 290× the size of the float64 programme itself. The measurement is in
    the case records stage by stage. At that trajectory a 15-minute cell needs more memory than this host has, which is
    why the long cells are blocked on memory as well as on the clock; and a 3 GB peak-memory gate is met on two minutes
-   only by a factor of 1.4.
+   only by a factor of 1.3.
 
 ### Why name recall fails, and how much of it is the instrument
 
@@ -232,8 +233,8 @@ Two of those causes are worth separating from the rest:
 
 | Gate | Measured | Verdict |
 |---|---|---|
-| Peak RSS ≤ 3072 MB | 2234.4 MB (worst cell) | PASS |
-| Product processing ≤ 96 s per programme minute | 81.7 s (worst cell); harness wall clock 103.7 s per minute reported as context | PASS |
+| Peak RSS ≤ 3072 MB | 2333.2 MB (worst cell) | PASS |
+| Product processing ≤ 96 s per programme minute | 77.8 s (worst cell); harness wall clock 98.8 s per minute reported as context | PASS |
 | Evidence completeness = 1.0 | 1.0 — every executed cell left its record, digests and media | PASS |
 | Cross-pass stability = 1.0 | 1.0 — no cell changed verdict across three passes | PASS |
 | Subtitle cue timing ≤ 200 ms | 36 ms worst cue | PASS |

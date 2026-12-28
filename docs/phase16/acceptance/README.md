@@ -19,14 +19,14 @@ though the media itself lives outside the tree.
 
 | Pass | Cell | Status | Case wall time | Peak RSS | Record |
 |---|---|---|---|---|---|
-| pass-1 | `english-30s` | COMPLETE / FAIL | 48.78 s | 991.8 MB | `pass-1/enus-30s.json` |
-| pass-1 | `english-120s` | COMPLETE / FAIL | 198.51 s | 2218.0 MB | `pass-1/enus-120s.json` |
-| pass-2 | `english-30s` | COMPLETE / FAIL | 48.93 s | 998.1 MB | `pass-2/enus-30s.json` |
-| pass-2 | `english-120s` | COMPLETE / FAIL | 190.57 s | 2232.8 MB | `pass-2/enus-120s.json` |
-| pass-3 | `english-30s` | COMPLETE / FAIL | 49.08 s | 998.1 MB | `pass-3/enus-30s.json` |
-| pass-3 | `english-120s` | COMPLETE / FAIL | 189.93 s | 2233.5 MB | `pass-3/enus-120s.json` |
+| pass-1 | `english-30s` | COMPLETE / FAIL | 44.97 s | 992.6 MB | `pass-1/enus-30s.json` |
+| pass-1 | `english-120s` | COMPLETE / FAIL | 184.17 s | 2333.2 MB | `pass-1/enus-120s.json` |
+| pass-2 | `english-30s` | COMPLETE / FAIL | 47.1 s | 1120.3 MB | `pass-2/enus-30s.json` |
+| pass-2 | `english-120s` | COMPLETE / FAIL | 187.43 s | 2332.5 MB | `pass-2/enus-120s.json` |
+| pass-3 | `english-30s` | COMPLETE / FAIL | 48.31 s | 1121.8 MB | `pass-3/enus-30s.json` |
+| pass-3 | `english-120s` | COMPLETE / FAIL | 197.54 s | 2331.3 MB | `pass-3/enus-120s.json` |
 
-All three passes ran against commit `567047f6`, the same fixture digests, and the same
+All three passes ran against commit `25e0854f`, a clean working tree (`git_dirty: false`), the same fixture digests, and the same
 registered thresholds (sha256 `235a1edbb95e3ad5…`). Every quality measurement is identical
 across the passes; only the wall times and the memory high-water move.
 
@@ -41,8 +41,8 @@ Nothing is blocked: every scenario now has evidence.
 
 | Gate | Measured | Verdict |
 |---|---|---|
-| peak_rss_mb | 2233.5 | PASS |
-| processing_seconds_per_audio_minute | 78.24 | PASS |
+| peak_rss_mb | 2333.2 | PASS |
+| processing_seconds_per_audio_minute | 77.82 | PASS |
 | subtitle_cue_timing_error_ms | 36.0 | PASS |
 | evidence_complete | 1.0 | PASS |
 | stability_across_passes | 1.0 | PASS |

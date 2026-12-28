@@ -1,8 +1,8 @@
 {
   "pass_id": "pass-2",
-  "started_at": "2026-12-28T09:06:34+00:00",
-  "git_commit": "567047f6b6828045b2ac571eb9fcb7941083af1a",
-  "git_dirty": true,
+  "started_at": "2026-12-28T09:21:21+00:00",
+  "git_commit": "25e0854fdadbff4895a33047d19c9865862f83fb",
+  "git_dirty": false,
   "thresholds_sha256": "235a1edbb95e3ad55fd52c7baa48d32d533be87f2c2542e2d10136c706be28d0",
   "cells": [
     {
@@ -10,8 +10,8 @@
       "source_language": "en-US",
       "target_language": "en-US",
       "duration_seconds": 30,
-      "started_at": "2026-12-28T09:02:35+00:00",
-      "product_seconds_per_audio_minute": 76.98,
+      "started_at": "2026-12-28T09:17:26+00:00",
+      "product_seconds_per_audio_minute": 74.1,
       "status": "COMPLETE",
       "overall": "FAIL",
       "verdicts": {
@@ -68,10 +68,10 @@
         "clicks_per_minute": 0.0,
         "defective_segments": 0,
         "subtitle_cue_timing_error_ms": 34.0,
-        "real_time_factor": 1.283,
+        "real_time_factor": 1.235,
         "cost_usd_per_minute": 0.0
       },
-      "case_file": "/tmp/p16/pass-2/work/enus-30s.json",
+      "case_file": "/tmp/p16b/pass-2/work/enus-30s.json",
       "subtitle_cue_timing": {
         "status": "MEASURED",
         "cues": 5,
@@ -81,22 +81,22 @@
       },
       "stage_memory_mb": {
         "upload": null,
-        "validate": 52.6,
-        "extract": 62.8,
-        "asr": 163.6,
+        "validate": 518.1,
+        "extract": 526.8,
+        "asr": 627.4,
         "translate": null,
-        "synthesize": 420.8,
-        "align": 420.8,
-        "mix": 858.7,
-        "render": 858.7,
-        "verify": 858.7
+        "synthesize": 627.4,
+        "align": 627.4,
+        "mix": 988.8,
+        "render": 988.8,
+        "verify": 988.8
       },
       "fixture_construction": "continuous synthetic narration: 5 distinct sentences synthesised once each at 16000 Hz and concatenated with 0.12s gaps; nothing repeated, nothing tiled",
-      "peak_rss_mb": 998.1,
-      "fixture_seconds": 0.01,
-      "seconds": 48.93,
-      "wall_seconds": 48.94,
-      "seconds_per_audio_minute": 97.86,
+      "peak_rss_mb": 1120.3,
+      "fixture_seconds": 0.0,
+      "seconds": 47.1,
+      "wall_seconds": 47.11,
+      "seconds_per_audio_minute": 94.2,
       "disk_mb": 14.6,
       "evidence_complete": true
     },
@@ -105,8 +105,8 @@
       "source_language": "en-US",
       "target_language": "en-US",
       "duration_seconds": 120,
-      "started_at": "2026-12-28T09:03:24+00:00",
-      "product_seconds_per_audio_minute": 75.06,
+      "started_at": "2026-12-28T09:18:14+00:00",
+      "product_seconds_per_audio_minute": 73.26,
       "status": "COMPLETE",
       "overall": "FAIL",
       "verdicts": {
@@ -163,10 +163,10 @@
         "clicks_per_minute": 0.0,
         "defective_segments": 2,
         "subtitle_cue_timing_error_ms": 36.0,
-        "real_time_factor": 1.251,
+        "real_time_factor": 1.221,
         "cost_usd_per_minute": 0.0
       },
-      "case_file": "/tmp/p16/pass-2/work/enus-120s.json",
+      "case_file": "/tmp/p16b/pass-2/work/enus-120s.json",
       "subtitle_cue_timing": {
         "status": "MEASURED",
         "cues": 21,
@@ -176,25 +176,25 @@
       },
       "stage_memory_mb": {
         "upload": null,
-        "validate": 52.7,
-        "extract": 88.7,
-        "asr": 173.9,
+        "validate": 518.0,
+        "extract": 552.5,
+        "asr": 637.5,
         "translate": null,
-        "synthesize": 473.6,
-        "align": 473.6,
-        "mix": 2232.8,
-        "render": 2232.8,
-        "verify": 2232.8
+        "synthesize": 637.5,
+        "align": 637.5,
+        "mix": 2332.5,
+        "render": 2332.5,
+        "verify": 2332.5
       },
       "fixture_construction": "continuous synthetic narration: 21 distinct sentences synthesised once each at 16000 Hz and concatenated with 0.12s gaps; nothing repeated, nothing tiled",
-      "peak_rss_mb": 2232.8,
-      "fixture_seconds": 0.02,
-      "seconds": 190.57,
-      "wall_seconds": 190.59,
-      "seconds_per_audio_minute": 95.28,
+      "peak_rss_mb": 2332.5,
+      "fixture_seconds": 0.01,
+      "seconds": 187.43,
+      "wall_seconds": 187.43,
+      "seconds_per_audio_minute": 93.72,
       "disk_mb": 72.7,
       "evidence_complete": true
     }
   ],
-  "invocations": 4
+  "invocations": 1
 }

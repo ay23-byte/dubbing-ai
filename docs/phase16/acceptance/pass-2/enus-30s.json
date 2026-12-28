@@ -6,13 +6,13 @@
   "stages": {
     "upload": {
       "status": "OK",
-      "source_path": "/tmp/p16/pass-2/work/enus-30s/source.mp4",
+      "source_path": "/tmp/p16b/pass-2/work/enus-30s/source.mp4",
       "sha256": "052030f9828e46249993f9d4c3e81289d9829854dd30970094dabb7b74b502ba"
     },
     "validate": {
       "status": "OK",
-      "seconds": 0.253,
-      "peak_rss_mb": 52.6,
+      "seconds": 0.163,
+      "peak_rss_mb": 518.1,
       "output": {
         "duration_seconds": 30.0,
         "sha256": null
@@ -20,8 +20,8 @@
     },
     "extract": {
       "status": "OK",
-      "seconds": 0.056,
-      "peak_rss_mb": 62.8,
+      "seconds": 0.048,
+      "peak_rss_mb": 526.8,
       "output": {
         "audio_path": "source.wav",
         "sample_rate": 16000,
@@ -30,8 +30,8 @@
     },
     "asr": {
       "status": "OK",
-      "seconds": 4.347,
-      "peak_rss_mb": 163.6,
+      "seconds": 4.342,
+      "peak_rss_mb": 627.4,
       "output": {
         "segment_count": 5,
         "first_segments": [
@@ -65,8 +65,8 @@
     },
     "synthesize": {
       "status": "OK",
-      "seconds": 23.818,
-      "peak_rss_mb": 420.8,
+      "seconds": 22.677,
+      "peak_rss_mb": 627.4,
       "output": {
         "clip_count": 5,
         "voice": "default",
@@ -75,8 +75,8 @@
     },
     "align": {
       "status": "OK",
-      "seconds": 0.008,
-      "peak_rss_mb": 420.8,
+      "seconds": 0.005,
+      "peak_rss_mb": 627.4,
       "output": {
         "placements": 5,
         "sample_rate": 24000,
@@ -108,8 +108,8 @@
     },
     "mix": {
       "status": "OK",
-      "seconds": 9.36,
-      "peak_rss_mb": 858.7,
+      "seconds": 9.157,
+      "peak_rss_mb": 988.8,
       "output": {
         "mastered_path": "dubbed_master.wav",
         "sha256": "2948d1e3048419a8851f5cc1b6ce6a2ecbf35fa26af202ec1aca41c780cadec5",
@@ -121,8 +121,8 @@
     },
     "render": {
       "status": "OK",
-      "seconds": 0.508,
-      "peak_rss_mb": 858.7,
+      "seconds": 0.495,
+      "peak_rss_mb": 988.8,
       "output": {
         "decision": {
           "mode": "copy",
@@ -145,7 +145,7 @@
           "decode_clean": true
         },
         "video": {
-          "path": "/tmp/p16/pass-2/work/enus-30s/render/dub_en_US_dubbed.mp4",
+          "path": "/tmp/p16b/pass-2/work/enus-30s/render/dub_en_US_dubbed.mp4",
           "bytes": 4054615,
           "sha256": "f1933c54f69e421c35a46e0d373677db7572a46231814279a06cb7cb93d5910a"
         },
@@ -157,13 +157,13 @@
           "vtt"
         ],
         "soft_tracks": 2,
-        "seconds": 0.4990661144256592
+        "seconds": 0.485806941986084
       }
     },
     "verify": {
       "status": "OK",
-      "seconds": 0.128,
-      "peak_rss_mb": 858.7,
+      "seconds": 0.151,
+      "peak_rss_mb": 988.8,
       "output": {
         "passed": true,
         "gates": {
@@ -371,7 +371,7 @@
       "sdr_db": 7.66,
       "gain": 0.9318,
       "provider": "spectral-mask-v1",
-      "seconds": 3.08,
+      "seconds": 2.98,
       "artifacts": {
         "executed": true,
         "leakage_db": 0.69,
@@ -466,8 +466,8 @@
     },
     "operation": {
       "status": "MEASURED",
-      "latency_seconds": 38.478,
-      "real_time_factor": 1.283,
+      "latency_seconds": 37.038,
+      "real_time_factor": 1.235,
       "cost_usd_per_minute": 0.0,
       "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
       "dubbed_minutes": 0.5
@@ -657,7 +657,7 @@
       },
       "real_time_factor": {
         "verdict": "PASS",
-        "value": 1.283,
+        "value": 1.235,
         "threshold": {
           "max": 1.6,
           "source": "Phase 11's registered target, kept: a dubbing job that cannot beat real time on CPU is not shippable."
@@ -709,7 +709,7 @@
   "audit": {
     "fixture": {
       "audio": {
-        "path": "/tmp/p16/pass-2/work/enus-30s/source.wav",
+        "path": "/tmp/p16b/pass-2/work/enus-30s/source.wav",
         "sha256": "746d4b9cfd7a4ed835f5b476be6fba9e7233913688fea4efa2a79a5b271c0d55",
         "sample_rate": 16000,
         "language": "en-US",
@@ -747,6 +747,10 @@
         ],
         "construction": "continuous synthetic narration: 5 distinct sentences synthesised once each at 16000 Hz and concatenated with 0.12s gaps; nothing repeated, nothing tiled",
         "licence": "synthetic audio from the Kokoro-82M (Apache-2.0) voice bank; script generated in-repo",
+        "rate": 1.0,
+        "speech_rate_wpm": 152.0,
+        "music_db": null,
+        "music": null,
         "conditions": [
           "clean",
           "single-speaker",
@@ -757,7 +761,7 @@
         "reused": true
       },
       "video": {
-        "path": "/tmp/p16/pass-2/work/enus-30s/source.mp4",
+        "path": "/tmp/p16b/pass-2/work/enus-30s/source.mp4",
         "sha256": "052030f9828e46249993f9d4c3e81289d9829854dd30970094dabb7b74b502ba",
         "seconds": 30.0,
         "video": "testsrc2 640x360@12fps, libx264 ultrafast",
@@ -770,6 +774,6 @@
         "commit": ""
       }
     },
-    "peak_rss_mb": 998.1
+    "peak_rss_mb": 1120.3
   }
 }

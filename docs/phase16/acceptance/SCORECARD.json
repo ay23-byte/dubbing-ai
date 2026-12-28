@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-28T09:11:04+00:00",
+  "generated_at": "2026-12-28T09:25:33+00:00",
   "thresholds_sha256": "235a1edbb95e3ad55fd52c7baa48d32d533be87f2c2542e2d10136c706be28d0",
-  "git_commit": "567047f6b6828045b2ac571eb9fcb7941083af1a",
+  "git_commit": "25e0854fdadbff4895a33047d19c9865862f83fb",
   "matrix": {
     "cells": 25,
     "executed": 2,
@@ -776,18 +776,18 @@
     "rows": {
       "peak_rss_mb": {
         "metric": "peak_rss_mb",
-        "value": 2233.5,
+        "value": 2333.2,
         "threshold": "<= 3072",
         "verdict": "PASS",
         "reason": "The reference worker hosts 3.9 GB and must leave room for the API process; a dub that needs more than 3 GB of RSS is not deployable on the reference hardware. Registered before the Phase 16 runs."
       },
       "processing_seconds_per_audio_minute": {
         "metric": "processing_seconds_per_audio_minute",
-        "value": 78.24,
+        "value": 77.82,
         "threshold": "<= 96.0",
         "verdict": "PASS",
         "reason": "RTF 1.6 expressed per minute of programme, so a long cell's duration and its cost are compared on the same axis. Registered before the Phase 16 runs.",
-        "context": "harness wall clock, including fixture construction and measurement, peaks at 99.2 s per minute of programme; the gate is applied to the product's own throughput"
+        "context": "harness wall clock, including fixture construction and measurement, peaks at 98.8 s per minute of programme; the gate is applied to the product's own throughput"
       },
       "subtitle_cue_timing_error_ms": {
         "metric": "subtitle_cue_timing_error_ms",
@@ -836,20 +836,20 @@
     "stability_across_passes": 1.0
   },
   "resources": {
-    "peak_rss_mb": 2233.5,
-    "seconds_per_audio_minute": 99.25,
+    "peak_rss_mb": 2333.2,
+    "seconds_per_audio_minute": 98.77,
     "disk_mb": 72.7
   },
   "environment": {
-    "generated_at": "2026-12-28T08:58:27+00:00",
-    "git_commit": "567047f6b6828045b2ac571eb9fcb7941083af1a",
+    "generated_at": "2026-12-28T09:11:42+00:00",
+    "git_commit": "25e0854fdadbff4895a33047d19c9865862f83fb",
     "git_dirty": false,
     "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
     "python": "3.11.2",
     "cpus": 2,
     "memory_total_mb": 3939.9,
-    "memory_available_mb": 2787.7,
-    "disk_free_mb": 2958.0,
+    "memory_available_mb": 2774.5,
+    "disk_free_mb": 2731.1,
     "adapters": {
       "asr": "SpeechRecognitionAdapter",
       "mt": "MissingAdapter",
@@ -929,12 +929,12 @@
     {
       "path": "MATRIX.json",
       "bytes": 11896,
-      "sha256": "27ce8f92cb9bacd191a2ff41e39a12cbff7331f0cc967be0c22af603fa0be16d"
+      "sha256": "6af334f41d16c7bd45321156b30ca53b1c55ce8865fc50a0c5ca13b9b0dfb49e"
     },
     {
       "path": "PREFLIGHT.json",
       "bytes": 1961,
-      "sha256": "964b5416c49c205f9b4b3a68c57f8144a44decbc895c5db7b0f57ed3091223bf"
+      "sha256": "8792cb632649c774f96b8b0d4135d2c0454508b38d576280351f07667fd92be6"
     },
     {
       "path": "SCENARIOS.json",
@@ -942,304 +942,114 @@
       "sha256": "9ff9ff6d94449a93539fb7ace3d4f77969f64d7c9bce8f4b6c13ce5bbbb17e41"
     },
     {
-      "path": "SCORECARD.json",
-      "bytes": 82800,
-      "sha256": "59e5ab8c9086687a55a5fc9a7a993cd6490e2ff7d4778db7846bc491847e6736"
-    },
-    {
-      "path": "acceptance/MATRIX.json",
-      "bytes": 11318,
-      "sha256": "b837fef9fe19be8645c7e268976469ecb117674cd82e8ff4906bfedc6a7c9630"
-    },
-    {
-      "path": "acceptance/PREFLIGHT.json",
-      "bytes": 1960,
-      "sha256": "cfca46b39e72830cd05d5ee1768e3cdc0350860f74211907f3e258f86b7826da"
-    },
-    {
-      "path": "acceptance/SCENARIOS.json",
-      "bytes": 20122,
-      "sha256": "ec05d3a0ddbebefed92fcc3d5557461b132663620693761b9b5133b1a259a4b0"
-    },
-    {
-      "path": "acceptance/SCORECARD.json",
-      "bytes": 80160,
-      "sha256": "0705a58a8ce2425bdd5213eecc9f678a1dda8a0533f4ff702582b2b3d6896111"
-    },
-    {
-      "path": "acceptance/fixtures/continuous-enus-120s.json",
-      "bytes": 5520,
-      "sha256": "488ab3eb02ca6e86f886987eb6db8b3beb5f311c5c02d07f185239fce94cf128"
-    },
-    {
-      "path": "acceptance/fixtures/continuous-enus-30s.json",
-      "bytes": 1885,
-      "sha256": "71b820c49a443dcb7d2dd559cea0a1bb06bedcb3b37ef087590ba49ab6639902"
-    },
-    {
-      "path": "acceptance/pass-1/PASS.json",
-      "bytes": 6882,
-      "sha256": "0853c57824135ad31eb451745f8fd6a9f5618941e91e6eac75f34d04d1f476ec"
-    },
-    {
-      "path": "acceptance/pass-1/enus-120s.json",
-      "bytes": 27061,
-      "sha256": "ef40fe226671ebb889b5ae24e4b9895b4baa9633789203b1abf194685e139e39"
-    },
-    {
-      "path": "acceptance/pass-1/enus-30s.json",
-      "bytes": 22859,
-      "sha256": "e6743c7f1edaab8b45b18f0890df655d10fce638031152690d81c22ca806ed04"
-    },
-    {
-      "path": "acceptance/pass-2/PASS.json",
-      "bytes": 6880,
-      "sha256": "04f1657d238acf9f66a47cadbe51c37f76fa25c8bce1e308aa25e998578d3065"
-    },
-    {
-      "path": "acceptance/pass-2/enus-120s.json",
-      "bytes": 27058,
-      "sha256": "189a00a9820aa3a027fa211ff710d91ec673767453a7c2c6e8217bed79020256"
-    },
-    {
-      "path": "acceptance/pass-2/enus-30s.json",
-      "bytes": 22860,
-      "sha256": "2956e00e709d6c6bebdba966f70bab34d1aca83ca14a6012586cc11c94de8a15"
-    },
-    {
-      "path": "acceptance/pass-3/PASS.json",
-      "bytes": 6884,
-      "sha256": "36e244f8e0cd53e07ae6dae885e01a4b07b7d0d857bb2fcc7ac31731f6be35fd"
-    },
-    {
-      "path": "acceptance/pass-3/enus-120s.json",
-      "bytes": 27060,
-      "sha256": "8c30b6ddb0963cd0c8a160f66b8c603c62793228b4b4d7fe92989fc2a498b5f8"
-    },
-    {
-      "path": "acceptance/pass-3/enus-30s.json",
-      "bytes": 22857,
-      "sha256": "8cb9a835d38ec3f65398d00f13a5503740deefaa9a3f2f5227ebd2774a563e3b"
-    },
-    {
-      "path": "fixtures/condition-music_db-15.0-r1.00-m-sentences/0000.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0000.wav",
       "bytes": 331820,
       "sha256": "5e2b2f7ffe22c873ef99d25727ae3d453dcaf12efbb0a2b662b835f38f13a4b2"
     },
     {
-      "path": "fixtures/condition-music_db-15.0-r1.00-m-sentences/0001.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0001.wav",
       "bytes": 310316,
       "sha256": "ac2ceb04ad9577dfe2b62490fb737368fd4767b46a38373cc7934a770c6f0377"
     },
     {
-      "path": "fixtures/condition-music_db-15.0-r1.00-m-sentences/0002.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0002.wav",
       "bytes": 349228,
       "sha256": "19963a7723ccc8a4ea02c2a54fe7eb9a8b3a39f0737619071397adf0a728ff26"
     },
     {
-      "path": "fixtures/condition-music_db-15.0-r1.00-m-sentences/0003.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0003.wav",
       "bytes": 219180,
       "sha256": "ed15f27b07fdb2bcd34bb78bad632dd0250c88d5b83f13c2fd5c86e605d816fe"
     },
     {
-      "path": "fixtures/condition-music_db-15.0-r1.00-m-sentences/0004.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0004.wav",
       "bytes": 306220,
       "sha256": "5f9b57535d36d617105c90c96318166c88aeb67ed65cfb185df3ecb19ef1d54b"
     },
     {
-      "path": "fixtures/condition-music_db-15.0.json",
-      "bytes": 2263,
-      "sha256": "d3c4dcb28bb1f36adc27be4a33235d4de1ccb70e89b04d9ec01a9407d175ab16"
-    },
-    {
-      "path": "fixtures/condition-music_db-15.0.wav",
-      "bytes": 960044,
-      "sha256": "e9c4fdfc11055f06276e141d593e4c2be9ac4d0fd95ccd5a1e8e121e02e04fab"
-    },
-    {
-      "path": "fixtures/condition-rate0.85-r0.85-sentences/0000.wav",
-      "bytes": 367660,
-      "sha256": "21cd4f08166270f868e72186ec0770ff988c40a80c16fccf576b052537f5cb6d"
-    },
-    {
-      "path": "fixtures/condition-rate0.85-r0.85-sentences/0001.wav",
-      "bytes": 346156,
-      "sha256": "af809e8d81f6ed71edb0398b46cddb379469499114b323665ff8b2765ace4a50"
-    },
-    {
-      "path": "fixtures/condition-rate0.85-r0.85-sentences/0002.wav",
-      "bytes": 399404,
-      "sha256": "4b6714f130a37ad3fd15106c36c784bfb23d8d995d961c1c11b7b29bd453b832"
-    },
-    {
-      "path": "fixtures/condition-rate0.85-r0.85-sentences/0003.wav",
-      "bytes": 249900,
-      "sha256": "568925c8da92dffeb912a2cb03b4331ce85a7e0ce935eb401cb198c9ab9562a9"
-    },
-    {
-      "path": "fixtures/condition-rate0.85-r0.85-sentences/0004.wav",
-      "bytes": 351276,
-      "sha256": "7d036d63d8c0fec89b4fd16ee474addea28de617eea598adb7ba4af2ef00d359"
-    },
-    {
-      "path": "fixtures/condition-rate0.85.json",
-      "bytes": 1984,
-      "sha256": "c8715d23e168193d7c554365cab3251d28d5e99a3fdf096270c6110b2f0f6ce2"
-    },
-    {
-      "path": "fixtures/condition-rate0.85.wav",
-      "bytes": 960044,
-      "sha256": "f37dd514914a47c1a1343597f8668cb44c7be45759e948bb0abd2d2615861fb1"
-    },
-    {
-      "path": "fixtures/condition-rate1.3-r1.30-sentences/0000.wav",
-      "bytes": 275500,
-      "sha256": "80c64c0a5908d94e06a3c2259085a30098bfe6068b3aef3fa9e62a46173673e6"
-    },
-    {
-      "path": "fixtures/condition-rate1.3-r1.30-sentences/0001.wav",
-      "bytes": 259116,
-      "sha256": "f883ed3f12c07172e0823d906c37ef1d2f1bf5c119af680aa3e358bc5aed02ca"
-    },
-    {
-      "path": "fixtures/condition-rate1.3-r1.30-sentences/0002.wav",
-      "bytes": 286764,
-      "sha256": "7b11320442383e87edc1da761b1ba3a4fafbe15ce91eb12f1d883226cfda1cb6"
-    },
-    {
-      "path": "fixtures/condition-rate1.3-r1.30-sentences/0003.wav",
-      "bytes": 180268,
-      "sha256": "aa3bc435a9671b9d6895e499f920e64100dba40675c788fc2871d91e5ed866e6"
-    },
-    {
-      "path": "fixtures/condition-rate1.3-r1.30-sentences/0004.wav",
-      "bytes": 253996,
-      "sha256": "55c6a1b15ac1532bccc87770f56c5ce3393dbf4890648d1b0eaade1501639af9"
-    },
-    {
-      "path": "fixtures/condition-rate1.3-r1.30-sentences/0005.wav",
-      "bytes": 229420,
-      "sha256": "84a6511ed786ab4ae0044fe16dc3c91300ccd24a034f3e035e163496e07351ff"
-    },
-    {
-      "path": "fixtures/condition-rate1.3.json",
-      "bytes": 2233,
-      "sha256": "78fef03c6e1026a3310f5758330c72572a362cdd00ba893d71329da8c1b11346"
-    },
-    {
-      "path": "fixtures/condition-rate1.3.wav",
-      "bytes": 960044,
-      "sha256": "77751221ea820a6e4824182d0757af912d7e110e5ac9034e33d63ec7f1eb82a9"
-    },
-    {
-      "path": "fixtures/continuous-enus-120s-sentences/0000.wav",
-      "bytes": 331820,
-      "sha256": "5e2b2f7ffe22c873ef99d25727ae3d453dcaf12efbb0a2b662b835f38f13a4b2"
-    },
-    {
-      "path": "fixtures/continuous-enus-120s-sentences/0001.wav",
-      "bytes": 310316,
-      "sha256": "ac2ceb04ad9577dfe2b62490fb737368fd4767b46a38373cc7934a770c6f0377"
-    },
-    {
-      "path": "fixtures/continuous-enus-120s-sentences/0002.wav",
-      "bytes": 349228,
-      "sha256": "19963a7723ccc8a4ea02c2a54fe7eb9a8b3a39f0737619071397adf0a728ff26"
-    },
-    {
-      "path": "fixtures/continuous-enus-120s-sentences/0003.wav",
-      "bytes": 219180,
-      "sha256": "ed15f27b07fdb2bcd34bb78bad632dd0250c88d5b83f13c2fd5c86e605d816fe"
-    },
-    {
-      "path": "fixtures/continuous-enus-120s-sentences/0004.wav",
-      "bytes": 306220,
-      "sha256": "5f9b57535d36d617105c90c96318166c88aeb67ed65cfb185df3ecb19ef1d54b"
-    },
-    {
-      "path": "fixtures/continuous-enus-120s-sentences/0005.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0005.wav",
       "bytes": 275500,
       "sha256": "00da2724ab52a64e587c90dde6492f0d8e524dfeb8d5ed9dd31a2bcb8ee12667"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0006.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0006.wav",
       "bytes": 309292,
       "sha256": "a833e859c4df00dd2c3f3372d6794bb883286bb02ae1e5bcd59c8ffd25d62bd5"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0007.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0007.wav",
       "bytes": 253996,
       "sha256": "674d352b21a16b4f7abb585b33042a66fea51b22a6e78f023b196470aeffb196"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0008.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0008.wav",
       "bytes": 311340,
       "sha256": "df227acc513e333399bb23eece1053e102cdea7173db2072f47ea12e4c0caa26"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0009.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0009.wav",
       "bytes": 217132,
       "sha256": "5ca25680726073ea34eb886c80e0e3640aca8219636479808829a83918b43f9c"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0010.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0010.wav",
       "bytes": 238636,
       "sha256": "9b4e311b387c67bbce3c34ad08c2f8dddef8b8ce256ef50bd7c7bfac5b34e525"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0011.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0011.wav",
       "bytes": 235564,
       "sha256": "618d55237220f50727ada40fc53680c7d8a5f6699d46872b38b50f246979c9dd"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0012.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0012.wav",
       "bytes": 276524,
       "sha256": "365dc974b391f375d7fbfb4b063439e2d200d286fbb2d64e78dc1138114250d1"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0013.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0013.wav",
       "bytes": 283692,
       "sha256": "21c66ee19db6a89017685e0d375f713262eaf4c89485d18e8f098878e9366ed6"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0014.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0014.wav",
       "bytes": 318508,
       "sha256": "bd89788415abfe05ae74d2f99141c6e404aeeeb19097f1d7a7535aec7743abcf"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0015.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0015.wav",
       "bytes": 269356,
       "sha256": "865dd9b921cf1e984a579841160a9875ab87e41aff00fde55f272a3f79474fbb"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0016.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0016.wav",
       "bytes": 268332,
       "sha256": "37829c7512eb89a07e0bec55deccefe7f55898e09c0684c6a43a01c565e93fd5"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0017.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0017.wav",
       "bytes": 285740,
       "sha256": "bbfa122e78f5fdbf3b0a501a0e232f99d286209c02e04e2cbef3ac377cbaab93"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0018.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0018.wav",
       "bytes": 280620,
       "sha256": "7655c31502f11e8ae488c221659bb9b33950ee00fe58bbf1d70e65162c85aef8"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0019.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0019.wav",
       "bytes": 221228,
       "sha256": "4302b5fa5676e5b4f73a296f007b484d765980344e75677fb3ce7f498e4c3257"
     },
     {
-      "path": "fixtures/continuous-enus-120s-sentences/0020.wav",
+      "path": "fixtures/continuous-enus-120s-r1.00-sentences/0020.wav",
       "bytes": 249900,
       "sha256": "38ef4d7e83ea8c4042aa88d2451e3af2ba9ac69bc8aeac696172c1ab8178a038"
     },
     {
       "path": "fixtures/continuous-enus-120s.json",
-      "bytes": 5520,
-      "sha256": "488ab3eb02ca6e86f886987eb6db8b3beb5f311c5c02d07f185239fce94cf128"
+      "bytes": 5601,
+      "sha256": "b6e25c940577a9b98aef8f33d7eb43dce9de8b7da6637424441bd4366ee56fb3"
     },
     {
       "path": "fixtures/continuous-enus-120s.wav",
@@ -1247,34 +1057,34 @@
       "sha256": "ee9213f8df739300c644a40a85221f2983516566df68926eaceb2dba713398f6"
     },
     {
-      "path": "fixtures/continuous-enus-30s-sentences/0000.wav",
+      "path": "fixtures/continuous-enus-30s-r1.00-sentences/0000.wav",
       "bytes": 331820,
       "sha256": "5e2b2f7ffe22c873ef99d25727ae3d453dcaf12efbb0a2b662b835f38f13a4b2"
     },
     {
-      "path": "fixtures/continuous-enus-30s-sentences/0001.wav",
+      "path": "fixtures/continuous-enus-30s-r1.00-sentences/0001.wav",
       "bytes": 310316,
       "sha256": "ac2ceb04ad9577dfe2b62490fb737368fd4767b46a38373cc7934a770c6f0377"
     },
     {
-      "path": "fixtures/continuous-enus-30s-sentences/0002.wav",
+      "path": "fixtures/continuous-enus-30s-r1.00-sentences/0002.wav",
       "bytes": 349228,
       "sha256": "19963a7723ccc8a4ea02c2a54fe7eb9a8b3a39f0737619071397adf0a728ff26"
     },
     {
-      "path": "fixtures/continuous-enus-30s-sentences/0003.wav",
+      "path": "fixtures/continuous-enus-30s-r1.00-sentences/0003.wav",
       "bytes": 219180,
       "sha256": "ed15f27b07fdb2bcd34bb78bad632dd0250c88d5b83f13c2fd5c86e605d816fe"
     },
     {
-      "path": "fixtures/continuous-enus-30s-sentences/0004.wav",
+      "path": "fixtures/continuous-enus-30s-r1.00-sentences/0004.wav",
       "bytes": 306220,
       "sha256": "5f9b57535d36d617105c90c96318166c88aeb67ed65cfb185df3ecb19ef1d54b"
     },
     {
       "path": "fixtures/continuous-enus-30s.json",
-      "bytes": 1885,
-      "sha256": "71b820c49a443dcb7d2dd559cea0a1bb06bedcb3b37ef087590ba49ab6639902"
+      "bytes": 1966,
+      "sha256": "c202779146c3005ec677b0b6c27e28bf6fde6d95083c24eca68a9415d7487c63"
     },
     {
       "path": "fixtures/continuous-enus-30s.wav",
@@ -1283,8 +1093,8 @@
     },
     {
       "path": "pass-1/PASS.json",
-      "bytes": 6881,
-      "sha256": "b2904cd0cab4ab8a50ba8d6090f2aadb75167fc87fd7afce0f0bc0aa09badf03"
+      "bytes": 6891,
+      "sha256": "fcfbdf7c6cdb2cb9a307b351b36f0ef44efdf7e917280430f8108607e9957899"
     },
     {
       "path": "pass-1/work/enus-120s/dub_only.wav",
@@ -1443,8 +1253,8 @@
     },
     {
       "path": "pass-1/work/enus-120s.json",
-      "bytes": 27058,
-      "sha256": "eb254f07fc607d5a22a463cab4d7ab87c8c78f3fe3ddaab88669c6777e972910"
+      "bytes": 27167,
+      "sha256": "5b55117809dfb17d18181c8d6ba99411964ca558a01a8fecc650515dad5fdb7b"
     },
     {
       "path": "pass-1/work/enus-30s/dub_only.wav",
@@ -1523,13 +1333,13 @@
     },
     {
       "path": "pass-1/work/enus-30s.json",
-      "bytes": 22859,
-      "sha256": "3b43453111e4eafbabd64f0d972f5e7083fb9bef58e2047751f9249e8c04e9a1"
+      "bytes": 22970,
+      "sha256": "26a0f6066301fc930999a2533822ce5945f4b732d512ab158e643189330aa20e"
     },
     {
       "path": "pass-2/PASS.json",
-      "bytes": 6882,
-      "sha256": "6343128e9fcb255a91566a6944ed3271264c4436a134eab3810b51db7e2583ab"
+      "bytes": 6886,
+      "sha256": "5f1f2ffca58429e961b785f7bb694ce838738e4cf1f32d8f852e8d942c65ca10"
     },
     {
       "path": "pass-2/work/enus-120s/dub_only.wav",
@@ -1688,8 +1498,8 @@
     },
     {
       "path": "pass-2/work/enus-120s.json",
-      "bytes": 27060,
-      "sha256": "ba4521491adbde4499700a2dd51ea329d5baa9de0659498c3744774e98416b15"
+      "bytes": 27170,
+      "sha256": "27b2bd4ddbe9d0355a2a7fb93ec56b05c0413db6aa828596859fa146a4dda309"
     },
     {
       "path": "pass-2/work/enus-30s/dub_only.wav",
@@ -1768,13 +1578,13 @@
     },
     {
       "path": "pass-2/work/enus-30s.json",
-      "bytes": 22858,
-      "sha256": "6f4df9b4e41d793fcb7d3e900259097a8b390cc7fbd5523d2d9d9087166231e7"
+      "bytes": 22969,
+      "sha256": "25e54fd18083863fc0c9683643a62dad0d8f7b9f4928aa4887083df84107cace"
     },
     {
       "path": "pass-3/PASS.json",
-      "bytes": 6878,
-      "sha256": "9f57c79cf0401dec4600448c06d8463a6fb61ec3e3153c331188e0da772b991f"
+      "bytes": 6889,
+      "sha256": "8b5345f1ab4b9d5f54a62b59cc102a3ff8cf2eda1aee1177b0f0d43ccd795809"
     },
     {
       "path": "pass-3/work/enus-120s/dub_only.wav",
@@ -1933,8 +1743,8 @@
     },
     {
       "path": "pass-3/work/enus-120s.json",
-      "bytes": 27058,
-      "sha256": "f71e7cf2f2aa66388be962b3a679f531ab0ac872f5e219ea4a480f3fca170098"
+      "bytes": 27170,
+      "sha256": "56fab69991fa8eb8131927abbdbcfd6a98de4ad5a1c8c01e50db56d6243a4059"
     },
     {
       "path": "pass-3/work/enus-30s/dub_only.wav",
@@ -2013,353 +1823,8 @@
     },
     {
       "path": "pass-3/work/enus-30s.json",
-      "bytes": 22857,
-      "sha256": "7163334bd0a0b7f9ebcb326ebd0907048599ede2892de842589ef9d0c91a01b2"
-    },
-    {
-      "path": "rlimit-work/enus-30s/segment-0000.wav",
-      "bytes": 307490,
-      "sha256": "9c5ea890a34b3e2f1e97e859dd23fa9bdc10169e02ab9ebcd8c51478d544451c"
-    },
-    {
-      "path": "rlimit-work/enus-30s/segment-0001.wav",
-      "bytes": 278740,
-      "sha256": "a235de0eac54114815c586027a8c32c04c7e20d87b370825fd578d205c30a6b9"
-    },
-    {
-      "path": "rlimit-work/enus-30s/segment-0002.wav",
-      "bytes": 305854,
-      "sha256": "a6a28afdedb98c37bdf65c35b6e591429b49f3b0a9a0b7d6c99ce3b64ece7da0"
-    },
-    {
-      "path": "rlimit-work/enus-30s/segment-0003.wav",
-      "bytes": 191424,
-      "sha256": "c19410ace9edb0731d867861424274da6269f7ced35d31d20e61057f2cd784b0"
-    },
-    {
-      "path": "rlimit-work/enus-30s/segment-0004.wav",
-      "bytes": 203356,
-      "sha256": "bf2e107d713eca4fda2959619558b0bfe52385e032c9e7e7fce0426900df9cbc"
-    },
-    {
-      "path": "rlimit-work/enus-30s/source.mp4",
-      "bytes": 4006346,
-      "sha256": "052030f9828e46249993f9d4c3e81289d9829854dd30970094dabb7b74b502ba"
-    },
-    {
-      "path": "rlimit-work/enus-30s/source.wav",
-      "bytes": 960556,
-      "sha256": "762a1d219883974ef4484150e139efcade25c9b0162379aa15ebd8f4727bebcf"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/dub_only.wav",
-      "bytes": 1016178,
-      "sha256": "72f98a77db5e1f5410173e1d8419007921a4dd05a0ba4076c6c97fba4a632def"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/dubbed_master.wav",
-      "bytes": 2881580,
-      "sha256": "468d95f0a167256e5ef537b6fefff733eedff02113c333a3bfc97f9f95db1bd8"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/render/dub_en_US_dubbed.mp4",
-      "bytes": 4063080,
-      "sha256": "5bdb67a85b91b2ae00d63777b6a7b14c4ca06593e0a99da38379c35bb97cd204"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/render/dub_en_US_subtitles.ass",
-      "bytes": 1909,
-      "sha256": "bf89fb7507968dc87d985dd4dc976411526f3a20c4f9da3d0f8e272eba0d7f9b"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/render/dub_en_US_subtitles.srt",
-      "bytes": 1469,
-      "sha256": "9521810c617e6f2147b25ff49bedaec172d1b9fb5a784fd0946548dd9fb11249"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/render/dub_en_US_subtitles.txt",
-      "bytes": 1206,
-      "sha256": "b56718af26353ae317acae90a8e3cf66d64784824877d4959035f6b1301a7b19"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/render/dub_en_US_subtitles.vtt",
-      "bytes": 1888,
-      "sha256": "eab01e0543d4fc7c31d83ae999f82bf927c164eb5175892c75ab39a435c7b5c8"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/segment-0000.wav",
-      "bytes": 291146,
-      "sha256": "794cc0f5d3303b2ae3aca1e8023d1e6251f4b1308c45052a4028f8a014faa211"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/segment-0001.wav",
-      "bytes": 268766,
-      "sha256": "53e228ce55c18c4212c0301f3f2f810d9602d624478a907a97d348c6741e638f"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/segment-0002.wav",
-      "bytes": 292464,
-      "sha256": "875d7dd66ce69f1241e5f93e4c2c4c1bae24c4349212c0f720c98d47d05673d6"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/segment-0003.wav",
-      "bytes": 190666,
-      "sha256": "10fbe91f3e09a6d60bde39c27673e8133e548c218277b3dde298afdfcb8eec4a"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/segment-0004.wav",
-      "bytes": 263228,
-      "sha256": "9c916b5f9ed400f5925fc3b8d615288d5315bd79eb8ad0a349f90faec0d3c705"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/segment-0005.wav",
-      "bytes": 174996,
-      "sha256": "34ae35cb40eb31dfd3d2ffdeac785b50706a00418f4b298856a0d2466c1afff5"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/source.mp4",
-      "bytes": 4011166,
-      "sha256": "6dc6630e1940dde66b2f240a77378ddb7bbc79c5069de12f240838e3aa7da9af"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s/source.wav",
-      "bytes": 960556,
-      "sha256": "536eed7155b0dffdf0dc23c0b36b69ab9045604f2b6f4af23cf1e9bb7aafb1a6"
-    },
-    {
-      "path": "scenario-work/16.05/enus-30s.json",
-      "bytes": 23029,
-      "sha256": "5ec1b93ad49efc448a9480d187a878d7192942431f01d2a6caf99c6400f34b2d"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/dub_only.wav",
-      "bytes": 809990,
-      "sha256": "dc3997cfe68c014d4b5accf6778fa33f11b39556bc478aa41491b2c9dc9c3f93"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/dubbed_master.wav",
-      "bytes": 2881580,
-      "sha256": "e26953f069f00c6dbc610680b771777bb168db0d72a6b6ce6c4e8a9299978d75"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/render/dub_en_US_dubbed.mp4",
-      "bytes": 4050955,
-      "sha256": "af1af95d0f38ab2d1e5ada6abd953cf8a5f3e1901ba284716dda12ff6aed7f1f"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/render/dub_en_US_subtitles.ass",
-      "bytes": 1651,
-      "sha256": "9c557328ce063a7808591939e8c43acb8ad065ea3ef41c62cdfb0e8d932374ef"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/render/dub_en_US_subtitles.srt",
-      "bytes": 1141,
-      "sha256": "e4b4963730ecfc8707047fe7f4acac89a3e9ea038a10974b971fd53578fd9dc0"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/render/dub_en_US_subtitles.txt",
-      "bytes": 929,
-      "sha256": "6ae8e4a4c7e0be07ac917673f171583a0d3723849a98f0c5e406470ceeb8f816"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/render/dub_en_US_subtitles.vtt",
-      "bytes": 1471,
-      "sha256": "f258c5a5241636d6f4b71d411f053607ea043e6dfe1aab2bee5c690b67b78512"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/segment-0000.wav",
-      "bytes": 311062,
-      "sha256": "15d5d62f3b53056afe9cd57a583b65b5f3951ec1b778469e4bf537720a18135c"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/segment-0001.wav",
-      "bytes": 288658,
-      "sha256": "0c942793d22c77e4fe9640646fda8d528d80c13ae1e63aae7adcc7ef7058a917"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/segment-0002.wav",
-      "bytes": 311002,
-      "sha256": "400f5312cb7a7e487b6239fa350745fad1c7c59e1199928dedb5c69aeef91e4f"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/segment-0003.wav",
-      "bytes": 195552,
-      "sha256": "adc03cfe18758147eca037984fe4a99b7e1206686fceab2ddf5f35ccee87e168"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/segment-0004.wav",
-      "bytes": 72864,
-      "sha256": "f02a959686a5b2d510cc5d90a5d7bd496636be6ad4625d80b18ec627bbbddd5f"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/source.mp4",
-      "bytes": 4007487,
-      "sha256": "6ea36e0bed4875f885860ef119a76acddba10aa6446ef4af1c5867af05c42c5d"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s/source.wav",
-      "bytes": 960556,
-      "sha256": "612e95a4e64376c586a1b8787bfdf572b21b0466df158bafd13b86e961208767"
-    },
-    {
-      "path": "scenario-work/16.06/enus-30s.json",
-      "bytes": 22759,
-      "sha256": "17039ced82794378ddc73dcf3f8dd5c91db99e9386d3f0f7d3a091d4db5d3b7d"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/dub_only.wav",
-      "bytes": 911958,
-      "sha256": "8fb0ed9fee4906f9ed1a77a7683f8a7ec72278f6fedc01616eb2a13d158b69d7"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/dubbed_master.wav",
-      "bytes": 2881580,
-      "sha256": "6ce4de31994d897195f6e8ad7594e03cacc58e476d1c43b0bc773f6fdec6953c"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/render/dub_en_US_dubbed.mp4",
-      "bytes": 4057966,
-      "sha256": "322a44d678188e4cffbb4d2e1163c696c3ce38ba82a4e9a25f7ca7c2107f5ccd"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/render/dub_en_US_subtitles.ass",
-      "bytes": 1733,
-      "sha256": "13b4d897f20f8834a8741017ca6e5d1c6476538922d240c7ff2c307638bf8896"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/render/dub_en_US_subtitles.srt",
-      "bytes": 1272,
-      "sha256": "a5c854a2279341a2adfcf188baf47f0b74f33c2ed5e0354cc75844b973cf5819"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/render/dub_en_US_subtitles.txt",
-      "bytes": 1053,
-      "sha256": "232c3f7ace2e366bb9b8baddaf992f52a4608da91d041a8c53efc336fdb6a7fa"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/render/dub_en_US_subtitles.vtt",
-      "bytes": 1630,
-      "sha256": "7881a7545e2029a4839f31328ee5971dc03441ca61bcc887f00602f15c665a5d"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/segment-0000.wav",
-      "bytes": 319418,
-      "sha256": "e038d6c54d3263d6557139dfaf1189807d70aaaf220e41c8504e463e0ca0e3fe"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/segment-0001.wav",
-      "bytes": 343704,
-      "sha256": "710e9f4185d4ac6751880eeb69dab1c8f44af45668e3fc1fdeb960f0f1dfac5f"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/segment-0002.wav",
-      "bytes": 340750,
-      "sha256": "16ec9e1fdf354ddcc5c563709e8265f485774e3e76c2da2ce2f34f80b19c4810"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/segment-0003.wav",
-      "bytes": 127532,
-      "sha256": "5a96f12d41f0d8034b3755ead2d5569a12849b829fe9f898f2e25261d53f9cf2"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/segment-0004.wav",
-      "bytes": 200686,
-      "sha256": "bd012885069e3827d68026d47da15680b3d3294a395cbf53be77389af2fa6111"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/source.mp4",
-      "bytes": 4009857,
-      "sha256": "8aa0138636dae4d76ac883f049d41d614d49db04050bd5b429fcfb6c6bc7da24"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s/source.wav",
-      "bytes": 960556,
-      "sha256": "a6f1d512832617fdefd1d6d74e9c9407fbf77e88399c496b58d02a5e1ef9f41b"
-    },
-    {
-      "path": "scenario-work/16.08/enus-30s.json",
-      "bytes": 23080,
-      "sha256": "61664aa2b223ed77b835ce2c5ca64dacd4857dee9bfa7b8fea5ba6ea40b0a7e8"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/dub_only.wav",
-      "bytes": 706114,
-      "sha256": "fcd7118eae77f46439d39c1745e217c89e4e06c51fb04a207c440d46b760a6fc"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/dubbed_master.wav",
-      "bytes": 2881580,
-      "sha256": "d6a4ee2b7468152ef1a96055f60b4715fd2a7c38b19d58398bfb77079cc2f7cb"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/render/dub_en_US_dubbed.mp4",
-      "bytes": 4047469,
-      "sha256": "3489e9a05edd0c5843766617530bf690e8338c25d66bde92d0b418fc0f897e00"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/render/dub_en_US_subtitles.ass",
-      "bytes": 1690,
-      "sha256": "facb6a427d3a5dcc1b90e07ed73f67deb466b1c50fa047bc6ed7fbfa70fa5a04"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/render/dub_en_US_subtitles.srt",
-      "bytes": 1040,
-      "sha256": "3fb6ef49333948cc060449a5853cc999a0c2b9a643b95f830cbb820a3bcc74df"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/render/dub_en_US_subtitles.txt",
-      "bytes": 798,
-      "sha256": "0ea95b195b3524cc058b3df8bd8824bb25f009ccf928972284c6910a35a96e16"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/render/dub_en_US_subtitles.vtt",
-      "bytes": 1375,
-      "sha256": "855f0f118d11a3e3483050ff425724bf9be29e26480f615da6fdefb366e8cf11"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/segment-0000.wav",
-      "bytes": 105952,
-      "sha256": "9eb64aaadb79a2a2dc90a13c27116b40f6707ef6d53acd82198251a92c5d3d43"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/segment-0001.wav",
-      "bytes": 233774,
-      "sha256": "0e1cd4a1ba870958e55303bcf7b111c48c74546d3957a6d4a7b5d9df1a6b9d88"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/segment-0002.wav",
-      "bytes": 111648,
-      "sha256": "e60abe6ecf40776831ad05cf102aae23fd13719f9b14f9efa55aea66e7e882f3"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/segment-0003.wav",
-      "bytes": 226824,
-      "sha256": "9ac6eb40dd4d589c5dacc8ef55b0b032152cdc62d9029cbaf64638cd56aa0425"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/segment-0004.wav",
-      "bytes": 111648,
-      "sha256": "e60abe6ecf40776831ad05cf102aae23fd13719f9b14f9efa55aea66e7e882f3"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/segment-0005.wav",
-      "bytes": 226324,
-      "sha256": "54d6c4ca7e20d4b82be31ed31848856c30216b68b29214f33928005328772a8c"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/source.mp4",
-      "bytes": 4001123,
-      "sha256": "703b52dfd69f2dda4530c2735037259670c49e2c9d2f04d6743ba54294f91831"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s/source.wav",
-      "bytes": 960556,
-      "sha256": "0f4fc314b46f4b20a5d7e43d629bf90b678fe3e1d06eaa63def04bce908f9739"
-    },
-    {
-      "path": "scenario-work/probe/enus-30s.json",
-      "bytes": 23030,
-      "sha256": "1d6b851aa12b9d98724bd1c0ed0c70ff5dea8db11fe141b25e24021c5600ef51"
+      "bytes": 22968,
+      "sha256": "ad073e5d7fbed00301a927067baf3ab9eb5292d0e60a6a943f55bc111b74c099"
     }
   ],
   "measured_by": "dubverse_worker.qa.phase16",
