@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T07:53:10+00:00",
+  "generated_at": "2026-12-28T08:58:27+00:00",
   "cells": [
     {
       "cell_id": "english-30s",
@@ -54,7 +54,7 @@
       "duration_seconds": 1800,
       "cross_language": false,
       "status": "BLOCKED",
-      "reason": "disk: a 1800 s case needs about 1080 MB of working media and 765 MB is free on this volume"
+      "reason": "compute: 3 passes of a 1800 s cell need about 126 min at the real-time factor this hardware measures, against a 25 min window on 2 vCPU"
     },
     {
       "cell_id": "hindi-30s",
@@ -109,7 +109,7 @@
       "duration_seconds": 1800,
       "cross_language": true,
       "status": "BLOCKED",
-      "reason": "disk: a 1800 s case needs about 1080 MB of working media and 765 MB is free on this volume"
+      "reason": "translation: en-US\u2192hi needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
     },
     {
       "cell_id": "hinglish-30s",
@@ -164,7 +164,7 @@
       "duration_seconds": 1800,
       "cross_language": true,
       "status": "BLOCKED",
-      "reason": "disk: a 1800 s case needs about 1080 MB of working media and 765 MB is free on this volume"
+      "reason": "translation: en-US\u2192hi-Latn needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
     },
     {
       "cell_id": "japanese-30s",
@@ -219,7 +219,7 @@
       "duration_seconds": 1800,
       "cross_language": true,
       "status": "BLOCKED",
-      "reason": "disk: a 1800 s case needs about 1080 MB of working media and 765 MB is free on this volume"
+      "reason": "translation: en-US\u2192ja needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
     },
     {
       "cell_id": "spanish-30s",
@@ -274,7 +274,7 @@
       "duration_seconds": 1800,
       "cross_language": true,
       "status": "BLOCKED",
-      "reason": "disk: a 1800 s case needs about 1080 MB of working media and 765 MB is free on this volume"
+      "reason": "translation: en-US\u2192es needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
     }
   ]
 }

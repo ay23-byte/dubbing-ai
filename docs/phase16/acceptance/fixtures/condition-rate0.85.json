@@ -1,0 +1,53 @@
+{
+  "path": "/tmp/p16/fixtures/condition-rate0.85.wav",
+  "sha256": "f37dd514914a47c1a1343597f8668cb44c7be45759e948bb0abd2d2615861fb1",
+  "sample_rate": 16000,
+  "language": "en-US",
+  "requested_seconds": 30.0,
+  "actual_seconds": 30.0,
+  "sentences": 5,
+  "distinct_sentences": 5,
+  "reference_transcript": "If the display unit does not arrive by five, call the returns policy line and quote order 4051. The support team confirmed that courier box was dispatched on On Monday and should arrive before half past six. We processed 8935 orders on Wednesday, and the average handling time fell by four percent. The throughput reading improved after the display unit was cleaned and refitted. Our records show 4357 power supply returned to the warehouse in Turin.",
+  "spoken_spans": [
+    [
+      0.0,
+      7.659,
+      "If the display unit does not arrive by five, call the returns policy line and quote order 4051."
+    ],
+    [
+      7.779,
+      14.989,
+      "The support team confirmed that courier box was dispatched on On Monday and should arrive before half past six."
+    ],
+    [
+      15.109,
+      23.429,
+      "We processed 8935 orders on Wednesday, and the average handling time fell by four percent."
+    ],
+    [
+      23.549,
+      28.755,
+      "The throughput reading improved after the display unit was cleaned and refitted."
+    ],
+    [
+      28.875,
+      30.0,
+      "Our records show 4357 power supply returned to the warehouse in Turin."
+    ]
+  ],
+  "construction": "continuous synthetic narration: 5 distinct sentences synthesised once each at 16000 Hz and concatenated with 0.12s gaps; nothing repeated, nothing tiled",
+  "licence": "synthetic audio from the Kokoro-82M (Apache-2.0) voice bank; script generated in-repo",
+  "rate": 0.85,
+  "speech_rate_wpm": 152.0,
+  "music_db": null,
+  "music": null,
+  "conditions": [
+    "clean",
+    "single-speaker",
+    "synthetic",
+    "long-form",
+    "slow-speech"
+  ],
+  "synthetic": true,
+  "reused": false
+}

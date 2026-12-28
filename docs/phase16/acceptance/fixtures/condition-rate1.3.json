@@ -1,0 +1,58 @@
+{
+  "path": "/tmp/p16/fixtures/condition-rate1.3.wav",
+  "sha256": "77751221ea820a6e4824182d0757af912d7e110e5ac9034e33d63ec7f1eb82a9",
+  "sample_rate": 16000,
+  "language": "en-US",
+  "requested_seconds": 30.0,
+  "actual_seconds": 30.0,
+  "sentences": 6,
+  "distinct_sentences": 6,
+  "reference_transcript": "If the display unit does not arrive by five, call the returns policy line and quote order 4051. The support team confirmed that courier box was dispatched on On Monday and should arrive before half past six. We processed 8935 orders on Wednesday, and the average handling time fell by four percent. The throughput reading improved after the display unit was cleaned and refitted. Our records show 4357 power supply returned to the warehouse in Turin. Priya from Aurora Support will call you on On Thursday to confirm the training session arrangements.",
+  "spoken_spans": [
+    [
+      0.0,
+      5.739,
+      "If the display unit does not arrive by five, call the returns policy line and quote order 4051."
+    ],
+    [
+      5.859,
+      11.256,
+      "The support team confirmed that courier box was dispatched on On Monday and should arrive before half past six."
+    ],
+    [
+      11.376,
+      17.349,
+      "We processed 8935 orders on Wednesday, and the average handling time fell by four percent."
+    ],
+    [
+      17.469,
+      21.224,
+      "The throughput reading improved after the display unit was cleaned and refitted."
+    ],
+    [
+      21.344,
+      26.635,
+      "Our records show 4357 power supply returned to the warehouse in Turin."
+    ],
+    [
+      26.755,
+      30.0,
+      "Priya from Aurora Support will call you on On Thursday to confirm the training session arrangements."
+    ]
+  ],
+  "construction": "continuous synthetic narration: 6 distinct sentences synthesised once each at 16000 Hz and concatenated with 0.12s gaps; nothing repeated, nothing tiled",
+  "licence": "synthetic audio from the Kokoro-82M (Apache-2.0) voice bank; script generated in-repo",
+  "rate": 1.3,
+  "speech_rate_wpm": 184.0,
+  "music_db": null,
+  "music": null,
+  "conditions": [
+    "clean",
+    "single-speaker",
+    "synthetic",
+    "long-form",
+    "fast-speech"
+  ],
+  "synthetic": true,
+  "reused": false
+}

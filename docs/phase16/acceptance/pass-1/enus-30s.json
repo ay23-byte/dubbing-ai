@@ -11,7 +11,7 @@
     },
     "validate": {
       "status": "OK",
-      "seconds": 0.044,
+      "seconds": 0.043,
       "peak_rss_mb": 53.5,
       "output": {
         "duration_seconds": 30.0,
@@ -20,8 +20,8 @@
     },
     "extract": {
       "status": "OK",
-      "seconds": 0.047,
-      "peak_rss_mb": 63.6,
+      "seconds": 0.046,
+      "peak_rss_mb": 63.7,
       "output": {
         "audio_path": "source.wav",
         "sample_rate": 16000,
@@ -30,8 +30,8 @@
     },
     "asr": {
       "status": "OK",
-      "seconds": 4.397,
-      "peak_rss_mb": 164.5,
+      "seconds": 4.531,
+      "peak_rss_mb": 164.6,
       "output": {
         "segment_count": 5,
         "first_segments": [
@@ -65,8 +65,8 @@
     },
     "synthesize": {
       "status": "OK",
-      "seconds": 23.117,
-      "peak_rss_mb": 421.4,
+      "seconds": 23.615,
+      "peak_rss_mb": 421.5,
       "output": {
         "clip_count": 5,
         "voice": "default",
@@ -76,7 +76,7 @@
     "align": {
       "status": "OK",
       "seconds": 0.006,
-      "peak_rss_mb": 421.4,
+      "peak_rss_mb": 421.5,
       "output": {
         "placements": 5,
         "sample_rate": 24000,
@@ -108,8 +108,8 @@
     },
     "mix": {
       "status": "OK",
-      "seconds": 9.852,
-      "peak_rss_mb": 859.4,
+      "seconds": 9.557,
+      "peak_rss_mb": 859.6,
       "output": {
         "mastered_path": "dubbed_master.wav",
         "sha256": "2948d1e3048419a8851f5cc1b6ce6a2ecbf35fa26af202ec1aca41c780cadec5",
@@ -121,8 +121,8 @@
     },
     "render": {
       "status": "OK",
-      "seconds": 0.537,
-      "peak_rss_mb": 859.4,
+      "seconds": 0.511,
+      "peak_rss_mb": 859.6,
       "output": {
         "decision": {
           "mode": "copy",
@@ -157,13 +157,13 @@
           "vtt"
         ],
         "soft_tracks": 2,
-        "seconds": 0.5272858142852783
+        "seconds": 0.5019652843475342
       }
     },
     "verify": {
       "status": "OK",
-      "seconds": 0.128,
-      "peak_rss_mb": 859.4,
+      "seconds": 0.158,
+      "peak_rss_mb": 859.6,
       "output": {
         "passed": true,
         "gates": {
@@ -371,7 +371,7 @@
       "sdr_db": 7.66,
       "gain": 0.9318,
       "provider": "spectral-mask-v1",
-      "seconds": 3.15,
+      "seconds": 2.85,
       "artifacts": {
         "executed": true,
         "leakage_db": 0.69,
@@ -466,8 +466,8 @@
     },
     "operation": {
       "status": "MEASURED",
-      "latency_seconds": 38.128,
-      "real_time_factor": 1.271,
+      "latency_seconds": 38.467,
+      "real_time_factor": 1.282,
       "cost_usd_per_minute": 0.0,
       "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
       "dubbed_minutes": 0.5
@@ -657,7 +657,7 @@
       },
       "real_time_factor": {
         "verdict": "PASS",
-        "value": 1.271,
+        "value": 1.282,
         "threshold": {
           "max": 1.6,
           "source": "Phase 11's registered target, kept: a dubbing job that cannot beat real time on CPU is not shippable."
@@ -770,6 +770,6 @@
         "commit": ""
       }
     },
-    "peak_rss_mb": 998.7
+    "peak_rss_mb": 991.8
   }
 }

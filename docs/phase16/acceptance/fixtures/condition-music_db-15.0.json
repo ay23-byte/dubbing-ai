@@ -1,0 +1,60 @@
+{
+  "path": "/tmp/p16/fixtures/condition-music_db-15.0.wav",
+  "sha256": "e9c4fdfc11055f06276e141d593e4c2be9ac4d0fd95ccd5a1e8e121e02e04fab",
+  "sample_rate": 16000,
+  "language": "en-US",
+  "requested_seconds": 30.0,
+  "actual_seconds": 30.0,
+  "sentences": 5,
+  "distinct_sentences": 5,
+  "reference_transcript": "If the display unit does not arrive by five, call the returns policy line and quote order 4051. The support team confirmed that courier box was dispatched on On Monday and should arrive before half past six. We processed 8935 orders on Wednesday, and the average handling time fell by four percent. The throughput reading improved after the display unit was cleaned and refitted. Our records show 4357 power supply returned to the warehouse in Turin.",
+  "spoken_spans": [
+    [
+      0.0,
+      6.912,
+      "If the display unit does not arrive by five, call the returns policy line and quote order 4051."
+    ],
+    [
+      7.032,
+      13.496,
+      "The support team confirmed that courier box was dispatched on On Monday and should arrive before half past six."
+    ],
+    [
+      13.616,
+      20.891,
+      "We processed 8935 orders on Wednesday, and the average handling time fell by four percent."
+    ],
+    [
+      21.011,
+      25.576,
+      "The throughput reading improved after the display unit was cleaned and refitted."
+    ],
+    [
+      25.696,
+      30.0,
+      "Our records show 4357 power supply returned to the warehouse in Turin."
+    ]
+  ],
+  "construction": "continuous synthetic narration: 5 distinct sentences synthesised once each at 16000 Hz and concatenated with 0.12s gaps; nothing repeated, nothing tiled",
+  "licence": "synthetic audio from the Kokoro-82M (Apache-2.0) voice bank; script generated in-repo",
+  "rate": 1.0,
+  "speech_rate_wpm": 152.0,
+  "music_db": -15.0,
+  "music": {
+    "kind": "generated",
+    "description": "four-chord plucked bed, synthesised in-repo (no third-party material)",
+    "level_db_relative_to_speech": -15.0,
+    "measured_speech_rms_dbfs": -27.31,
+    "measured_bed_rms_dbfs": -42.31,
+    "measured_bed_to_speech_db": -15.0
+  },
+  "conditions": [
+    "clean",
+    "single-speaker",
+    "synthetic",
+    "long-form",
+    "music-bed"
+  ],
+  "synthetic": true,
+  "reused": false
+}

@@ -33,6 +33,28 @@ python -m dubverse_worker.qa.phase16 scorecard --out docs/phase16/acceptance
 Every command writes its own artefacts: `PREFLIGHT.json`, `MATRIX.json`, `pass-N/PASS.json`, `pass-N/work/<case>.json`,
 `SCENARIOS.json`, `SCORECARD.json` and an evidence manifest with a digest per file.
 
+## Fixture parameters
+
+`qa/continuous.build_continuous_audio` takes two parameters that turn a scenario from "blocked for want of material"
+into a test:
+
+| Parameter | What it does | Used by |
+|---|---|---|
+| `rate=1.30` / `rate=0.85` | re-synthesises the same script faster or slower; the rate and the measured words-per-minute are written into the manifest | 16.05 fast speech (184 wpm), 16.06 slow speech (152 wpm) |
+| `music_db=-15.0` | mixes a bed generated in this repository (four chords, plucked envelopes) that many dB under the narration's own RMS, recording the measured ratio | 16.08 music bed |
+
+Nothing here is a licensed third-party asset, and every manifest says so. The point is that the pipeline is exercised
+on fast delivery, slow delivery and a bed under the voice instead of those scenarios being excused.
+
+## Probe kinds
+
+| Kind | What it proves |
+|---|---|
+| `acceptance` | the whole production pipeline produced a verified export |
+| `pytest` / `vitest` | production code exercised through its own suite |
+| `rlimit` | the pipeline run under an imposed address-space cap fails reportably and recovers when the cap is lifted |
+| `blocked` | a capability is missing; the reason is written down and the gate stays BLOCKED |
+
 ## Cell status vocabulary
 
 | Status | Meaning |

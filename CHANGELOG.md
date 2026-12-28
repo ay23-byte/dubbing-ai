@@ -34,11 +34,27 @@ registered gates. What changed is that the gaps are now measured and named inste
   and the two-minute case has two defective segments (one re-translation request, one truncated take).
 - **The mix stage needs 2.25 GB for two minutes of programme** and 858 MB for thirty seconds — roughly 110× and 290×
   the programme's own float64 size. The 3 GB peak-memory gate is met on two minutes by a factor of 1.4.
-- **Multi-speaker dubbing still fails** (scenario 16.02: CER, name recall, number recall), reproducing by a different
-  harness what Phase 15 measured.
+- **Multi-speaker dubbing still fails** (scenario 16.02: WER 0.5222, CER 0.3878, name recall 0.667, number recall
+  0.500), reproducing by a different harness what Phase 15 measured.
 - **Translation quality has no measurement at all**: no translation provider exists on this host, so 20 of 25 cells
   and the chrF gate are BLOCKED. Non-English recognition is blocked with them — the only installed acoustic model is
   en-US.
+
+### Scenario coverage closed
+
+Four scenarios that had been blocked for missing material now run, because the material can be made honestly:
+
+- **Fast and slow delivery** (16.05, 16.06): the same script synthesised at 1.30× and 0.85×, with the rate and the
+  measured words-per-minute in the fixture manifest. Both fail — one re-translation request and one truncated take
+  each — and that is a finding, not an excuse.
+- **A music bed** (16.08): a bed generated in this repository (no third-party material), placed −15 dB under the
+  narration with the measured ratio recorded. WER doubles (0.1364 → 0.3182) because no separator model is installed to
+  remove it.
+- **Resource exhaustion** (16.25): `RLIMIT_AS` 700 MB imposed on a real run. The run raises a reportable
+  `MemoryError`, claims no render, and the same corridor completes once the cap is lifted.
+
+A cache-key bug found on the way: the fixture's clip cache was not keyed by rate, so rebuilding at a new speed silently
+reused the old speed's audio and labelled it with the new rate. Fixed, with the rate in the cache path.
 
 ### Still outstanding
 

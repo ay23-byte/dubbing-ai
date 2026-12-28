@@ -152,6 +152,28 @@ Three things in that table deserve to be stated plainly rather than buried:
    why the long cells are blocked on memory as well as on the clock; and a 3 GB peak-memory gate is met on two minutes
    only by a factor of 1.4.
 
+### Why name recall fails, and how much of it is the instrument
+
+Before accepting that failure as a product defect, the names were tested on their own: each was spoken once by the same
+production adapter and recognised by the same recogniser, with no dubbing in between. Three are recovered — *Bristol*,
+*Nairobi*, *Halifax* — and five are not:
+
+| Spoken | Recognised as |
+|---|---|
+| Lucknow | "luck now" |
+| Osaka | "eye socket" |
+| Valencia | "phalange yeah" |
+| Turin | "her ran" |
+| Kochi | "coach she" |
+
+The synthesiser says the words; the en-US PocketSphinx dictionary does not contain them, so it spells what it hears with
+the words it has. That means the gate is measuring two different things at once for proper nouns — pronunciation and the
+recogniser's vocabulary — and the phase cannot separate them with the instrument available. The raw recognitions are in
+`docs/phase16/acceptance/NAME_RECALL_PROBE.json`, so the claim can be re-read rather than taken on trust. The gate stays failed: the
+threshold was registered before the run and the number is what a listener with that vocabulary hears. What this
+evidence buys is the *cause*, so the fix is aimed at the right component (a recogniser with open vocabulary, or a human
+reviewer, not a change to the synthesiser).
+
 The first run of the protocol also produced a finding worth recording: with cells in one process, the second pass was
 killed by the OOM killer when a 120-second cell's mix peak landed on top of the previous cell's retained arenas. The
 harness now runs one cell per process, and the three passes above are the restart required by the protocol after that
@@ -169,10 +191,10 @@ own suite) and "unit" matters here: only the first is dubbing evidence.
 | 16.02 | multi-speaker dialogue | end-to-end | **FAILED** — WER 0.5222, CER 0.3878, name recall 0.667, number recall 0.500 |
 | 16.03 | educational and technical content | end-to-end | PASSED |
 | 16.04 | noisy recordings | end-to-end | PASSED |
-| 16.05 | fast speech | — | **BLOCKED** — no authorised fast-speech fixture exists; rendering one at a shifted rate would be our own artefact posing as an input condition |
-| 16.06 | slow speech | — | **BLOCKED** — as 16.05 |
+| 16.05 | fast speech (1.30× delivery, 184 wpm) | end-to-end | **FAILED** — WER 0.2404, name recall 0.625, 2 defective segments (1 re-translation request, 1 truncated take) |
+| 16.06 | slow speech (0.85× delivery, 152 wpm) | end-to-end | **FAILED** — WER 0.2273, name recall 0.750, 2 defective segments |
 | 16.07 | code-switched dialogue | integration | PASSED (`test_phase14_codeswitch.py`) |
-| 16.08 | background music from authorised assets | — | **BLOCKED** — no licensed music asset is available offline; the ducking path is exercised by the synthetic-bed separation measurement and is labelled synthetic wherever it appears |
+| 16.08 | music bed under the dialogue (−15 dB, generated in-repo) | end-to-end | **FAILED** — WER 0.3182 against 0.1364 with no bed, number and name recall breach their gates; the bed is carried into the dub because no separator model is installed |
 | 16.09 | silent video | integration | PASSED (`test_media_ingest.py`) |
 | 16.10 | invalid media | integration | PASSED |
 | 16.11 | unsupported codecs | integration | PASSED |
@@ -189,13 +211,22 @@ own suite) and "unit" matters here: only the first is dubbing evidence.
 | 16.22 | user isolation and authorisation | integration | PASSED (`security/authz.test.ts`, `db/tenant-isolation.test.ts`) |
 | 16.23 | subtitle accuracy | integration | PASSED (`subtitles.test.ts`) |
 | 16.24 | export integrity | end-to-end | PASSED on every per-case gate — seven render gates, container duration, soft subtitles present |
-| 16.25 | resource exhaustion and graceful recovery | — | **BLOCKED** — forcing the worker into exhaustion needs an isolated host this sandbox does not provide; a mocked allocator would not be evidence about the worker |
+| 16.25 | resource exhaustion and graceful recovery | end-to-end | PASSED — under an imposed 700 MB address-space cap the run raised a reportable `MemoryError` and claimed no render; with the cap lifted the same corridor produced a verified export |
 
-The counts: **20 passed, 1 failed, 4 blocked** — and the failure is the one Phase 15 already found, now reproduced by a
-different harness on a different fixture.
+The counts: **21 passed, 4 failed, 0 blocked.** Nothing in this list is now excused: every one of the twenty-five
+scenarios was executed against the production pipeline or the production code's own suite, and the four failures are
+quality defects with measured causes rather than gaps in the checking.
 
-What the scenario table does **not** say is that multi-speaker dubbing works. It says the pipeline completes on
-two-speaker material and the quality gates then reject it, which is the honest version of the same fact.
+Two of those causes are worth separating from the rest:
+
+- **The music bed stays in the dub.** The product separates and ducks a background bed, but no separator model is
+  installed on this host, so nothing removes it before recognition: WER roughly doubles (0.1364 → 0.3182) and the
+  number gate fails. That is a capability gap (a separator checkpoint), and the scenario now measures its consequence
+  instead of assuming it away.
+- **Fast and slow delivery each cost a segment.** At 1.30× and 0.85× the alignment stage asks for one segment to be
+  re-translated and flags one take as defective. The product already paces and fits per line (`tts.prosody.fit_to_slot`,
+  the Phase 15.09 programme-level pace), and past that bound the only honest answer is shorter text — which is exactly
+  what the request says. Nothing was papered over to make these two pass.
 
 ## 7. Gates, as the scorecard computes them
 
@@ -231,10 +262,12 @@ None of these are secrets; each is a concrete piece of work with a named owner:
    on *our* material; it cannot prove anything about a real 30-minute recording with real acoustics. Licensed fixtures
    for 15 and 30 minutes are a prerequisite for those four cells, together with the disk and memory headroom noted
    above.
-4. **Memory work in the mix stage.** 2.25 GB for two minutes of programme is the single largest engineering item this
+4. **A separator checkpoint**, so a music bed is removed rather than carried into the dub. Scenario 16.08 now measures
+   what its absence costs (WER 0.1364 → 0.3182).
+5. **Memory work in the mix stage.** 2.25 GB for two minutes of programme is the single largest engineering item this
    phase found. Until it is addressed, the 3 GB gate is met by a narrow margin and the long cells are out of reach on
    reference hardware regardless of the clock.
-5. **A human reviewer** for naturalness, pronunciation and translation adequacy. Automated metrics cannot see a
+6. **A human reviewer** for naturalness, pronunciation and translation adequacy. Automated metrics cannot see a
    mis-stressed name or an unnatural pause; the protocol for that review exists (`docs/phase11/LISTENING_REVIEW.md`)
    and has never been executed. It is recorded as outstanding, not as done.
 
@@ -247,9 +280,12 @@ plus a README that explains why the media those records describe is not committe
 
 Phase 16 does not accept the release, and it would be dishonest to present it otherwise. What it establishes:
 
-- a harness that can run the full 25-cell matrix and the 25 scenarios and will not let a blocked cell look like a
+- a harness that can run the full 25-cell matrix and all 25 scenarios and will not let a blocked cell look like a
   pass, a repeated run look like coverage, or a tiled excerpt look like long-form speech;
-- measured, reproducible blockers for 23 of 25 cells, each naming the capability that is missing;
+- **all 25 scenarios executed** — none blocked — with 21 passing and 4 failing on measured causes (multi-speaker
+  recognition, fast delivery, slow delivery, and a music bed that nothing removes);
+- measured, reproducible blockers for 23 of 25 cells, each naming the capability that is missing (translation
+  checkpoints, a recogniser per language, disk, memory);
 - three consecutive stable passes over the two cells this host can run, with per-stage resource numbers;
 - two genuine quality failures on those cells (name recall; defective segments at two minutes) and one scenario
   failure (multi-speaker) that Phase 15 also reported;
