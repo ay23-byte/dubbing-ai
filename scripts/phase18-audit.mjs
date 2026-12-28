@@ -147,7 +147,8 @@ sections.ledger = {
 
 // ------------------------------------------------------------------ 3. work markers
 const markers = [];
-for (const file of FILES.filter((path) => CODE.test(path) && PRODUCT.test(path) && !path.includes('/tests/'))) {
+// The audit script itself must name the marker words, so it is not scanned for them.
+for (const file of FILES.filter((path) => CODE.test(path) && PRODUCT.test(path) && !path.includes('/tests/') && path !== 'scripts/phase18-audit.mjs')) {
   const text = read(file);
   text.split('\n').forEach((line, index) => {
     if (/\b(TODO|FIXME|XXX|HACK)\b/.test(line)) markers.push({ file, line: index + 1, text: line.trim().slice(0, 140) });
@@ -173,7 +174,8 @@ sections.work_markers = {
 const SIMULATION_DEFINITION =
   /\b(class|def|function|const|let|var)\s+(Fake|Mock|Stub|Dummy)[A-Za-z_]*|\b(MOCK_MODE|USE_FAKE|ALLOW_FAKE|FAKE_PROVIDERS|SIMULATE_[A-Z_]+)\b/;
 const mockFiles = [];
-for (const file of FILES.filter((path) => CODE.test(path) && PRODUCT.test(path))) {
+// Self-reference is not a finding: this file contains the patterns it searches for.
+for (const file of FILES.filter((path) => CODE.test(path) && PRODUCT.test(path) && path !== 'scripts/phase18-audit.mjs')) {
   const text = read(file);
   const hits = [];
   text.split('\n').forEach((line, index) => {
@@ -315,7 +317,7 @@ const SECRET_PATTERNS = [
   ['postgres URI with embedded password', /postgres(ql)?:\/\/[^\s:@/]+:[^\s@/]{6,}@[^\s'"]*/],
 ];
 const secretHits = [];
-for (const file of FILES.filter((path) => !/\.(png|jpg|jpeg|gif|webp|mp4|wav|flac|m4a|mp3|ogg|pdf)$/i.test(path))) {
+for (const file of FILES.filter((path) => path !== 'scripts/phase18-audit.mjs' && !/\.(png|jpg|jpeg|gif|webp|mp4|wav|flac|m4a|mp3|ogg|pdf)$/i.test(path))) {
   let text = '';
   try {
     text = read(file);

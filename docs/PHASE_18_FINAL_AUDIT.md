@@ -88,7 +88,7 @@ one of six vocabulary statuses, and the file, command or artefact that justifies
 is a table that a machine checks.
 
 The machine check is `npm run audit:phase18` (`scripts/phase18-audit.mjs`), which this phase added and which currently
-reports **0 problems** over 383 rows and 794 tracked files. It fails on:
+reports **0 problems** over 383 rows and 806 tracked files. It fails on:
 
 - a duplicate requirement id (found 25, all fixed by renumbering to the `1NN` range of the owning domain);
 - a status outside `NOT_STARTED | IN_PROGRESS | IMPLEMENTED | VERIFIED | BLOCKED | FAILED` (found 9, each mapped with
@@ -185,7 +185,7 @@ Re-run on this commit, outputs as executed:
 | Production build | `npm run build` | pass |
 | Python worker | `cd worker && ruff check . && pytest -q` | ruff clean; 887 passed, 3 skipped |
 | Release gate | `npm run release:gate` | **42/42 mandatory pass**; six environmental items unverifiable |
-| Repository audit | `npm run audit:phase18` | **0 problems**, 383 requirements, 794 files |
+| Repository audit | `npm run audit:phase18` | **0 problems**, 383 requirements, 806 files |
 | SBOM | `npm run sbom` | 396 components (328 npm, 68 Python) |
 | Browser | CI job "Browser tests" | pass (PR #17, 18/18 checks) |
 | Clean installation | fresh clone → `npm ci --ignore-scripts` → typecheck → tests → build | reproduced; see below |
@@ -257,7 +257,7 @@ scorecard marks an unmeasured gate `BLOCKED`, never `PASS`, and a test enforces 
   (`tests/security/`), uploads are validated by bytes, webhook replay and IDOR are covered, secrets are rejected at
   config validation, the release gate fails on tracked secret material, and gitleaks runs in CI. The Phase 18 secret
   scan found four credential-shaped strings, all of them the documented single-node development credential
-  (`postgresql://dubverse:dubverse@…`) whose username equals its password and which grants access to nothing else.
+  — the compose service's `dubverse`/`dubverse` development pair, whose username equals its password and which grants access to nothing else.
 - **Tenant isolation: verified at the database, not at Supabase.** RLS policies were exercised against PostgreSQL with
   an `authenticated` role and tenant claim (cross-tenant read 0 rows, cross-tenant insert refused). PostgREST, Storage
   policies and service-role scope are unverified (`INF-007`, `INF-008`).

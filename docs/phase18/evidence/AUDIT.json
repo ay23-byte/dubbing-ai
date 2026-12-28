@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-28T10:57:35.844Z",
-  "commit": "c4ff4ce6afa8efdd2100bc177d4ff56e1c6fbf6a",
+  "generated_at": "2026-12-28T11:06:21.580Z",
+  "commit": "95fcb8d559b83460befdbbf0dc8dace3fe73bfeb",
   "sections": {
     "ledger": {
       "file": "docs/IMPLEMENTATION_LEDGER.md",
@@ -288,8 +288,8 @@
       ]
     },
     "artifacts": {
-      "tracked_files": 794,
-      "tracked_mb": 99.5,
+      "tracked_files": 806,
+      "tracked_mb": 103.6,
       "files_over_1mb": [
         {
           "file": "docs/phase06/audio/long/mixed_mastered.flac",
@@ -313,6 +313,10 @@
         },
         {
           "file": "docs/phase11/artifacts/enus-30s-noisy-dubbed.mp4",
+          "mb": 3.87
+        },
+        {
+          "file": "docs/phase18/evidence/demo/demo-enus-30s-dubbed.mp4",
           "mb": 3.87
         },
         {
@@ -656,7 +660,7 @@
         "9.29.0",
         "9.39.5"
       ],
-      "current_mentions": 5
+      "current_mentions": 8
     },
     "advertised_features": [
       {
@@ -896,6 +900,12 @@
           "label": "postgres URI with embedded password",
           "sample": "postgresql://dubverse:du…",
           "full": "postgresql://dubverse:dubverse@localhost:5432/dubverse"
+        },
+        {
+          "file": "docs/phase18/evidence/AUDIT.json",
+          "label": "postgres URI with embedded password",
+          "sample": "postgresql://dubverse:du…",
+          "full": "postgresql://dubverse:dubverse@127.0.0.1:5432/dubverse"
         },
         {
           "file": "worker/tests/conftest.py",

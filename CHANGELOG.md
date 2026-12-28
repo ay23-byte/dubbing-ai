@@ -25,7 +25,7 @@ the record.
   ids, statuses outside the vocabulary, a summary table that disagrees with its own rows, TODO markers in product
   code, simulated behaviour defined outside `tests/`, unused declared dependencies, broken relative links, version
   drift, advertised features with no implementation or no evidence, and credential-shaped strings. It exits non-zero,
-  so the ledger cannot silently rot again. Current run: **0 problems** across 328 requirements, 794 tracked files.
+  so the ledger cannot silently rot again. Current run: **0 problems** across 328 requirements, 806 tracked files.
 - **A CycloneDX 1.5 SBOM** (`scripts/sbom.mjs`, `npm run sbom`) built from `package-lock.json` and the worker's six
   `requirements*.lock.txt` files: **396 components, 328 npm + 68 Python**, each with a purl and, for npm, the licence
   from the installed manifest.
