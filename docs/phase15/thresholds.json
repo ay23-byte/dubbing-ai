@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "registered": "2026-12-28",
+  "rationale_document": "docs/phase15/THRESHOLDS.md",
+  "apply_to": "docs/phase15/acceptance/*/",
+  "metrics": {
+    "wer": {
+      "by_language": {
+        "en": 0.6,
+        "es": 0.65,
+        "hi": 0.75,
+        "hi-Latn": 0.8,
+        "ja": 0.85
+      },
+      "source": "Language-appropriate ceilings chosen by policy before the run (docs/phase15/THRESHOLDS.md); en is the Phase 03 measurement plus headroom, the others admit script distance."
+    },
+    "cer": {
+      "by_language": {
+        "en": 0.35,
+        "es": 0.4,
+        "hi": 0.55,
+        "hi-Latn": 0.6,
+        "ja": 0.6
+      },
+      "source": "Same reasoning as WER; CER is the tie-breaker because word tokenisation inflates English WER."
+    },
+    "number_recall": {
+      "min": 0.8,
+      "source": "A dub that changes an order number is worse than no dub."
+    },
+    "name_recall": {
+      "min": 0.8,
+      "source": "Names are the first thing a listener checks."
+    },
+    "tts_lexical_cer": {
+      "by_language": {
+        "en": 0.45,
+        "es": 0.5,
+        "hi": 0.6,
+        "hi-Latn": 0.55,
+        "ja": 0.7
+      },
+      "source": "The round trip cannot be cleaner than recognition; per-language tolerances rather than one global 0.45."
+    },
+    "alignment_mean_error_ms": {
+      "max": 120.0,
+      "source": "AlignOptions.max_shift_ms is 120 ms: the planner may not move a line further than that."
+    },
+    "max_drift_ms": {
+      "max": 40.0,
+      "source": "AlignOptions.drift_budget_ms; beyond it the planner anchors rather than drifting."
+    },
+    "segment_duration_error_ms_median": {
+      "max": 60.0,
+      "source": "Half a frame at 12 fps is 42 ms; 60 ms is one frame of slack."
+    },
+    "segment_duration_error_ms_p95": {
+      "max": 200.0,
+      "source": "Two frames; beyond that a viewer sees the line start late."
+    },
+    "worst_stretch_ratio": {
+      "max": 0.08,
+      "source": "Where WSOLA starts to sound metallic on speech; above it the planner must re-translate."
+    },
+    "stretched_beyond_bound": {
+      "max": 0,
+      "source": "15.10: excessive playback-speed manipulation is a defect, not a knob."
+    },
+    "integrated_lufs": {
+      "target": -14.0,
+      "tolerance": 1.0,
+      "source": "MasteringProfile 'youtube' (the pipeline default)."
+    },
+    "true_peak_dbtp": {
+      "max": -1.0,
+      "tolerance": 0.5,
+      "source": "MasteringProfile 'youtube' with the declared 0.5 dB measurement tolerance."
+    },
+    "clipped_samples": {
+      "max": 0,
+      "source": "The limiter exists to prevent clipping; one sample at full scale is a defect."
+    },
+    "clicks_per_minute": {
+      "max": 2.0,
+      "source": "A click is audible; 2/min is where isolated ones stop being noticed."
+    },
+    "defective_segments": {
+      "max": 0,
+      "source": "15.11: a defective clip must be regenerated, or the run must report it."
+    },
+    "separation_sdr_db": {
+      "min": 6.0,
+      "source": "Below ~5 dB the mask does more harm than good for a bed (audio/separate.py)."
+    },
+    "ducking_depth_db": {
+      "min": 6.0,
+      "max": 12.0,
+      "source": "Profiles ship 7-9 dB; a bed that drops more than 12 dB sounds gated."
+    },
+    "speaker_attribution_accuracy": {
+      "min": 0.9,
+      "source": "15.07: measured against the fixture's own labelled spans."
+    },
+    "invented_speakers": {
+      "max": 0,
+      "source": "A second label in a one-voice programme is a hallucination."
+    },
+    "voice_purity": {
+      "min": 1.0,
+      "source": "15.12: no speaker may change voice mid-programme."
+    },
+    "real_time_factor": {
+      "max": 1.6,
+      "source": "Phase 11's registered target, kept: a dubbing job that cannot beat real time on CPU is not shippable."
+    },
+    "real_time_factor_ja": {
+      "max": 1.6,
+      "source": "The Japanese result is recorded separately so it cannot hide inside an average."
+    },
+    "cost_usd_per_minute": {
+      "max": 0.05,
+      "source": "Rule R7: no metered provider runs without budget authorisation; local engines cost 0.00 marginal."
+    },
+    "watermark_bit_accuracy": {
+      "min": 0.9,
+      "source": "15.23: a watermark that does not survive AAC 128 kbps delivery is not verification."
+    },
+    "watermark_false_positive_rate": {
+      "max": 0.05,
+      "source": "A detector that fires on everything proves nothing."
+    }
+  }
+}
