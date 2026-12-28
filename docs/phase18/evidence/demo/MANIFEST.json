@@ -1,0 +1,37 @@
+{
+  "generated_at": "2026-12-26",
+  "command": "cd worker && TTS_PROVIDER=kokoro TTS_KOKORO_MODEL=\u2026 TTS_KOKORO_VOICES=\u2026 ASR_PROVIDER=pocketsphinx python -m dubverse_worker.qa.phase16 run --out /tmp/p18demo --passes 1 --seconds 30",
+  "note": "Reproducible demonstration on 2026-12-26: one synthetic fixture built in-repo (TTS narration of the harness script), dubbed through every real stage, rendered to H.264/AAC with all eight render gates true.",
+  "files": [
+    {
+      "name": "CASE-enus-30s.json",
+      "bytes": 22981,
+      "sha256": "a31c04eda806f073fb32b86a38a42ae059ef0331ed07dcb0fb0dedd8317ee942"
+    },
+    {
+      "name": "MATRIX.json",
+      "bytes": 12014,
+      "sha256": "5d7a123d8b2206c4ef36acecf8c55e4559e2bd22d34d0c42d6537ba22fd2000f"
+    },
+    {
+      "name": "PASS.json",
+      "bytes": 3583,
+      "sha256": "83fe8b8d2e65f4cea8e8bbe66141400dcabfdd2521b28f4abe2f2a56076e03e5"
+    },
+    {
+      "name": "PREFLIGHT.json",
+      "bytes": 1960,
+      "sha256": "29837d3be945ad62ea84bc07b2d75b447a3d5c6a126a490af1a50b8258dff026"
+    },
+    {
+      "name": "demo-enus-30s-dubbed.mp4",
+      "bytes": 4054615,
+      "sha256": "f1933c54f69e421c35a46e0d373677db7572a46231814279a06cb7cb93d5910a"
+    },
+    {
+      "name": "dub_en_US_dubbed.cues.srt",
+      "bytes": 1259,
+      "sha256": "6ada5f5778eaa1d52ac26f2c78b125f9689e01a9e925e3d8f75530000a33284d"
+    }
+  ]
+}

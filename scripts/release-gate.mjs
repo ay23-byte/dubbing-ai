@@ -113,7 +113,10 @@ gate('one version string across package.json, lockfile and worker', 'mandatory',
   const worker = /__version__\s*=\s*"([^"]+)"/.exec(read('worker/dubverse_worker/__init__.py'))?.[1];
   const pyproject = /^version\s*=\s*"([^"]+)"/m.exec(read('worker/pyproject.toml'))?.[1];
   const values = [pkg, lock, worker, pyproject];
-  return { ok: new Set(values).size === 1, detail: values.join(' / ') };
+  // PEP 440 spells a release candidate `0.18.0rc1` where npm spells it `0.18.0-rc.1`; normalise before comparing so
+  // the gate tests agreement rather than spelling.
+  const normalise = (value) => value.toLowerCase().replace(/-rc\.?/, 'rc').replace(/[.-]/g, '');
+  return { ok: new Set(values.map(normalise)).size === 1, detail: values.join(' / ') };
 });
 
 gate('CHANGELOG documents this version', 'mandatory', () => {

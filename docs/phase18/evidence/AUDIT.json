@@ -1,0 +1,924 @@
+{
+  "generated_at": "2026-12-28T10:57:35.844Z",
+  "commit": "c4ff4ce6afa8efdd2100bc177d4ff56e1c6fbf6a",
+  "sections": {
+    "ledger": {
+      "file": "docs/IMPLEMENTATION_LEDGER.md",
+      "rows": 383,
+      "domains": 25,
+      "duplicate_ids": [],
+      "invalid_statuses": [],
+      "rows_without_evidence": [],
+      "summary_mismatches": [],
+      "counts": {
+        "FND|Foundation & engineering guardrails (Phase 01)": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 2,
+          "VERIFIED": 7,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "SEC|Security & authorization": {
+          "NOT_STARTED": 1,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 0,
+          "VERIFIED": 11,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "DAT|Data, persistence & tenancy": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 3,
+          "VERIFIED": 5,
+          "BLOCKED": 1,
+          "FAILED": 0
+        },
+        "DUB|Dubbing pipeline (the product)": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 1,
+          "IMPLEMENTED": 8,
+          "VERIFIED": 15,
+          "BLOCKED": 4,
+          "FAILED": 0
+        },
+        "MT|Machine translation (Phase 04)": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 1,
+          "VERIFIED": 8,
+          "BLOCKED": 1,
+          "FAILED": 0
+        },
+        "CON|Consent & provenance for voice cloning": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 1,
+          "VERIFIED": 3,
+          "BLOCKED": 1,
+          "FAILED": 0
+        },
+        "VOI|Voice library": {
+          "NOT_STARTED": 1,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 0,
+          "VERIFIED": 2,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "BIL|Billing, entitlements, quotas": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 2,
+          "VERIFIED": 15,
+          "BLOCKED": 1,
+          "FAILED": 0
+        },
+        "UI|Truthful product UX (visual identity preserved)": {
+          "NOT_STARTED": 1,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 2,
+          "VERIFIED": 7,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "OPS|Operations": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 2,
+          "VERIFIED": 4,
+          "BLOCKED": 1,
+          "FAILED": 0
+        },
+        "TST|Test strategy": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 1,
+          "VERIFIED": 7,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "VOX|Voice engine (P05)": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 1,
+          "VERIFIED": 8,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "AUD|Audio timing, separation and mastering (P06)": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 0,
+          "VERIFIED": 12,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "REN|Video rendering and export (P07)": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 1,
+          "VERIFIED": 11,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "ORC|Durable pipeline orchestration (P08)": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 2,
+          "VERIFIED": 14,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "STU|Studio and SaaS interface (P09)": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 1,
+          "VERIFIED": 18,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "DOC|Documentation": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 0,
+          "VERIFIED": 10,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "QA|Phase 11 acceptance": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 2,
+          "VERIFIED": 12,
+          "BLOCKED": 2,
+          "FAILED": 1
+        },
+        "OPS|Phase 12 deployment, observability and release readiness": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 12,
+          "VERIFIED": 26,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "ENG|Phase 13 AI engines, dependencies and runtime": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 2,
+          "VERIFIED": 18,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "MT|Phase 14 real cross-language dubbing": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 4,
+          "VERIFIED": 24,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "DLV|Delivery quality: pronunciation, timing and prosody (Phase 15)": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 1,
+          "VERIFIED": 9,
+          "BLOCKED": 0,
+          "FAILED": 0
+        },
+        "ACC|Phase 16 independent acceptance": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 1,
+          "IMPLEMENTED": 1,
+          "VERIFIED": 21,
+          "BLOCKED": 2,
+          "FAILED": 3
+        },
+        "INF|Production infrastructure, retention and operations (Phase 17)": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 2,
+          "VERIFIED": 10,
+          "BLOCKED": 8,
+          "FAILED": 0
+        },
+        "FRA|Phase 18 final release audit": {
+          "NOT_STARTED": 0,
+          "IN_PROGRESS": 0,
+          "IMPLEMENTED": 4,
+          "VERIFIED": 21,
+          "BLOCKED": 0,
+          "FAILED": 0
+        }
+      }
+    },
+    "work_markers": {
+      "product_code": [],
+      "tests": [],
+      "note": "markers in tests are prompt-injection fixtures for the translation safety tests, not unfinished work"
+    },
+    "mocks": {
+      "files_with_simulations": [],
+      "files_mentioning_fakes": [
+        {
+          "file": "scripts/e2e-server.mjs",
+          "mentions": 2
+        },
+        {
+          "file": "server/repository.js",
+          "mentions": 1
+        },
+        {
+          "file": "server/store-postgres.js",
+          "mentions": 1
+        },
+        {
+          "file": "src/components/CheckoutModal.tsx",
+          "mentions": 1
+        },
+        {
+          "file": "src/components/UploadDropzone.tsx",
+          "mentions": 1
+        },
+        {
+          "file": "src/pages/Studio.tsx",
+          "mentions": 1
+        },
+        {
+          "file": "worker/dubverse_worker/config.py",
+          "mentions": 1
+        },
+        {
+          "file": "worker/dubverse_worker/mt/prompts.py",
+          "mentions": 1
+        },
+        {
+          "file": "worker/dubverse_worker/orchestrator/cleanup.py",
+          "mentions": 1
+        },
+        {
+          "file": "worker/dubverse_worker/orchestrator/production.py",
+          "mentions": 1
+        },
+        {
+          "file": "worker/dubverse_worker/orchestrator/reliability.py",
+          "mentions": 1
+        },
+        {
+          "file": "worker/dubverse_worker/orchestrator/runner.py",
+          "mentions": 1
+        },
+        {
+          "file": "worker/dubverse_worker/qa/crosslingual.py",
+          "mentions": 1
+        },
+        {
+          "file": "worker/dubverse_worker/tts/audio.py",
+          "mentions": 1
+        },
+        {
+          "file": "worker/dubverse_worker/tts/consent.py",
+          "mentions": 1
+        },
+        {
+          "file": "worker/dubverse_worker/tts/providers/openai_tts.py",
+          "mentions": 1
+        }
+      ]
+    },
+    "artifacts": {
+      "tracked_files": 794,
+      "tracked_mb": 99.5,
+      "files_over_1mb": [
+        {
+          "file": "docs/phase06/audio/long/mixed_mastered.flac",
+          "mb": 8.28
+        },
+        {
+          "file": "docs/phase06/audio/long/background_only.flac",
+          "mb": 7.35
+        },
+        {
+          "file": "docs/phase06/audio/long/dubbed_only.flac",
+          "mb": 6.72
+        },
+        {
+          "file": "docs/phase06/audio/long/mixed_mastered.m4a",
+          "mb": 3.97
+        },
+        {
+          "file": "docs/phase11/artifacts/enus-30s-educational-dubbed.mp4",
+          "mb": 3.87
+        },
+        {
+          "file": "docs/phase11/artifacts/enus-30s-noisy-dubbed.mp4",
+          "mb": 3.87
+        },
+        {
+          "file": "docs/phase11/artifacts/enus-30s-dubbed.mp4",
+          "mb": 3.85
+        },
+        {
+          "file": "docs/phase11/artifacts/enus-30s-multi_speaker-dubbed.mp4",
+          "mb": 3.79
+        },
+        {
+          "file": "docs/phase06/audio/short/background_only.wav",
+          "mb": 3.66
+        },
+        {
+          "file": "docs/phase06/audio/short/mixed_mastered.wav",
+          "mb": 3.66
+        },
+        {
+          "file": "docs/phase07/video/uhd_4k_copy_dubbed.mp4",
+          "mb": 2.74
+        },
+        {
+          "file": "docs/phase07/video/vertical_9x16_dubbed.mp4",
+          "mb": 2.67
+        },
+        {
+          "file": "docs/phase07/video/burned_in_scripts_dubbed.mp4",
+          "mb": 2.23
+        },
+        {
+          "file": "docs/phase06/audio/long_stressed/mixed_mastered.m4a",
+          "mb": 2.02
+        },
+        {
+          "file": "docs/phase07/video/horizontal_720p_soft_dubbed.mp4",
+          "mb": 2.01
+        },
+        {
+          "file": "docs/phase07/video/horizontal_1080p_burn_dubbed.mp4",
+          "mb": 1.86
+        },
+        {
+          "file": "docs/phase06/audio/short/dubbed_only.wav",
+          "mb": 1.83
+        },
+        {
+          "file": "docs/phase07/audio/dubbed_audio.wav",
+          "mb": 1.65
+        },
+        {
+          "file": "docs/phase06/audio/short/mixed_mastered.flac",
+          "mb": 1.49
+        },
+        {
+          "file": "docs/phase07/video/multi_audio_tracks_dubbed.mp4",
+          "mb": 1.49
+        },
+        {
+          "file": "docs/phase07/video/uhd_4k_encode_dubbed.mp4",
+          "mb": 1.31
+        },
+        {
+          "file": "docs/phase07/video/square_1x1_dubbed.mp4",
+          "mb": 1.27
+        },
+        {
+          "file": "worker/tests/fixtures/audio/jfk-inaugural.flac",
+          "mb": 1.1
+        },
+        {
+          "file": "docs/phase07/video/verify/frame_0.20.png",
+          "mb": 1.02
+        },
+        {
+          "file": "docs/phase06/audio/short/background_only.flac",
+          "mb": 1.01
+        },
+        {
+          "file": "docs/phase07/video/batch/batch_hi_dubbed.mp4",
+          "mb": 1.01
+        },
+        {
+          "file": "docs/phase07/video/batch/batch_ja_dubbed.mp4",
+          "mb": 1.01
+        }
+      ],
+      "generated_trees_present": [
+        "dist",
+        "node_modules"
+      ],
+      "generated_trees_not_ignored": []
+    },
+    "dependencies": {
+      "declared": 27,
+      "unused": [],
+      "note": "a package counts as used when its name appears in any tracked source, config or workflow file"
+    },
+    "documentation_links": {
+      "broken": [],
+      "count": 0
+    },
+    "version": {
+      "package_json": "0.18.0-rc.1",
+      "distinct_versions_mentioned": [
+        "0.0.1",
+        "0.0.13",
+        "0.0.4",
+        "0.0.7",
+        "0.1.0",
+        "0.1.3",
+        "0.1.4",
+        "0.1.8",
+        "0.10.5",
+        "0.12.0",
+        "0.12.0-rc.1",
+        "0.12.0-rc.2",
+        "0.12.0-rc.3",
+        "0.13.0",
+        "0.13.0-rc.1",
+        "0.14.0-rc.1",
+        "0.15.0",
+        "0.15.0-rc.1",
+        "0.16.0",
+        "0.16.0-rc.1",
+        "0.16.8",
+        "0.168.5",
+        "0.17.0",
+        "0.18.0",
+        "0.18.0-rc.1",
+        "0.19.2",
+        "0.2.17",
+        "0.2.3",
+        "0.2.4",
+        "0.21.2",
+        "0.22.2",
+        "0.23.3",
+        "0.25.1",
+        "0.28.0",
+        "0.28.1",
+        "0.28.2",
+        "0.3.13",
+        "0.3.31",
+        "0.34.0",
+        "0.36.2",
+        "0.4.0",
+        "0.4.1",
+        "0.4.2",
+        "0.4.26",
+        "0.4.3",
+        "0.4.5",
+        "0.41.3",
+        "0.5.0",
+        "0.5.14",
+        "0.5.6",
+        "0.577.0",
+        "0.6.2",
+        "0.7.0",
+        "0.8.0",
+        "0.8.1",
+        "0.8.2",
+        "0.8.4",
+        "0.9.4",
+        "1.0.0",
+        "1.0.0-rc.3",
+        "1.0.1",
+        "1.0.11",
+        "1.0.2",
+        "1.0.30001835",
+        "1.0.6",
+        "1.0.7",
+        "1.0.8",
+        "1.0.9",
+        "1.1.1",
+        "1.1.13",
+        "1.1.2",
+        "1.1.22",
+        "1.1.4",
+        "1.11.2",
+        "1.16.1",
+        "1.2.0",
+        "1.2.1",
+        "1.2.5",
+        "1.3.0",
+        "1.3.1",
+        "1.32.0",
+        "1.33.0",
+        "1.4.0",
+        "1.4.1",
+        "1.46.2",
+        "1.49.1",
+        "1.5.2",
+        "1.5.3",
+        "1.5.515",
+        "1.6.0",
+        "1.66.1",
+        "1.7.0",
+        "1.8.2",
+        "10.4.0",
+        "10.9.8",
+        "12.39.0",
+        "12.4.0",
+        "12.43.0",
+        "12.9.3",
+        "127.0.0",
+        "16.5.0",
+        "169.254.169",
+        "18.1.1",
+        "19.3.0",
+        "19.3.1",
+        "19.3.4",
+        "2.0.0",
+        "2.0.1",
+        "2.0.2",
+        "2.0.3",
+        "2.0.6",
+        "2.0.71",
+        "2.1.0",
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.1.7",
+        "2.11.46",
+        "2.121.0",
+        "2.14.1",
+        "2.14.4",
+        "2.16.0",
+        "2.18.2",
+        "2.2.0",
+        "2.2.3",
+        "2.3.1",
+        "2.3.2",
+        "2.3.5",
+        "2.3.6",
+        "2.4.0",
+        "2.4.6",
+        "2.5.0",
+        "2.50.5",
+        "2.7.0",
+        "2.7.3",
+        "2.8.0",
+        "2.8.1",
+        "2.9.1",
+        "2026.11.20",
+        "2026.12.25",
+        "2026.9.0",
+        "22.22.3",
+        "23.0.1",
+        "24.19.5",
+        "26.1.0",
+        "26.12.11",
+        "26.3.1",
+        "3.0.0",
+        "3.0.1",
+        "3.0.3",
+        "3.1.0",
+        "3.1.1",
+        "3.1.3",
+        "3.1.5",
+        "3.11.2",
+        "3.14.0",
+        "3.2.0",
+        "3.2.1",
+        "3.2.3",
+        "3.2.4",
+        "3.3.1",
+        "3.3.20",
+        "3.3.7",
+        "3.6.0",
+        "3.6.1",
+        "4.0.0",
+        "4.0.1",
+        "4.0.2",
+        "4.0.3",
+        "4.0.7",
+        "4.1.2",
+        "4.10.1",
+        "4.12.4",
+        "4.16.0",
+        "4.2.1",
+        "4.2.12",
+        "4.3.0",
+        "4.3.3",
+        "4.3.5",
+        "4.30.0",
+        "4.4.1",
+        "4.4.3",
+        "4.5.4",
+        "4.57.6",
+        "4.6.2",
+        "4.6.7",
+        "4.7.0",
+        "4.70.2",
+        "4.71.1",
+        "4.9.5",
+        "5.0.0",
+        "5.1.1",
+        "5.1.2",
+        "5.2.0",
+        "5.2.3",
+        "5.27.3",
+        "5.3.0",
+        "5.3.2",
+        "5.9.3",
+        "6.0.0",
+        "6.0.2",
+        "6.0.5",
+        "6.1.158",
+        "6.15.1",
+        "6.2.6",
+        "6.3.0",
+        "6.3.2",
+        "6.5.0",
+        "7.0.15",
+        "7.1.1",
+        "7.1.2",
+        "7.18.8",
+        "7.2.0",
+        "7.20.5",
+        "7.24.6",
+        "7.27.1",
+        "7.28.0",
+        "7.29.17",
+        "7.29.20",
+        "7.29.21",
+        "7.29.7",
+        "7.3.8",
+        "7.37.1",
+        "7.4.4",
+        "8.0.0",
+        "8.11.10",
+        "8.13.1",
+        "8.19.2",
+        "8.3.4",
+        "8.4.0",
+        "8.5.1",
+        "8.5.35",
+        "8.77.0",
+        "9.0.2",
+        "9.2.0",
+        "9.29.0",
+        "9.39.5"
+      ],
+      "current_mentions": 5
+    },
+    "advertised_features": [
+      {
+        "claim": "Upload source video/audio and dub it",
+        "implementation": [
+          "api/projects.js",
+          "server/handlers/projects.js",
+          "api/media/uploads.js"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/transcripts-uploads.test.ts"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Transcription with word/segment timing",
+        "implementation": [
+          "worker/dubverse_worker/transcribe_job.py",
+          "server/handlers/transcripts.js"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/transcripts-uploads.test.ts"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Translation across a published language matrix",
+        "implementation": [
+          "server/handlers/translations.js",
+          "worker/dubverse_worker/translate_job.py",
+          "src/lib/languages.ts"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/language-metadata.test.ts",
+          "worker/tests/test_mt_pipeline.py"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Voice selection and preview from real synthesis",
+        "implementation": [
+          "api/voices.js",
+          "server/handlers/voice.js"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/voice-api.test.ts"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Dubbing with time-fitting and mixing",
+        "implementation": [
+          "worker/dubverse_worker/pipeline.py",
+          "worker/dubverse_worker/audio/engine.py",
+          "worker/dubverse_worker/audio/master.py"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "docs/PHASE_06_AUDIO_REPORT.md",
+          "worker/tests/test_audio_engine.py"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Timeline / subtitle editing",
+        "implementation": [
+          "src/components/TranslationReviewPanel.tsx",
+          "server/handlers/subtitles.js"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/frontend/studio-editing.test.ts"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Quality review of segments",
+        "implementation": [
+          "src/components/VoiceReviewPanel.tsx",
+          "src/lib/pipeline.ts"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/frontend/studio-editing.test.ts"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Subtitle export (SRT/VTT) and burned-in video",
+        "implementation": [
+          "server/handlers/subtitles.js",
+          "worker/dubverse_worker/render/engine.py",
+          "worker/dubverse_worker/render/subtitles.py"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/subtitles.test.ts",
+          "worker/tests/test_render_engine.py"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Project management (list, rename, delete)",
+        "implementation": [
+          "api/projects.js",
+          "server/handlers/workspace-projects.js"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/api-tenancy.test.ts"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Account settings and profile",
+        "implementation": [
+          "api/account.js",
+          "src/components"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/account-export.test.ts"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Account data export",
+        "implementation": [
+          "server/handlers/account-export.js",
+          "server/account-export.js"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/account-export.test.ts"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Account deletion with asynchronous purge",
+        "implementation": [
+          "server/handlers/account-export.js",
+          "worker/dubverse_worker/maintenance.py"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "docs/phase17/evidence/DB_DRILLS.json"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Voice-consent attestation on upload",
+        "implementation": [
+          "src/components/CreateDubModal.tsx",
+          "server/validation.js"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/api-tenancy.test.ts"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Billing, plans, credits and invoices",
+        "implementation": [
+          "server/handlers/billing.js",
+          "server/billing/commerce.js"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/billing-entitlements.test.ts",
+          "tests/billing-prices.test.ts"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Operational metrics and kill switches",
+        "implementation": [
+          "api/metrics.js",
+          "server/switches.js"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "tests/qa/metrics.test.ts",
+          "tests/qa/switches.test.ts"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Retention and orphan cleanup",
+        "implementation": [
+          "worker/dubverse_worker/maintenance.py"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "worker/tests/test_maintenance.py"
+        ],
+        "verified": true
+      },
+      {
+        "claim": "Watermarked synthetic speech (disclosed)",
+        "implementation": [
+          "worker/dubverse_worker/audio/watermark.py"
+        ],
+        "missing_implementations": [],
+        "evidence": [
+          "worker/tests/test_phase15_watermark.py"
+        ],
+        "verified": true
+      }
+    ],
+    "secrets": {
+      "hits": [
+        {
+          "file": ".github/workflows/phase13-inference.yml",
+          "label": "postgres URI with embedded password",
+          "sample": "postgresql://dubverse:du…",
+          "full": "postgresql://dubverse:dubverse@127.0.0.1:5432/dubverse"
+        },
+        {
+          "file": "docker-compose.yml",
+          "label": "postgres URI with embedded password",
+          "sample": "postgresql://dubverse:du…",
+          "full": "postgresql://dubverse:dubverse@postgres:5432/dubverse"
+        },
+        {
+          "file": "docs/DEVELOPMENT_LINUX.md",
+          "label": "postgres URI with embedded password",
+          "sample": "postgresql://dubverse:du…",
+          "full": "postgresql://dubverse:dubverse@localhost:5432/dubverse"
+        },
+        {
+          "file": "docs/DEVELOPMENT_WINDOWS.md",
+          "label": "postgres URI with embedded password",
+          "sample": "postgresql://dubverse:du…",
+          "full": "postgresql://dubverse:dubverse@localhost:5432/dubverse"
+        },
+        {
+          "file": "worker/tests/conftest.py",
+          "label": "postgres URI with embedded password",
+          "sample": "postgresql://dubverse:du…",
+          "full": "postgresql://dubverse:dubverse@localhost:5432/dubverse"
+        },
+        {
+          "file": "worker/tests/test_phase13_no_mocks.py",
+          "label": "postgres URI with embedded password",
+          "sample": "postgresql://dubverse:du…",
+          "full": "postgresql://dubverse:dubverse@localhost:5432/dubverse"
+        },
+        {
+          "file": "worker/tests/test_queue.py",
+          "label": "postgres URI with embedded password",
+          "sample": "postgresql://dubverse:du…",
+          "full": "postgresql://dubverse:dubverse@localhost:5432/dubverse"
+        }
+      ],
+      "outside_tests": []
+    }
+  },
+  "problems": [],
+  "problem_count": 0
+}

@@ -1,0 +1,280 @@
+{
+  "generated_at": "2026-12-28T10:54:26+00:00",
+  "cells": [
+    {
+      "cell_id": "english-30s",
+      "language": "English",
+      "language_tag": "en-US",
+      "source_language": "en-US",
+      "target_language": "en-US",
+      "duration_seconds": 30,
+      "cross_language": false,
+      "status": "RUNNABLE",
+      "reason": ""
+    },
+    {
+      "cell_id": "english-120s",
+      "language": "English",
+      "language_tag": "en-US",
+      "source_language": "en-US",
+      "target_language": "en-US",
+      "duration_seconds": 120,
+      "cross_language": false,
+      "status": "NOT_EXECUTED",
+      "reason": "outside this run's slice (languages ['en-US'], durations [30]); executable in principle, not executed, so it is not coverage"
+    },
+    {
+      "cell_id": "english-300s",
+      "language": "English",
+      "language_tag": "en-US",
+      "source_language": "en-US",
+      "target_language": "en-US",
+      "duration_seconds": 300,
+      "cross_language": false,
+      "status": "NOT_EXECUTED",
+      "reason": "outside this run's slice (languages ['en-US'], durations [30]); executable in principle, not executed, so it is not coverage"
+    },
+    {
+      "cell_id": "english-900s",
+      "language": "English",
+      "language_tag": "en-US",
+      "source_language": "en-US",
+      "target_language": "en-US",
+      "duration_seconds": 900,
+      "cross_language": false,
+      "status": "NOT_EXECUTED",
+      "reason": "outside this run's slice (languages ['en-US'], durations [30]); executable in principle, not executed, so it is not coverage"
+    },
+    {
+      "cell_id": "english-1800s",
+      "language": "English",
+      "language_tag": "en-US",
+      "source_language": "en-US",
+      "target_language": "en-US",
+      "duration_seconds": 1800,
+      "cross_language": false,
+      "status": "BLOCKED",
+      "reason": "compute: 1 passes of a 1800 s cell need about 42 min at the real-time factor this hardware measures, against a 25 min window on 2 vCPU"
+    },
+    {
+      "cell_id": "hindi-30s",
+      "language": "Hindi",
+      "language_tag": "hi",
+      "source_language": "en-US",
+      "target_language": "hi",
+      "duration_seconds": 30,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192hi needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "hindi-120s",
+      "language": "Hindi",
+      "language_tag": "hi",
+      "source_language": "en-US",
+      "target_language": "hi",
+      "duration_seconds": 120,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192hi needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "hindi-300s",
+      "language": "Hindi",
+      "language_tag": "hi",
+      "source_language": "en-US",
+      "target_language": "hi",
+      "duration_seconds": 300,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192hi needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "hindi-900s",
+      "language": "Hindi",
+      "language_tag": "hi",
+      "source_language": "en-US",
+      "target_language": "hi",
+      "duration_seconds": 900,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192hi needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "hindi-1800s",
+      "language": "Hindi",
+      "language_tag": "hi",
+      "source_language": "en-US",
+      "target_language": "hi",
+      "duration_seconds": 1800,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192hi needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "hinglish-30s",
+      "language": "Hinglish",
+      "language_tag": "hi-Latn",
+      "source_language": "en-US",
+      "target_language": "hi-Latn",
+      "duration_seconds": 30,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192hi-Latn needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "hinglish-120s",
+      "language": "Hinglish",
+      "language_tag": "hi-Latn",
+      "source_language": "en-US",
+      "target_language": "hi-Latn",
+      "duration_seconds": 120,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192hi-Latn needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "hinglish-300s",
+      "language": "Hinglish",
+      "language_tag": "hi-Latn",
+      "source_language": "en-US",
+      "target_language": "hi-Latn",
+      "duration_seconds": 300,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192hi-Latn needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "hinglish-900s",
+      "language": "Hinglish",
+      "language_tag": "hi-Latn",
+      "source_language": "en-US",
+      "target_language": "hi-Latn",
+      "duration_seconds": 900,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192hi-Latn needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "hinglish-1800s",
+      "language": "Hinglish",
+      "language_tag": "hi-Latn",
+      "source_language": "en-US",
+      "target_language": "hi-Latn",
+      "duration_seconds": 1800,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192hi-Latn needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "japanese-30s",
+      "language": "Japanese",
+      "language_tag": "ja",
+      "source_language": "en-US",
+      "target_language": "ja",
+      "duration_seconds": 30,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192ja needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "japanese-120s",
+      "language": "Japanese",
+      "language_tag": "ja",
+      "source_language": "en-US",
+      "target_language": "ja",
+      "duration_seconds": 120,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192ja needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "japanese-300s",
+      "language": "Japanese",
+      "language_tag": "ja",
+      "source_language": "en-US",
+      "target_language": "ja",
+      "duration_seconds": 300,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192ja needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "japanese-900s",
+      "language": "Japanese",
+      "language_tag": "ja",
+      "source_language": "en-US",
+      "target_language": "ja",
+      "duration_seconds": 900,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192ja needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "japanese-1800s",
+      "language": "Japanese",
+      "language_tag": "ja",
+      "source_language": "en-US",
+      "target_language": "ja",
+      "duration_seconds": 1800,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192ja needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "spanish-30s",
+      "language": "Spanish",
+      "language_tag": "es",
+      "source_language": "en-US",
+      "target_language": "es",
+      "duration_seconds": 30,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192es needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "spanish-120s",
+      "language": "Spanish",
+      "language_tag": "es",
+      "source_language": "en-US",
+      "target_language": "es",
+      "duration_seconds": 120,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192es needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "spanish-300s",
+      "language": "Spanish",
+      "language_tag": "es",
+      "source_language": "en-US",
+      "target_language": "es",
+      "duration_seconds": 300,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192es needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "spanish-900s",
+      "language": "Spanish",
+      "language_tag": "es",
+      "source_language": "en-US",
+      "target_language": "es",
+      "duration_seconds": 900,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192es needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    },
+    {
+      "cell_id": "spanish-1800s",
+      "language": "Spanish",
+      "language_tag": "es",
+      "source_language": "en-US",
+      "target_language": "es",
+      "duration_seconds": 1800,
+      "cross_language": true,
+      "status": "BLOCKED",
+      "reason": "translation: en-US\u2192es needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)"
+    }
+  ]
+}
