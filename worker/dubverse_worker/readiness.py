@@ -180,7 +180,7 @@ def evaluate_readiness(
     except Exception as error:
         model_check = Check("models", True, False, str(error) or type(error).__name__)
 
-    from .qa import production_asr
+    from . import production_asr
 
     qa_check = _evaluate("qa_asr", True, production_asr.probe) if production_asr.required() else None
 
