@@ -1,0 +1,152 @@
+{
+  "generated_at": "2026-12-28T10:11:15.188Z",
+  "database": "postgresql://postgres@/postgres?host=/tmp/p17pg",
+  "steps": [
+    {
+      "name": "seed",
+      "ok": true,
+      "facts": {
+        "artefact_keys": {
+          "expired": "17dfc896-a4a9-4879-8716-18a1e7ae5bf4/drill/expired.mp4",
+          "live": "17dfc896-a4a9-4879-8716-18a1e7ae5bf4/drill/live.mp4"
+        },
+        "tenants": 2,
+        "soft_deleted_accounts": 1,
+        "deletion_request": {
+          "workspaces_deleted": 1,
+          "memberships_removed": 0,
+          "media_flagged": 0
+        },
+        "projects": 2,
+        "jobs": {
+          "succeeded": "9716d3a4-5b70-46ea-bdf8-ea75ff6c33a9",
+          "running": "2875f98d-7957-4163-ba82-74b0e79596e9",
+          "queued": "d3696c04-eedd-48d0-a947-7b3b868769d2",
+          "dead_letter": "25e843d7-9bc8-4873-8dca-e6969543c3d3"
+        },
+        "media": 4,
+        "exports": 2,
+        "workdirs": 4,
+        "storage_root": "/tmp/p17drill/storage"
+      },
+      "notes": [],
+      "at": "2026-12-28T10:11:14.025Z"
+    },
+    {
+      "name": "isolation",
+      "ok": true,
+      "facts": {
+        "tenant_b_visible_projects": [
+          "Drill B"
+        ],
+        "tenant_b_sees_tenant_a": false,
+        "cross_tenant_project_rows": 0,
+        "insert_error": "new row violates row-level security policy for table \"projects\"",
+        "cross_tenant_insert_refused": true,
+        "tenant_b_own_project_visible": 1,
+        "deleted_account_visible_projects": 0
+      },
+      "notes": [],
+      "at": "2026-12-28T10:11:14.032Z"
+    },
+    {
+      "name": "backup",
+      "ok": true,
+      "facts": {
+        "path": "/tmp/p17drill/backup.json",
+        "bytes": 24552,
+        "sha256": "83648fe4091e16bc1577916431202fe1ebf05324b693c5bc79d9f62b82f7168d",
+        "tables": 19
+      },
+      "notes": [],
+      "at": "2026-12-28T10:11:14.141Z"
+    },
+    {
+      "name": "restore",
+      "ok": true,
+      "facts": {
+        "profiles": 3,
+        "projects": 2,
+        "jobs": 4,
+        "media": 4,
+        "rls_policies": 67,
+        "verify_output": "[restore] restored 73 row(s) across 19 table(s) from /tmp/p17drill/backup.json"
+      },
+      "notes": [],
+      "at": "2026-12-28T10:11:14.730Z"
+    },
+    {
+      "name": "retention",
+      "ok": true,
+      "facts": {
+        "second_run": {
+          "workdirs": {
+            "removed": 0,
+            "kept": 2,
+            "checked_jobs": 2
+          },
+          "exports": {
+            "removed": 0,
+            "removed_keys": []
+          },
+          "media": {
+            "flagged": 0,
+            "objects_deleted": 0,
+            "rows_purged": 0
+          },
+          "profiles": {
+            "eligible": 0,
+            "purged": 0,
+            "workspaces_removed": 0,
+            "objects_deleted": 0,
+            "ids": []
+          },
+          "counters": {
+            "pruned": 0
+          },
+          "errors": [],
+          "duration_ms": 114
+        },
+        "expired_export_object_gone": true,
+        "live_export_object_kept": true,
+        "old_flagged_media_object_gone": true,
+        "recent_flagged_media_object_kept": true,
+        "live_media_object_kept": true,
+        "purged_account_object_gone": true,
+        "succeeded_workdir_gone": true,
+        "running_workdir_kept": true,
+        "old_flagged_rows": 0,
+        "recent_flagged_rows": 1,
+        "live_rows": 1,
+        "expired_live_rows": 0,
+        "live_export_rows": 1,
+        "purged_profile_rows": 0,
+        "purged_workspace_projects": 0,
+        "old_counters": 0,
+        "new_counters": 1
+      },
+      "notes": [],
+      "at": "2026-12-28T10:11:15.186Z"
+    },
+    {
+      "name": "orphans",
+      "ok": true,
+      "facts": {
+        "live_rows_checked": 1,
+        "missing_objects": [],
+        "stale_leases": 0,
+        "unmarked_exports": 0
+      },
+      "notes": [],
+      "at": "2026-12-28T10:11:15.188Z"
+    }
+  ],
+  "passed": 6,
+  "failed": 0,
+  "duration_ms": 1216,
+  "environment": {
+    "storage_root": "/tmp/p17drill/storage",
+    "workdir_root": "/tmp/p17drill/work",
+    "worker_python": "/home/user/dubbing-ai/worker/.venv/bin/python"
+  }
+}

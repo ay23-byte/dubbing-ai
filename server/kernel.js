@@ -23,6 +23,7 @@ import {
   readJsonBody,
   sendError,
   sendJson,
+  sendText,
   unauthorized,
 } from './http.js';
 import { createAuthenticator, requireIdentityEmail, TokenRejected } from './auth.js';
@@ -31,6 +32,8 @@ import { AccessDenied, NotFound } from './tenancy.js';
 import { Conflict, StoreError } from './store-postgres.js';
 import { tooManyRequests, badRequest } from './http.js';
 import { API_VERSION, contractViolations } from './contracts.js';
+import { assertSwitchOpen, readSwitches } from './switches.js';
+import { httpMetrics } from './ops/metrics.js';
 import { createLogger } from './log.js';
 
 const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -63,6 +66,17 @@ export function makeRoute(spec, options = {}) {
 
   return async function route(req, res) {
     const startedAt = Date.now();
+    // Latency and status are observed on the response, not at each return: one hook, every exit path.
+    if (typeof res.on === 'function') {
+      res.on('finish', () => {
+        httpMetrics.observe({
+          method: req.method,
+          path: String(req.url ?? '/').split('?')[0],
+          status: res.statusCode,
+          durationMs: Date.now() - startedAt,
+        });
+      });
+    }
     const requestId = getRequestId(req);
     // One identifier for the whole cause-and-effect chain: the API passes it to the queue and the
     // worker logs it with the job, so a support ticket maps to exactly one request (OPS-002).
@@ -135,6 +149,12 @@ export function makeRoute(spec, options = {}) {
         ip: clientIp(req),
       };
 
+      // Emergency switches (Phase 17.13) are evaluated *before* authentication: a switch exists to stop work
+      // when something is badly wrong, and "the identity provider is the thing that is down" must not be a
+      // reason the switch cannot be pulled. The refusal is the same 503 KILL_SWITCH_ACTIVE either way, so it
+      // discloses no more than the switch's own effect. Reads are never governed (server/switches.js).
+      assertSwitchOpen(deps.switches ?? readSwitches(), req.method, String(req.url ?? ''), log);
+
       if (spec.auth !== false) {
         if (!config.authConfigured) throw notConfigured('Authentication');
         try {
@@ -181,6 +201,20 @@ export function makeRoute(spec, options = {}) {
       const result = (await spec.run(ctx)) ?? {};
       const status = result.status ?? 200;
       const body = result.body ?? { ok: true };
+
+      // A handler may answer with a raw body (Prometheus text, CSV). Contracts apply to JSON only, so a
+      // text route declares its own content type and is not second-guessed by a schema.
+      if (typeof body === 'string' || Buffer.isBuffer(body)) {
+        sendText(res, status, body, spec.contentType ?? 'text/plain; charset=utf-8', result.headers);
+        log.info('request.completed', {
+          method: req.method,
+          path: String(req.url ?? '').split('?')[0],
+          status,
+          durationMs: Date.now() - startedAt,
+          userId: ctx.user?.id ?? null,
+        });
+        return;
+      }
 
       if (spec.response) {
         const violations = contractViolations(spec.response, body);

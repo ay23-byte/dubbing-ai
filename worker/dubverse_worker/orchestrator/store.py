@@ -354,6 +354,30 @@ SELECT id, bucket, object_key FROM exports
 """
 
 
+#: Retention: media rows a deletion flagged, once the grace window has passed (migration 0005 / 0006).
+FLAGGED_MEDIA_SQL = """
+SELECT id, bucket, object_key, project_id
+  FROM media_assets
+ WHERE deleted_at IS NOT NULL AND deleted_at < now() - make_interval(days => %(grace_days)s)
+ ORDER BY deleted_at
+ LIMIT %(limit)s;
+"""
+
+#: Retention: accounts soft-deleted past the window. `deletion_requested` is not enough — only an account
+#: that has actually been marked deleted is purged, so an export-in-progress request cannot be raced.
+PURGEABLE_PROFILES_SQL = """
+SELECT id FROM profiles
+ WHERE status = 'deleted'
+   AND coalesce(deleted_at, updated_at) < now() - make_interval(days => %(older_than_days)s)
+ ORDER BY coalesce(deleted_at, updated_at)
+ LIMIT %(limit)s;
+"""
+
+MEDIA_FOR_PROFILE_SQL = """
+SELECT id, bucket, object_key FROM media_assets WHERE created_by = %(profile_id)s;
+"""
+
+
 @dataclass
 class JobSnapshot:
     """A job as the database sees it, used by the runner and the harness."""
@@ -684,6 +708,64 @@ class PipelineStore:
             "update exports set deleted_at = now() where id = %(id)s and deleted_at is null returning id",
             {"id": export_id},
         )
+
+
+    # ---------------------------------------------------------------- retention (Phase 17.20-17.22)
+    def flagged_media(self, *, grace_days: int, limit: int = 200) -> list[dict]:
+        """Media rows a deletion flagged, past the grace window. Objects first, rows second."""
+        return self._all(FLAGGED_MEDIA_SQL, {"grace_days": grace_days, "limit": limit})
+
+    def purge_media_row(self, media_id: str) -> bool:
+        """Remove a flagged media row. Only a flagged row can be purged, so this cannot delete live media."""
+        row = self._one(
+            "delete from media_assets where id = %(id)s and deleted_at is not null returning id",
+            {"id": media_id},
+        )
+        return bool(row)
+
+    def purgeable_profiles(self, *, older_than_days: int, limit: int = 200) -> list[dict]:
+        return self._all(PURGEABLE_PROFILES_SQL, {"older_than_days": older_than_days, "limit": limit})
+
+    def media_for_profile(self, profile_id: str) -> list[dict]:
+        return self._all(MEDIA_FOR_PROFILE_SQL, {"profile_id": profile_id})
+
+    def purge_soft_deleted_workspaces(self, profile_id: str) -> int:
+        """Remove the soft-deleted workspaces an account still owns.
+
+        `workspaces.owner_id` is `on delete restrict` on purpose: a live workspace may never lose its owner
+        by accident. The consequence, discovered by the Phase 17 restore drill, is that the purge order and
+        the foreign key disagree — a soft-deleted workspace still references the profile, so the profile can
+        never be deleted. Removing the soft-deleted workspaces first (cascading their projects, jobs and
+        members) is what makes the documented deletion workflow finish.
+        """
+        row = self._one(
+            """with gone as (
+                   delete from workspaces
+                    where owner_id = %(profile_id)s and deleted_at is not null
+                returning id)
+               select count(*)::int as removed from gone""",
+            {"profile_id": profile_id},
+        )
+        return int((row or {}).get("removed") or 0)
+
+    def purge_profile(self, profile_id: str) -> bool:
+        """Delete a soft-deleted profile; cascades take memberships, projects and jobs with it."""
+        row = self._one(
+            "delete from profiles where id = %(id)s and status = 'deleted' returning id",
+            {"id": profile_id},
+        )
+        return bool(row)
+
+    def prune_rate_limit_counters(self, *, older_than_seconds: int) -> int:
+        row = self._one(
+            """with gone as (
+                   delete from rate_limit_counters
+                    where window_start < now() - make_interval(secs => %(older_than_seconds)s)
+                returning 1)
+               select count(*)::int as pruned from gone""",
+            {"older_than_seconds": older_than_seconds},
+        )
+        return int((row or {}).get("pruned") or 0)
 
 
 __all__ = ["JobSnapshot", "PipelineStore"]

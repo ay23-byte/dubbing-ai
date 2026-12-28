@@ -72,7 +72,7 @@ export function createProductionDeps(config) {
         const { Pool } = pg;
         pool = new Pool({
           connectionString: config.databaseUrl,
-          ssl: config.databaseUrl.includes('sslmode=disable') ? false : { rejectUnauthorized: true },
+          ssl: config.databaseSsl ? { rejectUnauthorized: true } : false,
           max: Number(process.env.DATABASE_POOL_SIZE ?? 10),
           idleTimeoutMillis: 30_000,
           connectionTimeoutMillis: 5_000,

@@ -1,0 +1,56 @@
+{
+  "method": "each name spoken once by the production synthesis adapter, resampled to 16 kHz, recognised by the configured recogniser; no dubbing in between, so this isolates pronunciation and vocabulary from the pipeline",
+  "engine": "kokoro (en-US voice, default assignment) -> pocketsphinx en-US",
+  "names": [
+    {
+      "spoken": "Lucknow",
+      "sentence": "The shipment left Lucknow on Monday morning.",
+      "recognised_as": "the ship that left luck now on monday morning",
+      "recovered": false
+    },
+    {
+      "spoken": "Bristol",
+      "sentence": "The shipment left Bristol on Monday morning.",
+      "recognised_as": "the ship them left bristol on monday morning",
+      "recovered": true
+    },
+    {
+      "spoken": "Osaka",
+      "sentence": "The shipment left Osaka on Monday morning.",
+      "recognised_as": "the ship that left eye socket on monday morning",
+      "recovered": false
+    },
+    {
+      "spoken": "Valencia",
+      "sentence": "The shipment left Valencia on Monday morning.",
+      "recognised_as": "the shipment left phalange yeah on monday morning",
+      "recovered": false
+    },
+    {
+      "spoken": "Nairobi",
+      "sentence": "The shipment left Nairobi on Monday morning.",
+      "recognised_as": "the ship that left nairobi on monday morning",
+      "recovered": true
+    },
+    {
+      "spoken": "Halifax",
+      "sentence": "The shipment left Halifax on Monday morning.",
+      "recognised_as": "the shipment left halifax on monday morning",
+      "recovered": true
+    },
+    {
+      "spoken": "Turin",
+      "sentence": "The shipment left Turin on Monday morning.",
+      "recognised_as": "the ship that left her ran on monday morning",
+      "recovered": false
+    },
+    {
+      "spoken": "Kochi",
+      "sentence": "The shipment left Kochi on Monday morning.",
+      "recognised_as": "the ship them left coach she on monday morning",
+      "recovered": false
+    }
+  ],
+  "recovered": 3,
+  "total": 8
+}

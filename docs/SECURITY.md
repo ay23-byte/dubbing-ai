@@ -1,5 +1,13 @@
 # SECURITY
 
+## Phase 17 audit
+
+`docs/SECURITY_AUDIT_PHASE_17.md` records the Phase 17 audit: the nine defects it found by executing the
+database, API and alert workflows (three of which meant the product could not do what this document and
+`docs/DATA_RETENTION.md` promised), what was fixed, and the seven requirements that remain BLOCKED on
+infrastructure, credentials or professional review. Read it before trusting any claim in this file.
+
+
 Owner: engineering · Status at Phase 02: **application-layer authorization, RLS and private storage are in place and tested; the platform is still not launch-ready** (pipeline, billing and retention worker outstanding)
 (register: `docs/AUDIT_PHASE_01.md` §3). This document states the threat model, the policies that
 must hold before launch, and how each is verified.

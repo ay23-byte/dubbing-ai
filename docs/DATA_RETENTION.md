@@ -12,7 +12,7 @@ than aspirational: every row cites the mechanism that implements it.
 | Source media, renders, exports | private object store + `media_assets` | until the project is deleted (then purge window) | retention job |
 | Transcripts and translations | Postgres | with the project | cascade |
 | TTS cache (synthesised takes) | object store + `tts_cache` rows | 30 days, or when the voice is deleted | cache purge |
-| Per-job scratch space | worker `/work` | 24 hours after the job reaches a terminal state | `orchestrator/cleanup.py` |
+| Per-job scratch space | worker `/work` | 6 hours after the job reaches a terminal state | `orchestrator/cleanup.py`, run hourly by `dubverse_worker.maintenance` |
 | Structured logs | platform log store | 30 days (deployment setting) | platform |
 | Audit log | `audit_logs` | 12 months | manual, with a documented reason |
 | Usage, credit ledger, invoices, payment events | Postgres | 7 years (financial records) | not deleted on account deletion; anonymised instead |
@@ -37,6 +37,42 @@ than aspirational: every row cites the mechanism that implements it.
 Physical deletion is asynchronous **by design**: an HTTP request cannot delete objects from a bucket, and
 pretending it did would leave orphans. The worker is the only component with the storage credentials to do
 it. `docs/OPERATIONS.md#storage` describes how to confirm it happened.
+
+### What actually runs (Phase 17.20–17.22)
+
+`python -m dubverse_worker.maintenance` is the job; `deploy/k8s/40-maintenance.yaml` runs it hourly with
+`concurrencyPolicy: Forbid`. One run does, in this order:
+
+1. **Work directories** of terminal jobs older than the window (default 6 h).
+2. **Expired exports**: object deleted, then the row marked. A crash between the two leaves a row pointing at
+   a missing object — the safe direction.
+3. **Flagged media** past the grace window (default 30 days): object deleted, then the row.
+4. **Deleted accounts** past the window (default 30 days): the account's objects, then its soft-deleted
+   workspaces, then the profile (which cascades memberships, projects, jobs and usage).
+5. **Rate-limit counters** older than the longest window.
+
+The run is idempotent, exits non-zero if any step reported an error, and writes its report to stdout and to
+`maintenance_runs` (operator-only table). The drill that proves it is `scripts/phase17-drills.mjs` step
+`retention`; the evidence is `docs/phase17/evidence/DB_DRILLS.json`.
+
+### Three things the deletion path taught us
+
+Executing the erasure workflow for the first time (Phase 17.22) found that it could not finish, for three
+independent reasons that are now fixed in `db/migrations/0014_deletion_completes.sql`:
+
+* `workspaces.owner_id` is `on delete restrict`, so a soft-deleted workspace still blocked the profile;
+  the job now removes the workspace first.
+* `app.keep_workspace_owner()` raised on the cascade delete of the owner membership, so the workspace itself
+  could never be removed; the guard now applies only while the workspace exists.
+* `audit_logs` and `credit_ledger` are append-only, and their foreign keys are `on delete set null` — the
+  referential action was itself an `UPDATE` and was refused. The records now survive with their references
+  nulled (pseudonymisation), which is what the financial and audit retention obligations require, and every
+  other mutation is still refused.
+
+Consequence worth stating plainly: **audit and ledger rows are not deleted on erasure**. They are
+pseudonymised. The record of the erasure itself is in `maintenance_runs` and the operator log. This is a legal
+judgement, not an engineering convenience, and it is listed for professional review in
+`docs/PHASE_17_REPORT.md` (17.31).
 
 ## Why some data survives account deletion
 

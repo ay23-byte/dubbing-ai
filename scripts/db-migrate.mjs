@@ -111,7 +111,12 @@ async function main() {
       log('DATABASE_URL is required for --target=postgres');
       process.exit(1);
     }
-    const { Pool } = await import('pg');
+    // `pg` is CommonJS: its named exports are not on the module namespace, so `{ Pool }` is undefined and
+    // every `--target=postgres` run died with "Pool is not a constructor" before touching a database. The
+    // backup and restore scripts already import it this way; this one did not, which is why the Postgres
+    // path went unexercised until Phase 17 ran it against a real server.
+    const { default: pg } = await import('pg');
+    const { Pool } = pg;
     const pool = new Pool({
       connectionString: process.env.DATABASE_URL,
       ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: true },

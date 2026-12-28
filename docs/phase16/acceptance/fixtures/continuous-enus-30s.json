@@ -1,0 +1,48 @@
+{
+  "path": "/tmp/p16/fixtures/continuous-enus-30s.wav",
+  "sha256": "746d4b9cfd7a4ed835f5b476be6fba9e7233913688fea4efa2a79a5b271c0d55",
+  "sample_rate": 16000,
+  "language": "en-US",
+  "requested_seconds": 30.0,
+  "actual_seconds": 30.0,
+  "sentences": 5,
+  "distinct_sentences": 5,
+  "reference_transcript": "If the display unit does not arrive by five, call the returns policy line and quote order 4051. The support team confirmed that courier box was dispatched on On Monday and should arrive before half past six. We processed 8935 orders on Wednesday, and the average handling time fell by four percent. The throughput reading improved after the display unit was cleaned and refitted. Our records show 4357 power supply returned to the warehouse in Turin.",
+  "spoken_spans": [
+    [
+      0.0,
+      6.912,
+      "If the display unit does not arrive by five, call the returns policy line and quote order 4051."
+    ],
+    [
+      7.032,
+      13.496,
+      "The support team confirmed that courier box was dispatched on On Monday and should arrive before half past six."
+    ],
+    [
+      13.616,
+      20.891,
+      "We processed 8935 orders on Wednesday, and the average handling time fell by four percent."
+    ],
+    [
+      21.011,
+      25.576,
+      "The throughput reading improved after the display unit was cleaned and refitted."
+    ],
+    [
+      25.696,
+      30.0,
+      "Our records show 4357 power supply returned to the warehouse in Turin."
+    ]
+  ],
+  "construction": "continuous synthetic narration: 5 distinct sentences synthesised once each at 16000 Hz and concatenated with 0.12s gaps; nothing repeated, nothing tiled",
+  "licence": "synthetic audio from the Kokoro-82M (Apache-2.0) voice bank; script generated in-repo",
+  "conditions": [
+    "clean",
+    "single-speaker",
+    "synthetic",
+    "long-form"
+  ],
+  "synthetic": true,
+  "reused": false
+}

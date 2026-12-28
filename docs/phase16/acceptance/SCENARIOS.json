@@ -1,0 +1,552 @@
+{
+  "generated_at": "2026-12-28T08:58:18+00:00",
+  "scenarios": [
+    {
+      "id": "16.01",
+      "name": "single-speaker dialogue",
+      "evidence_level": "end-to-end",
+      "probe": {
+        "kind": "acceptance",
+        "condition": null,
+        "seconds": 30
+      },
+      "started_at": "2026-12-28T07:51:31+00:00",
+      "status": "PASSED",
+      "case_file": "/tmp/p16/scenario-work/enus-30s.json",
+      "overall": "PARTIAL",
+      "failing_metrics": [],
+      "rendered_video": {
+        "path": "/tmp/p16/scenario-work/enus-30s/render/dub_en_US_dubbed.mp4",
+        "bytes": 4047469,
+        "sha256": "3489e9a05edd0c5843766617530bf690e8338c25d66bde92d0b418fc0f897e00"
+      },
+      "seconds": 43.97,
+      "peak_rss_mb": 1037.7
+    },
+    {
+      "id": "16.02",
+      "name": "multi-speaker dialogue",
+      "evidence_level": "end-to-end",
+      "probe": {
+        "kind": "acceptance",
+        "condition": "multi_speaker",
+        "seconds": 30
+      },
+      "started_at": "2026-12-28T07:35:15+00:00",
+      "status": "FAILED",
+      "case_file": "/tmp/p16/scenario-work/enus-30s-multi_speaker.json",
+      "overall": "FAIL",
+      "failing_metrics": [
+        "cer",
+        "name_recall",
+        "number_recall"
+      ],
+      "rendered_video": {
+        "path": "/tmp/p16/scenario-work/enus-30s-multi_speaker/render/dub_en_US_dubbed.mp4",
+        "bytes": 4018273,
+        "sha256": "b867f3f56b7cb40eb10022d609f5b659ea9e0dc633ce148cdd7db149bff7b505"
+      },
+      "seconds": 45.07,
+      "peak_rss_mb": 1051.9
+    },
+    {
+      "id": "16.03",
+      "name": "educational and technical content",
+      "evidence_level": "end-to-end",
+      "probe": {
+        "kind": "acceptance",
+        "condition": "educational",
+        "seconds": 30
+      },
+      "started_at": "2026-12-28T07:36:00+00:00",
+      "status": "PASSED",
+      "case_file": "/tmp/p16/scenario-work/enus-30s-educational.json",
+      "overall": "PARTIAL",
+      "failing_metrics": [],
+      "rendered_video": {
+        "path": "/tmp/p16/scenario-work/enus-30s-educational/render/dub_en_US_dubbed.mp4",
+        "bytes": 4058051,
+        "sha256": "1dcf51279c539f81d7186b6aad3a1904fbb5a5f46de622d7dda88c291df8b4c7"
+      },
+      "seconds": 66.21,
+      "peak_rss_mb": 1294.4
+    },
+    {
+      "id": "16.04",
+      "name": "noisy recordings",
+      "evidence_level": "end-to-end",
+      "probe": {
+        "kind": "acceptance",
+        "condition": "noisy",
+        "seconds": 30
+      },
+      "started_at": "2026-12-28T07:37:06+00:00",
+      "status": "PASSED",
+      "case_file": "/tmp/p16/scenario-work/enus-30s-noisy.json",
+      "overall": "PARTIAL",
+      "failing_metrics": [],
+      "rendered_video": {
+        "path": "/tmp/p16/scenario-work/enus-30s-noisy/render/dub_en_US_dubbed.mp4",
+        "bytes": 4059771,
+        "sha256": "2503f2c84e2f682883f7311341fe107ae4eaabbdaaea67aaeaf1c7d7912b7edf"
+      },
+      "seconds": 44.22,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.05",
+      "name": "fast speech",
+      "evidence_level": "end-to-end",
+      "probe": {
+        "kind": "acceptance",
+        "fixture": {
+          "rate": 1.3
+        },
+        "seconds": 30
+      },
+      "started_at": "2026-12-28T08:53:25+00:00",
+      "status": "FAILED",
+      "case_file": "/tmp/p16/scenario-work/16.05/enus-30s.json",
+      "overall": "FAIL",
+      "failing_metrics": [
+        "defective_segments",
+        "name_recall"
+      ],
+      "rendered_video": {
+        "path": "/tmp/p16/scenario-work/16.05/enus-30s/render/dub_en_US_dubbed.mp4",
+        "bytes": 4063080,
+        "sha256": "5bdb67a85b91b2ae00d63777b6a7b14c4ca06593e0a99da38379c35bb97cd204"
+      },
+      "fixture": {
+        "construction": "continuous synthetic narration: 6 distinct sentences synthesised once each at 16000 Hz and concatenated with 0.12s gaps; nothing repeated, nothing tiled",
+        "rate": 1.3,
+        "speech_rate_wpm": 184.0,
+        "music": null
+      },
+      "seconds": 71.14,
+      "peak_rss_mb": 1065.5
+    },
+    {
+      "id": "16.06",
+      "name": "slow speech",
+      "evidence_level": "end-to-end",
+      "probe": {
+        "kind": "acceptance",
+        "fixture": {
+          "rate": 0.85
+        },
+        "seconds": 30
+      },
+      "started_at": "2026-12-28T08:54:36+00:00",
+      "status": "FAILED",
+      "case_file": "/tmp/p16/scenario-work/16.06/enus-30s.json",
+      "overall": "FAIL",
+      "failing_metrics": [
+        "defective_segments",
+        "name_recall"
+      ],
+      "rendered_video": {
+        "path": "/tmp/p16/scenario-work/16.06/enus-30s/render/dub_en_US_dubbed.mp4",
+        "bytes": 4050955,
+        "sha256": "af1af95d0f38ab2d1e5ada6abd953cf8a5f3e1901ba284716dda12ff6aed7f1f"
+      },
+      "fixture": {
+        "construction": "continuous synthetic narration: 5 distinct sentences synthesised once each at 16000 Hz and concatenated with 0.12s gaps; nothing repeated, nothing tiled",
+        "rate": 0.85,
+        "speech_rate_wpm": 152.0,
+        "music": null
+      },
+      "seconds": 68.31,
+      "peak_rss_mb": 1169.1
+    },
+    {
+      "id": "16.07",
+      "name": "code-switched dialogue",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "pytest",
+        "nodes": [
+          "tests/test_phase14_codeswitch.py"
+        ]
+      },
+      "started_at": "2026-12-28T07:37:51+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_phase14_codeswitch.py",
+      "output": "..........                                                               [100%]",
+      "seconds": 0.4,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.08",
+      "name": "background music under the dialogue",
+      "evidence_level": "end-to-end",
+      "probe": {
+        "kind": "acceptance",
+        "fixture": {
+          "music_db": -15.0
+        },
+        "seconds": 30
+      },
+      "started_at": "2026-12-28T08:55:44+00:00",
+      "status": "FAILED",
+      "case_file": "/tmp/p16/scenario-work/16.08/enus-30s.json",
+      "overall": "FAIL",
+      "failing_metrics": [
+        "name_recall",
+        "number_recall"
+      ],
+      "rendered_video": {
+        "path": "/tmp/p16/scenario-work/16.08/enus-30s/render/dub_en_US_dubbed.mp4",
+        "bytes": 4057966,
+        "sha256": "322a44d678188e4cffbb4d2e1163c696c3ce38ba82a4e9a25f7ca7c2107f5ccd"
+      },
+      "fixture": {
+        "construction": "continuous synthetic narration: 5 distinct sentences synthesised once each at 16000 Hz and concatenated with 0.12s gaps; nothing repeated, nothing tiled",
+        "rate": 1.0,
+        "speech_rate_wpm": 152.0,
+        "music": {
+          "kind": "generated",
+          "description": "four-chord plucked bed, synthesised in-repo (no third-party material)",
+          "level_db_relative_to_speech": -15.0,
+          "measured_speech_rms_dbfs": -27.31,
+          "measured_bed_rms_dbfs": -42.31,
+          "measured_bed_to_speech_db": -15.0
+        }
+      },
+      "seconds": 69.5,
+      "peak_rss_mb": 1176.0
+    },
+    {
+      "id": "16.09",
+      "name": "silent video",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "pytest",
+        "nodes": [
+          "tests/test_media_ingest.py"
+        ]
+      },
+      "started_at": "2026-12-28T07:37:51+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_media_ingest.py",
+      "output": "...................                                                      [100%]",
+      "seconds": 0.55,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.10",
+      "name": "invalid media",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "pytest",
+        "nodes": [
+          "tests/test_media_ingest.py",
+          "tests/test_ffmpeg.py"
+        ]
+      },
+      "started_at": "2026-12-28T07:37:52+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_media_ingest.py tests/test_ffmpeg.py",
+      "output": "................................                                         [100%]",
+      "seconds": 0.56,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.11",
+      "name": "unsupported codecs",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "pytest",
+        "nodes": [
+          "tests/test_media_ingest.py",
+          "tests/test_ffmpeg.py"
+        ]
+      },
+      "started_at": "2026-12-28T07:37:52+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_media_ingest.py tests/test_ffmpeg.py",
+      "output": "................................                                         [100%]",
+      "seconds": 0.57,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.12",
+      "name": "large media uploads",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "vitest",
+        "files": [
+          "tests/transcripts-uploads.test.ts"
+        ]
+      },
+      "started_at": "2026-12-28T07:37:53+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/node_modules/.bin/vitest run tests/transcripts-uploads.test.ts",
+      "output": "\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/home/user/dubbing-ai\u001b[39m\n \u001b[32m\u2713\u001b[39m tests/transcripts-uploads.test.ts \u001b[2m(\u001b[22m\u001b[2m21 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2391\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m21 passed\u001b[39m\u001b[22m\u001b[90m (21)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:37:53\n\u001b[2m   Duration \u001b[22m 2.89s\u001b[2m (tests 88%, import 8%, transform 4%)\u001b[22m",
+      "seconds": 3.72,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.13",
+      "name": "worker restart during processing",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "pytest",
+        "nodes": [
+          "tests/test_worker.py",
+          "tests/test_queue.py"
+        ]
+      },
+      "started_at": "2026-12-28T07:37:56+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_worker.py tests/test_queue.py",
+      "output": "..............................                                           [100%]",
+      "seconds": 0.56,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.14",
+      "name": "network interruption",
+      "evidence_level": "unit",
+      "probe": {
+        "kind": "pytest",
+        "nodes": [
+          "tests/test_mt_providers.py",
+          "tests/test_asr_engine.py"
+        ]
+      },
+      "started_at": "2026-12-28T07:37:57+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_mt_providers.py tests/test_asr_engine.py",
+      "output": "..........................................................               [100%]",
+      "seconds": 5.32,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.15",
+      "name": "provider timeout",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "pytest",
+        "nodes": [
+          "tests/test_mt_providers.py",
+          "tests/test_worker.py"
+        ]
+      },
+      "started_at": "2026-12-28T07:38:02+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_mt_providers.py tests/test_worker.py",
+      "output": "............................................                             [100%]",
+      "seconds": 0.58,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.16",
+      "name": "database interruption",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "vitest",
+        "files": [
+          "tests/backup-restore.test.ts",
+          "tests/db/tenant-isolation.test.ts"
+        ]
+      },
+      "started_at": "2026-12-28T07:38:03+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/node_modules/.bin/vitest run tests/backup-restore.test.ts tests/db/tenant-isolation.test.ts",
+      "output": "     \u001b[33m\u001b[2m\u2713\u001b[22m\u001b[39m rolls back instead of overwriting rows that already exist\u001b[33m 1202\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m\u2713\u001b[39m tests/db/tenant-isolation.test.ts \u001b[2m(\u001b[22m\u001b[2m17 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2185\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[90m (2)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m22 passed\u001b[39m\u001b[22m\u001b[90m (22)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:38:03\n\u001b[2m   Duration \u001b[22m 7.16s\u001b[2m (tests 99%, import 1%)\u001b[22m",
+      "seconds": 7.52,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.17",
+      "name": "queue congestion",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "vitest",
+        "files": [
+          "tests/qa/load-concurrency.test.ts"
+        ]
+      },
+      "started_at": "2026-12-28T07:38:10+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/node_modules/.bin/vitest run tests/qa/load-concurrency.test.ts",
+      "output": "\u001b[22m\u001b[39m[load] 60 parallel requests: p50 228.4 ms, p95 259.9 ms, max 262.2 ms\n \u001b[32m\u2713\u001b[39m tests/qa/load-concurrency.test.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2315\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:38:11\n\u001b[2m   Duration \u001b[22m 2.62s\u001b[2m (tests 93%, import 5%, transform 2%)\u001b[22m",
+      "seconds": 3.03,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.18",
+      "name": "pause, resume and cancellation",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "pytest",
+        "nodes": [
+          "tests/test_queue.py",
+          "tests/test_worker.py"
+        ]
+      },
+      "started_at": "2026-12-28T07:38:13+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_queue.py tests/test_worker.py",
+      "output": "..............................                                           [100%]",
+      "seconds": 0.55,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.19",
+      "name": "duplicate job prevention",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "pytest",
+        "nodes": [
+          "tests/test_queue.py::test_claim_sql_is_atomic_attempt_bounded_and_lease_aware"
+        ]
+      },
+      "started_at": "2026-12-28T07:38:14+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_queue.py::test_claim_sql_is_atomic_attempt_bounded_and_lease_aware",
+      "output": ".                                                                        [100%]",
+      "seconds": 0.27,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.20",
+      "name": "failed-job recovery",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "pytest",
+        "nodes": [
+          "tests/test_queue.py::test_failure_is_retried_until_attempts_are_exhausted",
+          "tests/test_worker.py"
+        ]
+      },
+      "started_at": "2026-12-28T07:38:14+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_queue.py::test_failure_is_retried_until_attempts_are_exhausted tests/test_worker.py",
+      "output": "................                                                         [100%]",
+      "seconds": 0.53,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.21",
+      "name": "concurrent processing",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "vitest",
+        "files": [
+          "tests/qa/load-concurrency.test.ts"
+        ]
+      },
+      "started_at": "2026-12-28T07:38:15+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/node_modules/.bin/vitest run tests/qa/load-concurrency.test.ts",
+      "output": "\u001b[22m\u001b[39m[load] 60 parallel requests: p50 215.7 ms, p95 245.6 ms, max 247.9 ms\n \u001b[32m\u2713\u001b[39m tests/qa/load-concurrency.test.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2409\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:38:15\n\u001b[2m   Duration \u001b[22m 2.69s\u001b[2m (tests 94%, import 4%, transform 2%)\u001b[22m",
+      "seconds": 3.05,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.22",
+      "name": "user isolation and authorisation",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "vitest",
+        "files": [
+          "tests/security/authz.test.ts",
+          "tests/db/tenant-isolation.test.ts"
+        ]
+      },
+      "started_at": "2026-12-28T07:38:18+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/node_modules/.bin/vitest run tests/security/authz.test.ts tests/db/tenant-isolation.test.ts",
+      "output": "{\"ts\":\"2026-12-28T07:38:21.432Z\",\"level\":\"warn\",\"service\":\"dubbing-ai-api\",\"requestId\":\"e7e058e7-4b99-4b75-bbe7-6c8d17f4fbd3\",\"correlationId\":\"e7e058e7-4b99-4b75-bbe7-6c8d17f4fbd3\",\"event\":\"request.rejected\",\"method\":\"POST\",\"path\":\"\",\"status\":503,\"code\":\"FEATURE_NOT_CONFIGURED\",\"durationMs\":1}\n \u001b[32m\u2713\u001b[39m tests/security/authz.test.ts \u001b[2m(\u001b[22m\u001b[2m38 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 36\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[90m (2)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m55 passed\u001b[39m\u001b[22m\u001b[90m (55)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:38:18\n\u001b[2m   Duration \u001b[22m 2.83s\u001b[2m (tests 92%, import 6%, transform 2%)\u001b[22m",
+      "seconds": 3.18,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.23",
+      "name": "subtitle accuracy",
+      "evidence_level": "integration",
+      "probe": {
+        "kind": "vitest",
+        "files": [
+          "tests/subtitles.test.ts"
+        ]
+      },
+      "started_at": "2026-12-28T07:38:21+00:00",
+      "status": "PASSED",
+      "returncode": 0,
+      "command": "/home/user/dubbing-ai/node_modules/.bin/vitest run tests/subtitles.test.ts",
+      "output": "\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/home/user/dubbing-ai\u001b[39m\n \u001b[32m\u2713\u001b[39m tests/subtitles.test.ts \u001b[2m(\u001b[22m\u001b[2m14 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 12\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m14 passed\u001b[39m\u001b[22m\u001b[90m (14)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:38:21\n\u001b[2m   Duration \u001b[22m 192ms\u001b[2m (import 35%, transform 27%, tests 27%, worker 10%)\u001b[22m",
+      "seconds": 0.58,
+      "peak_rss_mb": 1297.7
+    },
+    {
+      "id": "16.24",
+      "name": "export integrity",
+      "evidence_level": "end-to-end",
+      "probe": {
+        "kind": "acceptance",
+        "condition": null,
+        "seconds": 30,
+        "expect": "render verification gates"
+      },
+      "started_at": "2026-12-28T07:52:15+00:00",
+      "status": "PASSED",
+      "case_file": "/tmp/p16/scenario-work/enus-30s.json",
+      "overall": "PARTIAL",
+      "failing_metrics": [],
+      "rendered_video": {
+        "path": "/tmp/p16/scenario-work/enus-30s/render/dub_en_US_dubbed.mp4",
+        "bytes": 4047469,
+        "sha256": "3489e9a05edd0c5843766617530bf690e8338c25d66bde92d0b418fc0f897e00"
+      },
+      "seconds": 41.19,
+      "peak_rss_mb": 1096.4
+    },
+    {
+      "id": "16.25",
+      "name": "resource exhaustion and graceful recovery",
+      "evidence_level": "end-to-end",
+      "probe": {
+        "kind": "rlimit",
+        "address_space_mb": 700,
+        "seconds": 30
+      },
+      "started_at": "2026-12-28T08:57:07+00:00",
+      "status": "PASSED",
+      "imposed_limit_mb": 700,
+      "limited_run": {
+        "failed_cleanly": true,
+        "claimed_a_render": false,
+        "exit_code": 0,
+        "seconds": 28.45,
+        "reason": "MemoryError: "
+      },
+      "recovery_run": {
+        "status": "PASSED",
+        "rendered": true,
+        "overall": "PARTIAL",
+        "case_file": "/tmp/p16/scenario-work/probe/enus-30s.json"
+      },
+      "note": "the limit was imposed by this harness (RLIMIT_AS); it is not organic exhaustion of the reference host, which this sandbox cannot induce",
+      "seconds": 71.02,
+      "peak_rss_mb": 1022.6
+    }
+  ]
+}

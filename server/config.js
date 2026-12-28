@@ -36,9 +36,30 @@ function csv(value) {
     .filter(Boolean);
 }
 
+//: The three deployment profiles. A profile is not a nickname for NODE_ENV: it is the set of rules this
+//: process enforces at boot, and the production profile deliberately refuses to start on a guess.
+export const PROFILES = ['development', 'staging', 'production'];
+
+const HTTPS_ORIGIN = /^https:\/\/[^/\s]+$/;
+
+export function resolveProfile(env = process.env) {
+  // `APP_ENV` wins; `NODE_ENV` is the fallback every PaaS sets. An unset profile is treated as development,
+  // but a *production* process must say so, because the production rules are the ones that stop a leak.
+  const raw = (env.APP_ENV ?? env.NODE_ENV ?? '').trim().toLowerCase();
+  if (!raw) return 'development';
+  if (raw === 'prod') return 'production';
+  if (raw === 'dev' || raw === 'test') return 'development';
+  return PROFILES.includes(raw) ? raw : 'invalid';
+}
+
 export function loadConfig(env = process.env) {
   /** Problems that must stop the process/request. */
   const problems = [];
+
+  const profile = resolveProfile(env);
+  if (profile === 'invalid') {
+    problems.push(`APP_ENV must be one of ${PROFILES.join(', ')}, got "${env.APP_ENV ?? env.NODE_ENV}"`);
+  }
 
   for (const secret of SECRET_ENV_NAMES) {
     for (const prefix of PUBLIC_PREFIXES) {
@@ -88,6 +109,45 @@ export function loadConfig(env = process.env) {
     problems.push('BILLING_MODE=sandbox in production requires BILLING_SANDBOX_WEBHOOK_SECRET');
   }
 
+  // --- profile rules -------------------------------------------------------------------------------
+  // Production and staging must be deployable-without-surprises: an API that starts with no database,
+  // no identity provider and no metrics token looks healthy and is not usable, and the mistake is only
+  // discovered by a customer. Each rule below is a fact an operator can fix in one line.
+  const metricsToken = (env.METRICS_TOKEN ?? '').trim();
+  const spendCapRaw = (env.MONTHLY_SPEND_CAP_USD ?? '').trim();
+  const databaseUrlValue = (env.DATABASE_URL ?? '').trim();
+  const jwtSecretValue = (env.SUPABASE_JWT_SECRET ?? '').trim();
+  const supabasePair = Boolean((env.SUPABASE_URL ?? '').trim() && (env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim());
+  const authModeValue = (env.AUTH_MODE ?? '').trim();
+
+  if (profile === 'production' || profile === 'staging') {
+    if (!databaseUrlValue) problems.push(`APP_ENV=${profile} requires DATABASE_URL (tenancy, jobs and billing all live in SQL)`);
+    if (!supabasePair) {
+      problems.push(`APP_ENV=${profile} requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (storage and identity)`);
+    }
+    if (!jwtSecretValue) {
+      problems.push(
+        `APP_ENV=${profile} requires SUPABASE_JWT_SECRET so tokens are verified in-process; without it every request ` +
+          'needs a network round-trip to the auth server',
+      );
+    }
+    if (!authModeValue) problems.push(`APP_ENV=${profile} requires AUTH_MODE to be stated explicitly ("supabase")`);
+    if (!metricsToken) problems.push(`APP_ENV=${profile} requires METRICS_TOKEN so /api/metrics is not world-readable`);
+    for (const origin of allowedOrigins) {
+      if (!HTTPS_ORIGIN.test(origin)) {
+        problems.push(`APP_ENV=${profile} requires https origins; "${origin}" is not one`);
+      }
+    }
+    if (spendCapRaw === '') {
+      problems.push(
+        `APP_ENV=${profile} requires MONTHLY_SPEND_CAP_USD, even when it is 0 — an unset cap is not a cap (SEC-014)`,
+      );
+    }
+    if (profile === 'staging' && billingMode === 'live') {
+      problems.push('APP_ENV=staging may not run BILLING_MODE=live; staging bills in sandbox or not at all');
+    }
+  }
+
   if (problems.length > 0) throw new ConfigError(problems);
 
   const supabaseUrl = (env.SUPABASE_URL ?? '').trim();
@@ -115,6 +175,12 @@ export function loadConfig(env = process.env) {
   }
 
   return {
+    profile,
+    // Whether this process is allowed to take money. Computed once, at boot, from the profile and the
+    // owner approval, so no request handler has to re-derive it.
+    liveFinancialOperations: profile !== 'development' && billingMode === 'live' && billingLiveApproved,
+    metricsToken,
+    authMode,
     allowedOrigins,
     supabaseUrl,
     serviceRoleKey,
@@ -124,6 +190,10 @@ export function loadConfig(env = process.env) {
     // Capabilities: what this deployment can actually do right now.
     authConfigured: Boolean(supabaseUrl && serviceRoleKey && anonKey),
     databaseConfigured: Boolean(supabaseUrl && serviceRoleKey),
+    // TLS decision, in one place. `DATABASE_SSL=false` is what the migration/backup scripts honour and what a
+    // socket or localhost deployment needs; requiring `sslmode=disable` in the URL meant the API failed with
+    // "the database rejected the operation" against a server the scripts had just migrated (Phase 17.24).
+    databaseSsl: !(env.DATABASE_SSL === 'false' || /[?&]sslmode=disable/.test(databaseUrl)),
     // The tenancy API needs a real SQL connection: Supabase's REST surface cannot run the
     // transaction-scoped functions in db/migrations/0005.
     tenancyConfigured: Boolean(databaseUrl),

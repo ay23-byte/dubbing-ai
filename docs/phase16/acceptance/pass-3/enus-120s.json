@@ -1,0 +1,859 @@
+{
+  "case_id": "enus-120s",
+  "language": "en-US",
+  "duration_seconds": 120.0,
+  "status": "COMPLETE",
+  "stages": {
+    "upload": {
+      "status": "OK",
+      "source_path": "/tmp/p16b/pass-3/work/enus-120s/source.mp4",
+      "sha256": "16095f468b3ae1b40b0f84deaddc2cc2b35ff0fed5b79e284f2162c29edb6fb9"
+    },
+    "validate": {
+      "status": "OK",
+      "seconds": 0.052,
+      "peak_rss_mb": 517.3,
+      "output": {
+        "duration_seconds": 120.0,
+        "sha256": null
+      }
+    },
+    "extract": {
+      "status": "OK",
+      "seconds": 0.169,
+      "peak_rss_mb": 551.8,
+      "output": {
+        "audio_path": "source.wav",
+        "sample_rate": 16000,
+        "duration_seconds": 120.0
+      }
+    },
+    "asr": {
+      "status": "OK",
+      "seconds": 18.161,
+      "peak_rss_mb": 636.8,
+      "output": {
+        "segment_count": 21,
+        "first_segments": [
+          {
+            "index": 0,
+            "start_ms": 30,
+            "end_ms": 6410,
+            "text": "if the display unit does not arrive by five call the returns policy line and quote order four thousand fifty one"
+          },
+          {
+            "index": 1,
+            "start_ms": 7020,
+            "end_ms": 13080,
+            "text": "the support team confirmed the courier box was dispatched on on monday and should arrive before half past six"
+          },
+          {
+            "index": 2,
+            "start_ms": 13620,
+            "end_ms": 20470,
+            "text": "we processed eight thousand nine hundred and thirty five orders on wednesday and the average healing time fell by four percent"
+          }
+        ]
+      }
+    },
+    "translate": {
+      "status": "OK",
+      "mode": "identity",
+      "stage_executed": false,
+      "reason": "source language equals target language; nothing was translated",
+      "segment_count": 21
+    },
+    "synthesize": {
+      "status": "OK",
+      "seconds": 91.135,
+      "peak_rss_mb": 636.8,
+      "output": {
+        "clip_count": 21,
+        "voice": "default",
+        "clips": 21
+      }
+    },
+    "align": {
+      "status": "OK",
+      "seconds": 0.007,
+      "peak_rss_mb": 636.8,
+      "output": {
+        "placements": 21,
+        "sample_rate": 24000,
+        "regenerate": 1,
+        "stats": {
+          "segments": 21,
+          "placed": 21,
+          "stretched": 0,
+          "stretch_bounded": 1,
+          "regenerate_requested": 1,
+          "overlaps_preserved": 0,
+          "overlaps_prevented": 0,
+          "max_drift_ms": 40.0,
+          "drift_budget_ms": 40.0,
+          "drift_within_budget": true,
+          "timeline_end_ms": 119810.0,
+          "duration_preserved": true,
+          "sample_rate_ratio": 1.0
+        },
+        "drift": {
+          "max_drift_ms": 40.0,
+          "worst_segment_id": 20,
+          "budget_ms": 40.0,
+          "passed": true,
+          "anchors": 1,
+          "points": 21
+        }
+      }
+    },
+    "mix": {
+      "status": "OK",
+      "seconds": 43.617,
+      "peak_rss_mb": 2331.3,
+      "output": {
+        "mastered_path": "dubbed_master.wav",
+        "sha256": "6c6ab97a180073b3b8b515ed93bdf2b744c67ca5e5d8fbd938374959abfa5d1a",
+        "loudness_lufs": -14.182,
+        "true_peak_dbtp": -1.0,
+        "within_profile": true,
+        "duration_seconds": 120.0
+      }
+    },
+    "render": {
+      "status": "OK",
+      "seconds": 1.971,
+      "peak_rss_mb": 2331.3,
+      "output": {
+        "decision": {
+          "mode": "copy",
+          "reasons": [
+            "resolution, frame rate and codec already match the target"
+          ],
+          "target_width": 640,
+          "target_height": 360,
+          "aspect": "16:9",
+          "orientation": "horizontal"
+        },
+        "gates": {
+          "file_integrity": true,
+          "synthetic_disclosure": true,
+          "streams_present": true,
+          "codec_and_resolution": true,
+          "duration_consistency": true,
+          "audio_synchronisation": true,
+          "subtitle_validity": true,
+          "decode_clean": true
+        },
+        "video": {
+          "path": "/tmp/p16b/pass-3/work/enus-120s/render/dub_en_US_dubbed.mp4",
+          "bytes": 16261908,
+          "sha256": "f96c96d034790f3aec449d782c4c7bcf690b2e39078ad0a8529d73a9ca3940cd"
+        },
+        "files": [
+          "ass",
+          "srt",
+          "txt",
+          "video",
+          "vtt"
+        ],
+        "soft_tracks": 2,
+        "seconds": 1.9599719047546387
+      }
+    },
+    "verify": {
+      "status": "OK",
+      "seconds": 0.524,
+      "peak_rss_mb": 2331.3,
+      "output": {
+        "passed": true,
+        "gates": {
+          "file_integrity": true,
+          "synthetic_disclosure": true,
+          "streams_present": true,
+          "codec_and_resolution": true,
+          "duration_consistency": true,
+          "audio_synchronisation": true,
+          "subtitle_validity": true,
+          "decode_clean": true
+        },
+        "probe": {
+          "duration_seconds": 120.0,
+          "width": null,
+          "height": null,
+          "audio_streams": null
+        }
+      }
+    }
+  },
+  "metrics": {
+    "asr": {
+      "status": "MEASURED",
+      "engine": "pocketsphinx en-US",
+      "language_requested": "en",
+      "language": "en",
+      "wer": 0.1608,
+      "cer": 0.0794,
+      "words": {
+        "substitutions": 31,
+        "deletions": 10,
+        "insertions": 14,
+        "reference_units": 342,
+        "hypothesis_units": 346,
+        "edits": 55,
+        "rate": 0.1608
+      },
+      "characters": {
+        "substitutions": 45,
+        "deletions": 61,
+        "insertions": 27,
+        "reference_units": 1675,
+        "hypothesis_units": 1641,
+        "edits": 133,
+        "rate": 0.0794
+      },
+      "reference_chars": 2050,
+      "hypothesis_chars": 1987,
+      "written_form": {
+        "wer": 0.2803,
+        "cer": 0.1948
+      },
+      "scoring_form": "spoken",
+      "preservation": {
+        "numbers_in_reference": 14,
+        "numbers_preserved": 14,
+        "number_recall": 1.0,
+        "names_in_reference": 22,
+        "names_preserved": 16,
+        "name_recall": 0.727,
+        "status": "MEASURED"
+      }
+    },
+    "translation": {
+      "status": "NOT_APPLICABLE",
+      "reason": "source language equals target language; nothing was translated"
+    },
+    "synthesis": {
+      "status": "MEASURED",
+      "clips": 21,
+      "speech_seconds": 103.783,
+      "sample_rates": [
+        24000
+      ],
+      "characters": 1966,
+      "lexical": {
+        "status": "MEASURED",
+        "engine": "pocketsphinx en-US on the rendered dub",
+        "language": "en",
+        "wer": 0.0636,
+        "cer": 0.0317,
+        "words": {
+          "substitutions": 17,
+          "deletions": 2,
+          "insertions": 3,
+          "reference_units": 346,
+          "hypothesis_units": 347,
+          "edits": 22,
+          "rate": 0.0636
+        },
+        "characters": {
+          "substitutions": 29,
+          "deletions": 10,
+          "insertions": 13,
+          "reference_units": 1641,
+          "hypothesis_units": 1644,
+          "edits": 52,
+          "rate": 0.0317
+        },
+        "reference_chars": 1986,
+        "hypothesis_chars": 1990,
+        "preservation": {
+          "numbers_in_reference": 14,
+          "numbers_preserved": 14,
+          "number_recall": 1.0,
+          "names_in_reference": 0,
+          "names_preserved": 0,
+          "name_recall": null
+        }
+      }
+    },
+    "alignment": {
+      "status": "MEASURED",
+      "error": {
+        "placements": 21,
+        "mean_ms": 1.9,
+        "max_ms": 40.0,
+        "p95_ms": 0.0
+      },
+      "drift": {
+        "max_abs_drift_ms": 40.0,
+        "budget_ms": 40.0,
+        "within_budget": true,
+        "worst_segment_id": 20,
+        "anchors": 1
+      },
+      "stretched": 0,
+      "regenerate": 1
+    },
+    "timing": {
+      "status": "MEASURED",
+      "segments": 21,
+      "duration_error_ms_median": 0.0,
+      "duration_error_ms_p95": 0.0,
+      "duration_error_ms_max": 0.0,
+      "worst_stretch_ratio": 0.08,
+      "stretched_beyond_bound": 0,
+      "shorter_than_slot": 1,
+      "overflow_segments": 0,
+      "worst_stretch": null,
+      "actions": {
+        "padded": 20,
+        "stretched_and_flagged": 1
+      },
+      "stretch_bound": 0.08
+    },
+    "audio": {
+      "status": "MEASURED",
+      "integrated_lufs": -14.17937339995859,
+      "true_peak_dbtp": -0.8980424218860689,
+      "loudness_range_lu": 2.3872729943156923,
+      "short_term_max_lufs": -13.094371932132928,
+      "gated_blocks": 1092,
+      "sample_peak_dbfs": -0.9,
+      "clipped_samples": 0,
+      "duration_seconds": 120.0,
+      "cleanup": {
+        "changed": false,
+        "clicks": {
+          "count": 0,
+          "repaired": 0,
+          "per_minute": null,
+          "first_positions": []
+        },
+        "clipping": {
+          "runs": 0,
+          "clipped_samples": 0,
+          "repaired_runs": 0,
+          "unrepaired_samples": 0
+        }
+      },
+      "clicks_in_delivery": {
+        "count": 0,
+        "repaired": 0,
+        "per_minute": 0.0,
+        "first_positions": []
+      },
+      "spectral": {
+        "status": "MEASURED",
+        "band_share": {
+          "sub_20_80": 0.00345,
+          "low_80_300": 0.45387,
+          "mid_300_2000": 0.50991,
+          "high_2000_6000": 0.01435,
+          "air_6000_12000": 0.01789
+        },
+        "centroid_hz": 1973.2,
+        "flatness": 0.00337,
+        "level_dbfs": -0.9,
+        "peak_dbfs": -0.9
+      },
+      "clicks_per_minute": 0.0,
+      "defective_segments": 2,
+      "ducking": {
+        "ducking": true,
+        "depth_db": -9.0,
+        "active_ratio": 0.9996,
+        "min_gain_db": -9.0
+      },
+      "ducking_depth_db": 9.0
+    },
+    "separation": {
+      "status": "MEASURED",
+      "sdr_db": 7.59,
+      "gain": 0.9364,
+      "provider": "spectral-mask-v1",
+      "seconds": 12.3,
+      "artifacts": {
+        "executed": true,
+        "leakage_db": 0.78,
+        "leakage_metric": "bed level while dialogue is active minus while it is silent",
+        "spectral_hole_ratio": 0.0013,
+        "pumping_db": 3.2,
+        "bed_level_dbfs": -27.73,
+        "voice_level_dbfs": -13.81,
+        "residual_correlation": 0.5013,
+        "flags": []
+      },
+      "mixture": "synthetic chordal bed (220/277/330 Hz) added to this programme's delivered dub; the delivered dub is the reference speech stem"
+    },
+    "watermark": {
+      "status": "MEASURED",
+      "algorithm": "spread-spectrum, per-frame pseudorandom carrier, 2-5 kHz",
+      "payload_hex": "5eed1234",
+      "bit_accuracy": 1.0,
+      "bits": 32,
+      "bits_correct": 32,
+      "payload_match": true,
+      "false_positive_rate": 0.0,
+      "control_confidence": 0.193,
+      "encode": {
+        "codec": "aac",
+        "bit_rate": 128000,
+        "sample_rate": 48000
+      },
+      "detection": {
+        "detected": true,
+        "payload_hex": "5eed1234",
+        "bit_accuracy": 1.0,
+        "confidence": 1.0,
+        "frames_used": 32,
+        "offset_samples": 1024
+      }
+    },
+    "render": {
+      "status": "MEASURED",
+      "gates": {
+        "file_integrity": true,
+        "synthetic_disclosure": true,
+        "streams_present": true,
+        "codec_and_resolution": true,
+        "duration_consistency": true,
+        "audio_synchronisation": true,
+        "subtitle_validity": true,
+        "decode_clean": true
+      },
+      "container_duration": {
+        "seconds": 120.0,
+        "method": "ffmpeg -i (ffprobe is not present in this image)",
+        "found": true
+      },
+      "video_sha256": "f96c96d034790f3aec449d782c4c7bcf690b2e39078ad0a8529d73a9ca3940cd",
+      "bytes": 16261908
+    },
+    "source": {
+      "status": "MEASURED",
+      "container_duration": {
+        "seconds": 120.0,
+        "method": "ffmpeg -i (ffprobe is not present in this image)",
+        "found": true
+      },
+      "audio_seconds": 120.0,
+      "expected_seconds": 120.0
+    },
+    "speaker_consistency": {
+      "status": "MEASURED",
+      "source_speakers": 1,
+      "labels": [
+        "SPK_1"
+      ],
+      "consistent": true,
+      "note": "single-speaker fixture; a second label would mean the dub invented a speaker"
+    },
+    "speakers": {
+      "status": "NOT_APPLICABLE",
+      "reason": "the fixture carries no labelled speaker spans to score against",
+      "labels_in_dub": [
+        "SPK_1"
+      ],
+      "voices_in_dub": [
+        "default"
+      ],
+      "voice_purity": 1.0,
+      "voice_by_speaker": {
+        "SPK_1": "default"
+      },
+      "invented_speakers": 0,
+      "expected_speakers": 1
+    },
+    "operation": {
+      "status": "MEASURED",
+      "latency_seconds": 155.636,
+      "real_time_factor": 1.297,
+      "cost_usd_per_minute": 0.0,
+      "cost_note": "local Kokoro synthesis and local PocketSphinx recognition; nothing metered, so 0.00",
+      "dubbed_minutes": 2.0
+    },
+    "subtitle_cue_timing": {
+      "status": "MEASURED",
+      "cues": 21,
+      "median_ms": 12.0,
+      "max_ms": 36.0,
+      "method": "cue starts read back from the delivered MP4 and compared with the fixture's spoken spans, which the alignment stage preserves"
+    },
+    "subtitle_cue_timing_error_ms": 36.0,
+    "verdicts": {
+      "wer": {
+        "verdict": "PASS",
+        "value": 0.1608,
+        "threshold": {
+          "source": "Language-appropriate ceilings chosen by policy before the run (docs/phase15/THRESHOLDS.md); en is the Phase 03 measurement plus headroom, the others admit script distance.",
+          "max": 0.6,
+          "language": "en"
+        }
+      },
+      "cer": {
+        "verdict": "PASS",
+        "value": 0.0794,
+        "threshold": {
+          "source": "Same reasoning as WER; CER is the tie-breaker because word tokenisation inflates English WER.",
+          "max": 0.35,
+          "language": "en"
+        }
+      },
+      "number_recall": {
+        "verdict": "PASS",
+        "value": 1.0,
+        "threshold": {
+          "min": 0.8,
+          "source": "A dub that changes an order number is worse than no dub."
+        }
+      },
+      "name_recall": {
+        "verdict": "FAIL",
+        "value": 0.727,
+        "threshold": {
+          "min": 0.8,
+          "source": "Names are the first thing a listener checks."
+        }
+      },
+      "tts_lexical_cer": {
+        "verdict": "PASS",
+        "value": 0.0317,
+        "threshold": {
+          "source": "The round trip cannot be cleaner than recognition; per-language tolerances rather than one global 0.45.",
+          "max": 0.45,
+          "language": "en"
+        }
+      },
+      "alignment_mean_error_ms": {
+        "verdict": "PASS",
+        "value": 1.9,
+        "threshold": {
+          "max": 120.0,
+          "source": "AlignOptions.max_shift_ms is 120 ms: the planner may not move a line further than that."
+        }
+      },
+      "max_drift_ms": {
+        "verdict": "PASS",
+        "value": 40.0,
+        "threshold": {
+          "max": 40.0,
+          "source": "AlignOptions.drift_budget_ms; beyond it the planner anchors rather than drifting."
+        }
+      },
+      "segment_duration_error_ms_median": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 60.0,
+          "source": "Half a frame at 12 fps is 42 ms; 60 ms is one frame of slack."
+        }
+      },
+      "segment_duration_error_ms_p95": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 200.0,
+          "source": "Two frames; beyond that a viewer sees the line start late."
+        }
+      },
+      "worst_stretch_ratio": {
+        "verdict": "PASS",
+        "value": 0.08,
+        "threshold": {
+          "max": 0.08,
+          "source": "Where WSOLA starts to sound metallic on speech; above it the planner must re-translate."
+        }
+      },
+      "stretched_beyond_bound": {
+        "verdict": "PASS",
+        "value": 0,
+        "threshold": {
+          "max": 0,
+          "source": "15.10: excessive playback-speed manipulation is a defect, not a knob."
+        }
+      },
+      "integrated_lufs": {
+        "verdict": "PASS",
+        "value": -14.17937339995859,
+        "threshold": {
+          "target": -14.0,
+          "tolerance": 1.0,
+          "source": "MasteringProfile 'youtube' (the pipeline default)."
+        }
+      },
+      "true_peak_dbtp": {
+        "verdict": "PASS",
+        "value": -0.8980424218860689,
+        "threshold": {
+          "max": -1.0,
+          "tolerance": 0.5,
+          "source": "MasteringProfile 'youtube' with the declared 0.5 dB measurement tolerance."
+        }
+      },
+      "clipped_samples": {
+        "verdict": "PASS",
+        "value": 0,
+        "threshold": {
+          "max": 0,
+          "source": "The limiter exists to prevent clipping; one sample at full scale is a defect."
+        }
+      },
+      "clicks_per_minute": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 2.0,
+          "source": "A click is audible; 2/min is where isolated ones stop being noticed."
+        }
+      },
+      "defective_segments": {
+        "verdict": "FAIL",
+        "value": 2,
+        "threshold": {
+          "max": 0,
+          "source": "15.11: a defective clip must be regenerated, or the run must report it."
+        }
+      },
+      "separation_sdr_db": {
+        "verdict": "PASS",
+        "value": 7.59,
+        "threshold": {
+          "min": 6.0,
+          "source": "Below ~5 dB the mask does more harm than good for a bed (audio/separate.py)."
+        }
+      },
+      "ducking_depth_db": {
+        "verdict": "PASS",
+        "value": 9.0,
+        "threshold": {
+          "min": 6.0,
+          "max": 12.0,
+          "source": "Profiles ship 7-9 dB; a bed that drops more than 12 dB sounds gated."
+        }
+      },
+      "speaker_attribution_accuracy": {
+        "verdict": "BLOCKED",
+        "threshold": {
+          "min": 0.9,
+          "source": "15.07: measured against the fixture's own labelled spans."
+        },
+        "reason": "source language equals target language; nothing was translated"
+      },
+      "invented_speakers": {
+        "verdict": "PASS",
+        "value": 0,
+        "threshold": {
+          "max": 0,
+          "source": "A second label in a one-voice programme is a hallucination."
+        }
+      },
+      "voice_purity": {
+        "verdict": "PASS",
+        "value": 1.0,
+        "threshold": {
+          "min": 1.0,
+          "source": "15.12: no speaker may change voice mid-programme."
+        }
+      },
+      "real_time_factor": {
+        "verdict": "PASS",
+        "value": 1.297,
+        "threshold": {
+          "max": 1.6,
+          "source": "Phase 11's registered target, kept: a dubbing job that cannot beat real time on CPU is not shippable."
+        }
+      },
+      "real_time_factor_ja": {
+        "verdict": "NOT_APPLICABLE",
+        "threshold": {
+          "max": 1.6,
+          "source": "The Japanese result is recorded separately so it cannot hide inside an average."
+        },
+        "reason": "the Japanese real-time factor is only meaningful on a Japanese case"
+      },
+      "cost_usd_per_minute": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 0.05,
+          "source": "Rule R7: no metered provider runs without budget authorisation; local engines cost 0.00 marginal."
+        }
+      },
+      "watermark_bit_accuracy": {
+        "verdict": "PASS",
+        "value": 1.0,
+        "threshold": {
+          "min": 0.9,
+          "source": "15.23: a watermark that does not survive AAC 128 kbps delivery is not verification."
+        }
+      },
+      "watermark_false_positive_rate": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 0.05,
+          "source": "A detector that fires on everything proves nothing."
+        }
+      },
+      "video_duration_delta_seconds": {
+        "verdict": "PASS",
+        "value": 0.0,
+        "threshold": {
+          "max": 0.1,
+          "source": "A dub may not change the programme length: one frame at 12 fps is 83 ms, so 100 ms is the smallest bound that still fails a wrong-length render."
+        }
+      }
+    },
+    "overall": "FAIL"
+  },
+  "audit": {
+    "fixture": {
+      "audio": {
+        "path": "/tmp/p16b/pass-3/work/enus-120s/source.wav",
+        "sha256": "ee9213f8df739300c644a40a85221f2983516566df68926eaceb2dba713398f6",
+        "sample_rate": 16000,
+        "language": "en-US",
+        "requested_seconds": 120.0,
+        "actual_seconds": 120.0,
+        "sentences": 21,
+        "distinct_sentences": 21,
+        "reference_transcript": "If the display unit does not arrive by five, call the returns policy line and quote order 4051. The support team confirmed that courier box was dispatched on On Monday and should arrive before half past six. We processed 8935 orders on Wednesday, and the average handling time fell by four percent. The throughput reading improved after the display unit was cleaned and refitted. Our records show 4357 power supply returned to the warehouse in Turin. Priya from Aurora Support will call you on On Thursday to confirm the training session arrangements. The audit found 4232 mismatched entries, all of them in the Kochi depot. The signal strength on line three drifted overnight, so the power supply was quarantined. The support team confirmed that power supply was dispatched on Saturday and should arrive before half past ten. The sensor array must be stored below throughput or the warranty is void. The courier box must be stored below signal strength or the warranty is void. The warranty form explains how to escalate a delay to the duty manager at nine. If the quarterly review is postponed, we will publish a notice in Bristol and on the support page. The maintenance window starts at two in the afternoon in Osaka, and the doors close thirty minutes later. The audit found 8438 mismatched entries, all of them in the Osaka depot. Priya from Aurora Support will call you on Tuesday to confirm the maintenance window arrangements. The delivery note explains how to escalate a delay to the duty manager at two in the afternoon. Media reports about the quarterly review in Valencia misquoted the installation guide twice. The audit found 861 mismatched entries, all of them in the Lucknow depot. The humidity on line three drifted overnight, so the lab kit was quarantined. Every shipment leaving Turin is checked against the installation guide before it is sealed.",
+        "spoken_spans": [
+          [
+            0.0,
+            6.912,
+            "If the display unit does not arrive by five, call the returns policy line and quote order 4051."
+          ],
+          [
+            7.032,
+            13.496,
+            "The support team confirmed that courier box was dispatched on On Monday and should arrive before half past six."
+          ],
+          [
+            13.616,
+            20.891,
+            "We processed 8935 orders on Wednesday, and the average handling time fell by four percent."
+          ],
+          [
+            21.011,
+            25.576,
+            "The throughput reading improved after the display unit was cleaned and refitted."
+          ],
+          [
+            25.696,
+            32.075,
+            "Our records show 4357 power supply returned to the warehouse in Turin."
+          ],
+          [
+            32.195,
+            37.933,
+            "Priya from Aurora Support will call you on On Thursday to confirm the training session arrangements."
+          ],
+          [
+            38.053,
+            44.496,
+            "The audit found 4232 mismatched entries, all of them in the Kochi depot."
+          ],
+          [
+            44.616,
+            49.907,
+            "The signal strength on line three drifted overnight, so the power supply was quarantined."
+          ],
+          [
+            50.027,
+            56.512,
+            "The support team confirmed that power supply was dispatched on Saturday and should arrive before half past ten."
+          ],
+          [
+            56.632,
+            61.155,
+            "The sensor array must be stored below throughput or the warranty is void."
+          ],
+          [
+            61.275,
+            66.245,
+            "The courier box must be stored below signal strength or the warranty is void."
+          ],
+          [
+            66.365,
+            71.272,
+            "The warranty form explains how to escalate a delay to the duty manager at nine."
+          ],
+          [
+            71.392,
+            77.152,
+            "If the quarterly review is postponed, we will publish a notice in Bristol and on the support page."
+          ],
+          [
+            77.272,
+            83.181,
+            "The maintenance window starts at two in the afternoon in Osaka, and the doors close thirty minutes later."
+          ],
+          [
+            83.301,
+            89.936,
+            "The audit found 8438 mismatched entries, all of them in the Osaka depot."
+          ],
+          [
+            90.056,
+            95.667,
+            "Priya from Aurora Support will call you on Tuesday to confirm the maintenance window arrangements."
+          ],
+          [
+            95.787,
+            101.376,
+            "The delivery note explains how to escalate a delay to the duty manager at two in the afternoon."
+          ],
+          [
+            101.496,
+            107.448,
+            "Media reports about the quarterly review in Valencia misquoted the installation guide twice."
+          ],
+          [
+            107.568,
+            113.413,
+            "The audit found 861 mismatched entries, all of them in the Lucknow depot."
+          ],
+          [
+            113.533,
+            118.141,
+            "The humidity on line three drifted overnight, so the lab kit was quarantined."
+          ],
+          [
+            118.261,
+            120.0,
+            "Every shipment leaving Turin is checked against the installation guide before it is sealed."
+          ]
+        ],
+        "construction": "continuous synthetic narration: 21 distinct sentences synthesised once each at 16000 Hz and concatenated with 0.12s gaps; nothing repeated, nothing tiled",
+        "licence": "synthetic audio from the Kokoro-82M (Apache-2.0) voice bank; script generated in-repo",
+        "rate": 1.0,
+        "speech_rate_wpm": 157.0,
+        "music_db": null,
+        "music": null,
+        "conditions": [
+          "clean",
+          "single-speaker",
+          "synthetic",
+          "long-form"
+        ],
+        "synthetic": true,
+        "reused": true
+      },
+      "video": {
+        "path": "/tmp/p16b/pass-3/work/enus-120s/source.mp4",
+        "sha256": "16095f468b3ae1b40b0f84deaddc2cc2b35ff0fed5b79e284f2162c29edb6fb9",
+        "seconds": 120.0,
+        "video": "testsrc2 640x360@12fps, libx264 ultrafast",
+        "audio": "aac 96k from the authorised 16 kHz source"
+      },
+      "thresholds_sha256": null,
+      "environment": {
+        "asr_provider": "pocketsphinx",
+        "tts_provider": "kokoro",
+        "commit": ""
+      }
+    },
+    "peak_rss_mb": 2331.3
+  }
+}
