@@ -1,6 +1,6 @@
 # Phase 16 — independent acceptance
 
-**Candidate: v0.15.0-rc.1 · Branch `arena/501947aa-dubbing-ai` · Thresholds registered before execution**
+**Candidate: v0.16.0-rc.1 · Branch `arena/501947aa-dubbing-ai` · Thresholds registered before execution**
 
 Phase 16 was asked to do two things at once: prove that the Phase 11 acceptance requirements are actually met, and
 verify Phases 13–15 independently rather than trusting their own reports. The brief is a 25-cell matrix of genuine
@@ -69,7 +69,7 @@ recording repeated as evidence about a long one.
 - **Thresholds registered first.** `docs/phase16/thresholds.json` (34 gates) was committed before any case ran; it
   records the sha256 of the Phase 15 file it inherits, and a test fails if any inherited bound was weakened.
 - **Three consecutive passes.** `pass-1`, `pass-2` and `pass-3` each carry their own case records, their own resource
-  numbers and their own git commit. The harness compares verdicts cell by cell across the three and reports a flake as
+  numbers and their own git commit (`5a0a50c`, clean tree, `git_dirty: false` in all three). The harness compares verdicts cell by cell across the three and reports a flake as
   a failure of the stability gate even when two of the three passed.
 - **The real pipeline.** Every executed case calls the production stages — upload, validate, extract, ASR, translate,
   synthesize, align, mix, render — and the render stage's seven verification gates. Nothing is re-implemented for the
@@ -97,3 +97,151 @@ A few numbers need their meaning stated, or they will be read as something they 
   delivered file kept them.
 - **Cost** is $0.00 per dubbed minute because every engine is local; that is a property of this deployment, not a
   finding about unit economics.
+
+## 5. The cells that ran — and the uncomfortable result
+
+Two cells ran, three times each. Every measurement below is identical across the three passes (the harness stores
+them separately; the stability gate compares verdicts cell by cell).
+
+| Measurement | `english-30s` | `english-120s` | Gate | Verdict |
+|---|---|---|---|---|
+| Case status | COMPLETE | COMPLETE | — | — |
+| **Overall** | **FAIL** | **FAIL** | — | — |
+| WER (spoken form) | 0.1364 | 0.1608 | ≤ Phase 15 bound | PASS |
+| CER | 0.1152 | 0.0794 | ≤ Phase 15 bound | PASS |
+| Re-recognised dub CER (pronunciation proxy) | 0.0047 | 0.0317 | ≤ Phase 15 bound | PASS |
+| Number recall | 1.000 (6/6) | 1.000 (14/14) | = 1.0 | PASS |
+| Name recall | **0.750 (3/4)** | **0.727 (16/22)** | = 1.0 | **FAIL** |
+| Defective segments | 0 | **2** | = 0 | **FAIL** |
+| Alignment error / drift | 0.0 ms / 0.0 ms | 0.0 ms / 40.0 ms (at the 40 ms budget) | ≤ Phase 15 bound | PASS |
+| Integrated loudness | −14.10 LUFS | −14.18 LUFS | −14 ± 1 | PASS |
+| True peak | −0.77 dBTP | −0.90 dBTP | ≤ −1.0 dBTP | PASS |
+| Clipped samples / clicks | 0 / 0 | 0 / 0 | = 0 | PASS |
+| Subtitle cue timing (from the delivered MP4) | median 12 ms, max 34 ms | median 12 ms, max 36 ms | ≤ 200 ms | PASS |
+| Real-time factor (product stages) | 1.27 – 1.33 | 1.30 – 1.36 | ≤ 1.6 | PASS |
+| Throughput per programme minute | 76 – 80 s | 78 – 82 s | ≤ 96 s | PASS |
+| Peak RSS (own process) | 990 – 999 MB | 2234 MB | ≤ 3072 MB | PASS |
+| Cost | $0.00/min | $0.00/min | local engines | — |
+
+Three things in that table deserve to be stated plainly rather than buried:
+
+1. **Neither executed cell passes.** Name recall fails on both: three of four names in the 30-second script and
+   sixteen of twenty-two in the two-minute script survive the round trip through synthesis and re-recognition. The
+   misses are proper nouns — the place names the script uses — and a recogniser that was never trained on them will
+   mis-hear them however cleanly they were spoken. The gate is right to fail this: a viewer hearing "Bristol" where
+   the script said "Bristol" is not the question; the question is whether the delivered audio is intelligible to a
+   machine listener, and on names it measurably is not.
+2. **The two-minute cell has two defective segments**: one segment was sent back for re-translation because it did not
+   fit its slot, and one lost speech to truncation. On a two-minute programme with twenty-one segments that is a 10 %
+   defect rate, and Phase 15's gate says zero.
+3. **Memory scales badly with programme length.** The mix stage peaks at **858 MB for thirty seconds** and
+   **2.23 GB for two minutes** — roughly 110× and 290× the size of the float64 programme itself. The measurement is in
+   the case records stage by stage. At that trajectory a 15-minute cell needs more memory than this host has, which is
+   why the long cells are blocked on memory as well as on the clock; and a 3 GB peak-memory gate is met on two minutes
+   only by a factor of 1.4.
+
+The first run of the protocol also produced a finding worth recording: with cells in one process, the second pass was
+killed by the OOM killer when a 120-second cell's mix peak landed on top of the previous cell's retained arenas. The
+harness now runs one cell per process, and the three passes above are the restart required by the protocol after that
+fix.
+
+## 6. The 25 scenarios
+
+`SCENARIOS.json` records each probe, its evidence level, its command and a quoted tail of its output. The distinction
+between "end-to-end" (the production pipeline produced a file), "integration" (production code exercised through its
+own suite) and "unit" matters here: only the first is dubbing evidence.
+
+| # | Scenario | Evidence level | Result |
+|---|---|---|---|
+| 16.01 | single-speaker dialogue | end-to-end | PASSED on every per-case gate (the case is `PARTIAL` only because speaker attribution is BLOCKED: no diariser is installed) |
+| 16.02 | multi-speaker dialogue | end-to-end | **FAILED** — WER 0.5222, CER 0.3878, name recall 0.667, number recall 0.500 |
+| 16.03 | educational and technical content | end-to-end | PASSED |
+| 16.04 | noisy recordings | end-to-end | PASSED |
+| 16.05 | fast speech | — | **BLOCKED** — no authorised fast-speech fixture exists; rendering one at a shifted rate would be our own artefact posing as an input condition |
+| 16.06 | slow speech | — | **BLOCKED** — as 16.05 |
+| 16.07 | code-switched dialogue | integration | PASSED (`test_phase14_codeswitch.py`) |
+| 16.08 | background music from authorised assets | — | **BLOCKED** — no licensed music asset is available offline; the ducking path is exercised by the synthetic-bed separation measurement and is labelled synthetic wherever it appears |
+| 16.09 | silent video | integration | PASSED (`test_media_ingest.py`) |
+| 16.10 | invalid media | integration | PASSED |
+| 16.11 | unsupported codecs | integration | PASSED |
+| 16.12 | large media uploads | integration | PASSED (`transcripts-uploads.test.ts`) |
+| 16.13 | worker restart during processing | integration | PASSED (`test_worker.py`, `test_queue.py`) |
+| 16.14 | network interruption | unit | PASSED (`test_mt_providers.py`, `test_asr_engine.py`) |
+| 16.15 | provider timeout | integration | PASSED |
+| 16.16 | database interruption | integration | PASSED (`backup-restore.test.ts`, `db/tenant-isolation.test.ts`) |
+| 16.17 | queue congestion | integration | PASSED (`qa/load-concurrency.test.ts`: 60 parallel requests, p95 260 ms) |
+| 16.18 | pause, resume, cancellation | integration | PASSED |
+| 16.19 | duplicate job prevention | integration | PASSED (atomic, attempt-bounded, lease-aware claim) |
+| 16.20 | failed-job recovery | integration | PASSED (retry until attempts exhausted, then reported failed) |
+| 16.21 | concurrent processing | integration | PASSED |
+| 16.22 | user isolation and authorisation | integration | PASSED (`security/authz.test.ts`, `db/tenant-isolation.test.ts`) |
+| 16.23 | subtitle accuracy | integration | PASSED (`subtitles.test.ts`) |
+| 16.24 | export integrity | end-to-end | PASSED on every per-case gate — seven render gates, container duration, soft subtitles present |
+| 16.25 | resource exhaustion and graceful recovery | — | **BLOCKED** — forcing the worker into exhaustion needs an isolated host this sandbox does not provide; a mocked allocator would not be evidence about the worker |
+
+The counts: **20 passed, 1 failed, 4 blocked** — and the failure is the one Phase 15 already found, now reproduced by a
+different harness on a different fixture.
+
+What the scenario table does **not** say is that multi-speaker dubbing works. It says the pipeline completes on
+two-speaker material and the quality gates then reject it, which is the honest version of the same fact.
+
+## 7. Gates, as the scorecard computes them
+
+| Gate | Measured | Verdict |
+|---|---|---|
+| Peak RSS ≤ 3072 MB | 2234.4 MB (worst cell) | PASS |
+| Product processing ≤ 96 s per programme minute | 81.7 s (worst cell); harness wall clock 103.7 s per minute reported as context | PASS |
+| Evidence completeness = 1.0 | 1.0 — every executed cell left its record, digests and media | PASS |
+| Cross-pass stability = 1.0 | 1.0 — no cell changed verdict across three passes | PASS |
+| Subtitle cue timing ≤ 200 ms | 36 ms worst cue | PASS |
+| Translation chrF ≥ 0.60 | **nothing measured** | **BLOCKED** |
+| Failed-job recovery = 1.0 | scenario 16.20 passed | PASS |
+| 25/25 cells executed | 2/25 | **NOT MET** |
+| 25/25 cells passed | 0/25 | **NOT MET** |
+| Human review | no reviewer | **OUTSTANDING** |
+
+Six of the seven machine gates that could be measured pass; the one that matters most for the brief's purpose —
+translation quality on genuine cross-language cells — has no measurement at all. Reporting that as a pass, or moving
+its threshold until an available number cleared it, would be the failure this phase was written to prevent.
+
+## 8. What is needed to finish Phase 16
+
+None of these are secrets; each is a concrete piece of work with a named owner:
+
+1. **A translation provider with pinned checkpoints.** `mt/fetch_nmt.py --convert` writes provenance (hub id,
+   revision, licence, per-file sha256) and `--check --require` re-verifies; run it on a networked host, mount the
+   result at `MT_NMT_MODEL_DIR`, and the 20 cross-language cells become executable. Nothing in the harness needs to
+   change: the cells are already written down and their blockers already name this exact cause.
+2. **Recognisers for hi, hi-Latn, ja and es.** Without them those cells would run but their recognition accuracy would
+   stay unmeasured, which is a BLOCKED metric, not a pass. Phase 14's direction matrix shows the same gap from the MT
+   side.
+3. **An authorised long-form corpus.** Continuous synthetic narration proves the pipeline does not degrade with length
+   on *our* material; it cannot prove anything about a real 30-minute recording with real acoustics. Licensed fixtures
+   for 15 and 30 minutes are a prerequisite for those four cells, together with the disk and memory headroom noted
+   above.
+4. **Memory work in the mix stage.** 2.25 GB for two minutes of programme is the single largest engineering item this
+   phase found. Until it is addressed, the 3 GB gate is met by a narrow margin and the long cells are out of reach on
+   reference hardware regardless of the clock.
+5. **A human reviewer** for naturalness, pronunciation and translation adequacy. Automated metrics cannot see a
+   mis-stressed name or an unnatural pause; the protocol for that review exists (`docs/phase11/LISTENING_REVIEW.md`)
+   and has never been executed. It is recorded as outstanding, not as done.
+
+
+The machine-readable versions of everything above are in `docs/phase16/acceptance/`: `PREFLIGHT.json`, `MATRIX.json`,
+the three pass records with their individual case files, the fixture manifests, `SCENARIOS.json` and `SCORECARD.json`,
+plus a README that explains why the media those records describe is not committed (it carries sha256 digests instead).
+
+## 9. Verdict
+
+Phase 16 does not accept the release, and it would be dishonest to present it otherwise. What it establishes:
+
+- a harness that can run the full 25-cell matrix and the 25 scenarios and will not let a blocked cell look like a
+  pass, a repeated run look like coverage, or a tiled excerpt look like long-form speech;
+- measured, reproducible blockers for 23 of 25 cells, each naming the capability that is missing;
+- three consecutive stable passes over the two cells this host can run, with per-stage resource numbers;
+- two genuine quality failures on those cells (name recall; defective segments at two minutes) and one scenario
+  failure (multi-speaker) that Phase 15 also reported;
+- a memory scaling problem in the mix stage that is now quantified rather than suspected.
+
+The gates that say "25/25 executed", "25/25 passed" and "human review completed" remain unmet, and they are reported
+as unmet in the scorecard rather than reasoned away here.

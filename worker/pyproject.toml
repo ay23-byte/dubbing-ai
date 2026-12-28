@@ -1,6 +1,6 @@
 [project]
 name = "dubverse-worker"
-version = "0.15.0-rc.1"
+version = "0.16.0-rc.1"
 description = "DubVerse media-processing worker: durable queue consumer, FFmpeg pipeline, provider adapters"
 requires-python = ">=3.11"
 

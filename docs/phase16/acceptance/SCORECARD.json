@@ -1,0 +1,2158 @@
+{
+  "generated_at": "2026-12-28T08:09:21+00:00",
+  "thresholds_sha256": "235a1edbb95e3ad55fd52c7baa48d32d533be87f2c2542e2d10136c706be28d0",
+  "git_commit": "5a0a50c9f0f0dea641435210509de490115dea6a",
+  "matrix": {
+    "cells": 25,
+    "executed": 2,
+    "passes": 3,
+    "cell_status": {
+      "english-30s": {
+        "source_language": "en-US",
+        "target_language": "en-US",
+        "duration_seconds": 30,
+        "status": "RUNNABLE",
+        "reason": "",
+        "verdicts": [
+          "FAIL",
+          "FAIL",
+          "FAIL"
+        ]
+      },
+      "english-120s": {
+        "source_language": "en-US",
+        "target_language": "en-US",
+        "duration_seconds": 120,
+        "status": "RUNNABLE",
+        "reason": "",
+        "verdicts": [
+          "FAIL",
+          "FAIL",
+          "FAIL"
+        ]
+      },
+      "english-300s": {
+        "source_language": "en-US",
+        "target_language": "en-US",
+        "duration_seconds": 300,
+        "status": "NOT_EXECUTED",
+        "reason": "outside this run's slice (languages ['en-US'], durations [30, 120]); executable in principle, not executed, so it is not coverage",
+        "verdicts": []
+      },
+      "english-900s": {
+        "source_language": "en-US",
+        "target_language": "en-US",
+        "duration_seconds": 900,
+        "status": "BLOCKED",
+        "reason": "compute: 3 passes of a 900 s cell need about 63 min at the real-time factor this hardware measures, against a 25 min window on 2 vCPU",
+        "verdicts": []
+      },
+      "english-1800s": {
+        "source_language": "en-US",
+        "target_language": "en-US",
+        "duration_seconds": 1800,
+        "status": "BLOCKED",
+        "reason": "disk: a 1800 s case needs about 1080 MB of working media and 765 MB is free on this volume",
+        "verdicts": []
+      },
+      "hindi-30s": {
+        "source_language": "en-US",
+        "target_language": "hi",
+        "duration_seconds": 30,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192hi needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "hindi-120s": {
+        "source_language": "en-US",
+        "target_language": "hi",
+        "duration_seconds": 120,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192hi needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "hindi-300s": {
+        "source_language": "en-US",
+        "target_language": "hi",
+        "duration_seconds": 300,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192hi needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "hindi-900s": {
+        "source_language": "en-US",
+        "target_language": "hi",
+        "duration_seconds": 900,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192hi needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "hindi-1800s": {
+        "source_language": "en-US",
+        "target_language": "hi",
+        "duration_seconds": 1800,
+        "status": "BLOCKED",
+        "reason": "disk: a 1800 s case needs about 1080 MB of working media and 765 MB is free on this volume",
+        "verdicts": []
+      },
+      "hinglish-30s": {
+        "source_language": "en-US",
+        "target_language": "hi-Latn",
+        "duration_seconds": 30,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192hi-Latn needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "hinglish-120s": {
+        "source_language": "en-US",
+        "target_language": "hi-Latn",
+        "duration_seconds": 120,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192hi-Latn needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "hinglish-300s": {
+        "source_language": "en-US",
+        "target_language": "hi-Latn",
+        "duration_seconds": 300,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192hi-Latn needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "hinglish-900s": {
+        "source_language": "en-US",
+        "target_language": "hi-Latn",
+        "duration_seconds": 900,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192hi-Latn needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "hinglish-1800s": {
+        "source_language": "en-US",
+        "target_language": "hi-Latn",
+        "duration_seconds": 1800,
+        "status": "BLOCKED",
+        "reason": "disk: a 1800 s case needs about 1080 MB of working media and 765 MB is free on this volume",
+        "verdicts": []
+      },
+      "japanese-30s": {
+        "source_language": "en-US",
+        "target_language": "ja",
+        "duration_seconds": 30,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192ja needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "japanese-120s": {
+        "source_language": "en-US",
+        "target_language": "ja",
+        "duration_seconds": 120,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192ja needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "japanese-300s": {
+        "source_language": "en-US",
+        "target_language": "ja",
+        "duration_seconds": 300,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192ja needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "japanese-900s": {
+        "source_language": "en-US",
+        "target_language": "ja",
+        "duration_seconds": 900,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192ja needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "japanese-1800s": {
+        "source_language": "en-US",
+        "target_language": "ja",
+        "duration_seconds": 1800,
+        "status": "BLOCKED",
+        "reason": "disk: a 1800 s case needs about 1080 MB of working media and 765 MB is free on this volume",
+        "verdicts": []
+      },
+      "spanish-30s": {
+        "source_language": "en-US",
+        "target_language": "es",
+        "duration_seconds": 30,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192es needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "spanish-120s": {
+        "source_language": "en-US",
+        "target_language": "es",
+        "duration_seconds": 120,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192es needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "spanish-300s": {
+        "source_language": "en-US",
+        "target_language": "es",
+        "duration_seconds": 300,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192es needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "spanish-900s": {
+        "source_language": "en-US",
+        "target_language": "es",
+        "duration_seconds": 900,
+        "status": "BLOCKED",
+        "reason": "translation: en-US\u2192es needs a translation provider and none is configured (no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials)",
+        "verdicts": []
+      },
+      "spanish-1800s": {
+        "source_language": "en-US",
+        "target_language": "es",
+        "duration_seconds": 1800,
+        "status": "BLOCKED",
+        "reason": "disk: a 1800 s case needs about 1080 MB of working media and 765 MB is free on this volume",
+        "verdicts": []
+      }
+    }
+  },
+  "scenarios": {
+    "total": 25,
+    "passed": 20,
+    "failed": 1,
+    "blocked": 4,
+    "rows": [
+      {
+        "id": "16.01",
+        "name": "single-speaker dialogue",
+        "evidence_level": "end-to-end",
+        "probe": {
+          "kind": "acceptance",
+          "condition": null,
+          "seconds": 30
+        },
+        "started_at": "2026-12-28T07:51:31+00:00",
+        "status": "PASSED",
+        "case_file": "/tmp/p16/scenario-work/enus-30s.json",
+        "overall": "PARTIAL",
+        "failing_metrics": [],
+        "rendered_video": {
+          "path": "/tmp/p16/scenario-work/enus-30s/render/dub_en_US_dubbed.mp4",
+          "bytes": 4047469,
+          "sha256": "3489e9a05edd0c5843766617530bf690e8338c25d66bde92d0b418fc0f897e00"
+        },
+        "seconds": 43.97,
+        "peak_rss_mb": 1037.7
+      },
+      {
+        "id": "16.02",
+        "name": "multi-speaker dialogue",
+        "evidence_level": "end-to-end",
+        "probe": {
+          "kind": "acceptance",
+          "condition": "multi_speaker",
+          "seconds": 30
+        },
+        "started_at": "2026-12-28T07:35:15+00:00",
+        "status": "FAILED",
+        "case_file": "/tmp/p16/scenario-work/enus-30s-multi_speaker.json",
+        "overall": "FAIL",
+        "failing_metrics": [
+          "cer",
+          "name_recall",
+          "number_recall"
+        ],
+        "rendered_video": {
+          "path": "/tmp/p16/scenario-work/enus-30s-multi_speaker/render/dub_en_US_dubbed.mp4",
+          "bytes": 4018273,
+          "sha256": "b867f3f56b7cb40eb10022d609f5b659ea9e0dc633ce148cdd7db149bff7b505"
+        },
+        "seconds": 45.07,
+        "peak_rss_mb": 1051.9
+      },
+      {
+        "id": "16.03",
+        "name": "educational and technical content",
+        "evidence_level": "end-to-end",
+        "probe": {
+          "kind": "acceptance",
+          "condition": "educational",
+          "seconds": 30
+        },
+        "started_at": "2026-12-28T07:36:00+00:00",
+        "status": "PASSED",
+        "case_file": "/tmp/p16/scenario-work/enus-30s-educational.json",
+        "overall": "PARTIAL",
+        "failing_metrics": [],
+        "rendered_video": {
+          "path": "/tmp/p16/scenario-work/enus-30s-educational/render/dub_en_US_dubbed.mp4",
+          "bytes": 4058051,
+          "sha256": "1dcf51279c539f81d7186b6aad3a1904fbb5a5f46de622d7dda88c291df8b4c7"
+        },
+        "seconds": 66.21,
+        "peak_rss_mb": 1294.4
+      },
+      {
+        "id": "16.04",
+        "name": "noisy recordings",
+        "evidence_level": "end-to-end",
+        "probe": {
+          "kind": "acceptance",
+          "condition": "noisy",
+          "seconds": 30
+        },
+        "started_at": "2026-12-28T07:37:06+00:00",
+        "status": "PASSED",
+        "case_file": "/tmp/p16/scenario-work/enus-30s-noisy.json",
+        "overall": "PARTIAL",
+        "failing_metrics": [],
+        "rendered_video": {
+          "path": "/tmp/p16/scenario-work/enus-30s-noisy/render/dub_en_US_dubbed.mp4",
+          "bytes": 4059771,
+          "sha256": "2503f2c84e2f682883f7311341fe107ae4eaabbdaaea67aaeaf1c7d7912b7edf"
+        },
+        "seconds": 44.22,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.05",
+        "name": "fast speech",
+        "evidence_level": "blocked",
+        "probe": {
+          "kind": "blocked",
+          "reason": "no authorised fast-speech fixture exists in the repository; rendering one at a shifted rate would be our own artefact presented as an input condition"
+        },
+        "started_at": "2026-12-28T07:37:51+00:00",
+        "status": "BLOCKED",
+        "reason": "no authorised fast-speech fixture exists in the repository; rendering one at a shifted rate would be our own artefact presented as an input condition",
+        "seconds": 0.0,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.06",
+        "name": "slow speech",
+        "evidence_level": "blocked",
+        "probe": {
+          "kind": "blocked",
+          "reason": "as 16.05: no authorised slow-speech recording exists"
+        },
+        "started_at": "2026-12-28T07:37:51+00:00",
+        "status": "BLOCKED",
+        "reason": "as 16.05: no authorised slow-speech recording exists",
+        "seconds": 0.0,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.07",
+        "name": "code-switched dialogue",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "pytest",
+          "nodes": [
+            "tests/test_phase14_codeswitch.py"
+          ]
+        },
+        "started_at": "2026-12-28T07:37:51+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_phase14_codeswitch.py",
+        "output": "..........                                                               [100%]",
+        "seconds": 0.4,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.08",
+        "name": "background music or ambience from authorised assets",
+        "evidence_level": "blocked",
+        "probe": {
+          "kind": "blocked",
+          "reason": "no licensed music asset is available in this repository or offline; the ducking and bed-preservation code paths are exercised by the synthetic-bed separation measurement instead, which is stated as synthetic wherever it appears"
+        },
+        "started_at": "2026-12-28T07:37:51+00:00",
+        "status": "BLOCKED",
+        "reason": "no licensed music asset is available in this repository or offline; the ducking and bed-preservation code paths are exercised by the synthetic-bed separation measurement instead, which is stated as synthetic wherever it appears",
+        "seconds": 0.0,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.09",
+        "name": "silent video",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "pytest",
+          "nodes": [
+            "tests/test_media_ingest.py"
+          ]
+        },
+        "started_at": "2026-12-28T07:37:51+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_media_ingest.py",
+        "output": "...................                                                      [100%]",
+        "seconds": 0.55,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.10",
+        "name": "invalid media",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "pytest",
+          "nodes": [
+            "tests/test_media_ingest.py",
+            "tests/test_ffmpeg.py"
+          ]
+        },
+        "started_at": "2026-12-28T07:37:52+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_media_ingest.py tests/test_ffmpeg.py",
+        "output": "................................                                         [100%]",
+        "seconds": 0.56,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.11",
+        "name": "unsupported codecs",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "pytest",
+          "nodes": [
+            "tests/test_media_ingest.py",
+            "tests/test_ffmpeg.py"
+          ]
+        },
+        "started_at": "2026-12-28T07:37:52+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_media_ingest.py tests/test_ffmpeg.py",
+        "output": "................................                                         [100%]",
+        "seconds": 0.57,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.12",
+        "name": "large media uploads",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "vitest",
+          "files": [
+            "tests/transcripts-uploads.test.ts"
+          ]
+        },
+        "started_at": "2026-12-28T07:37:53+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/node_modules/.bin/vitest run tests/transcripts-uploads.test.ts",
+        "output": "\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/home/user/dubbing-ai\u001b[39m\n \u001b[32m\u2713\u001b[39m tests/transcripts-uploads.test.ts \u001b[2m(\u001b[22m\u001b[2m21 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2391\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m21 passed\u001b[39m\u001b[22m\u001b[90m (21)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:37:53\n\u001b[2m   Duration \u001b[22m 2.89s\u001b[2m (tests 88%, import 8%, transform 4%)\u001b[22m",
+        "seconds": 3.72,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.13",
+        "name": "worker restart during processing",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "pytest",
+          "nodes": [
+            "tests/test_worker.py",
+            "tests/test_queue.py"
+          ]
+        },
+        "started_at": "2026-12-28T07:37:56+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_worker.py tests/test_queue.py",
+        "output": "..............................                                           [100%]",
+        "seconds": 0.56,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.14",
+        "name": "network interruption",
+        "evidence_level": "unit",
+        "probe": {
+          "kind": "pytest",
+          "nodes": [
+            "tests/test_mt_providers.py",
+            "tests/test_asr_engine.py"
+          ]
+        },
+        "started_at": "2026-12-28T07:37:57+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_mt_providers.py tests/test_asr_engine.py",
+        "output": "..........................................................               [100%]",
+        "seconds": 5.32,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.15",
+        "name": "provider timeout",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "pytest",
+          "nodes": [
+            "tests/test_mt_providers.py",
+            "tests/test_worker.py"
+          ]
+        },
+        "started_at": "2026-12-28T07:38:02+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_mt_providers.py tests/test_worker.py",
+        "output": "............................................                             [100%]",
+        "seconds": 0.58,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.16",
+        "name": "database interruption",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "vitest",
+          "files": [
+            "tests/backup-restore.test.ts",
+            "tests/db/tenant-isolation.test.ts"
+          ]
+        },
+        "started_at": "2026-12-28T07:38:03+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/node_modules/.bin/vitest run tests/backup-restore.test.ts tests/db/tenant-isolation.test.ts",
+        "output": "     \u001b[33m\u001b[2m\u2713\u001b[22m\u001b[39m rolls back instead of overwriting rows that already exist\u001b[33m 1202\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m\u2713\u001b[39m tests/db/tenant-isolation.test.ts \u001b[2m(\u001b[22m\u001b[2m17 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2185\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[90m (2)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m22 passed\u001b[39m\u001b[22m\u001b[90m (22)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:38:03\n\u001b[2m   Duration \u001b[22m 7.16s\u001b[2m (tests 99%, import 1%)\u001b[22m",
+        "seconds": 7.52,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.17",
+        "name": "queue congestion",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "vitest",
+          "files": [
+            "tests/qa/load-concurrency.test.ts"
+          ]
+        },
+        "started_at": "2026-12-28T07:38:10+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/node_modules/.bin/vitest run tests/qa/load-concurrency.test.ts",
+        "output": "\u001b[22m\u001b[39m[load] 60 parallel requests: p50 228.4 ms, p95 259.9 ms, max 262.2 ms\n \u001b[32m\u2713\u001b[39m tests/qa/load-concurrency.test.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2315\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:38:11\n\u001b[2m   Duration \u001b[22m 2.62s\u001b[2m (tests 93%, import 5%, transform 2%)\u001b[22m",
+        "seconds": 3.03,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.18",
+        "name": "pause, resume and cancellation",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "pytest",
+          "nodes": [
+            "tests/test_queue.py",
+            "tests/test_worker.py"
+          ]
+        },
+        "started_at": "2026-12-28T07:38:13+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_queue.py tests/test_worker.py",
+        "output": "..............................                                           [100%]",
+        "seconds": 0.55,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.19",
+        "name": "duplicate job prevention",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "pytest",
+          "nodes": [
+            "tests/test_queue.py::test_claim_sql_is_atomic_attempt_bounded_and_lease_aware"
+          ]
+        },
+        "started_at": "2026-12-28T07:38:14+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_queue.py::test_claim_sql_is_atomic_attempt_bounded_and_lease_aware",
+        "output": ".                                                                        [100%]",
+        "seconds": 0.27,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.20",
+        "name": "failed-job recovery",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "pytest",
+          "nodes": [
+            "tests/test_queue.py::test_failure_is_retried_until_attempts_are_exhausted",
+            "tests/test_worker.py"
+          ]
+        },
+        "started_at": "2026-12-28T07:38:14+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/worker/.venv/bin/python -m pytest -q --no-header tests/test_queue.py::test_failure_is_retried_until_attempts_are_exhausted tests/test_worker.py",
+        "output": "................                                                         [100%]",
+        "seconds": 0.53,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.21",
+        "name": "concurrent processing",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "vitest",
+          "files": [
+            "tests/qa/load-concurrency.test.ts"
+          ]
+        },
+        "started_at": "2026-12-28T07:38:15+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/node_modules/.bin/vitest run tests/qa/load-concurrency.test.ts",
+        "output": "\u001b[22m\u001b[39m[load] 60 parallel requests: p50 215.7 ms, p95 245.6 ms, max 247.9 ms\n \u001b[32m\u2713\u001b[39m tests/qa/load-concurrency.test.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2409\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:38:15\n\u001b[2m   Duration \u001b[22m 2.69s\u001b[2m (tests 94%, import 4%, transform 2%)\u001b[22m",
+        "seconds": 3.05,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.22",
+        "name": "user isolation and authorisation",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "vitest",
+          "files": [
+            "tests/security/authz.test.ts",
+            "tests/db/tenant-isolation.test.ts"
+          ]
+        },
+        "started_at": "2026-12-28T07:38:18+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/node_modules/.bin/vitest run tests/security/authz.test.ts tests/db/tenant-isolation.test.ts",
+        "output": "{\"ts\":\"2026-12-28T07:38:21.432Z\",\"level\":\"warn\",\"service\":\"dubbing-ai-api\",\"requestId\":\"e7e058e7-4b99-4b75-bbe7-6c8d17f4fbd3\",\"correlationId\":\"e7e058e7-4b99-4b75-bbe7-6c8d17f4fbd3\",\"event\":\"request.rejected\",\"method\":\"POST\",\"path\":\"\",\"status\":503,\"code\":\"FEATURE_NOT_CONFIGURED\",\"durationMs\":1}\n \u001b[32m\u2713\u001b[39m tests/security/authz.test.ts \u001b[2m(\u001b[22m\u001b[2m38 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 36\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[90m (2)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m55 passed\u001b[39m\u001b[22m\u001b[90m (55)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:38:18\n\u001b[2m   Duration \u001b[22m 2.83s\u001b[2m (tests 92%, import 6%, transform 2%)\u001b[22m",
+        "seconds": 3.18,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.23",
+        "name": "subtitle accuracy",
+        "evidence_level": "integration",
+        "probe": {
+          "kind": "vitest",
+          "files": [
+            "tests/subtitles.test.ts"
+          ]
+        },
+        "started_at": "2026-12-28T07:38:21+00:00",
+        "status": "PASSED",
+        "returncode": 0,
+        "command": "/home/user/dubbing-ai/node_modules/.bin/vitest run tests/subtitles.test.ts",
+        "output": "\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/home/user/dubbing-ai\u001b[39m\n \u001b[32m\u2713\u001b[39m tests/subtitles.test.ts \u001b[2m(\u001b[22m\u001b[2m14 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 12\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m14 passed\u001b[39m\u001b[22m\u001b[90m (14)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:38:21\n\u001b[2m   Duration \u001b[22m 192ms\u001b[2m (import 35%, transform 27%, tests 27%, worker 10%)\u001b[22m",
+        "seconds": 0.58,
+        "peak_rss_mb": 1297.7
+      },
+      {
+        "id": "16.24",
+        "name": "export integrity",
+        "evidence_level": "end-to-end",
+        "probe": {
+          "kind": "acceptance",
+          "condition": null,
+          "seconds": 30,
+          "expect": "render verification gates"
+        },
+        "started_at": "2026-12-28T07:52:15+00:00",
+        "status": "PASSED",
+        "case_file": "/tmp/p16/scenario-work/enus-30s.json",
+        "overall": "PARTIAL",
+        "failing_metrics": [],
+        "rendered_video": {
+          "path": "/tmp/p16/scenario-work/enus-30s/render/dub_en_US_dubbed.mp4",
+          "bytes": 4047469,
+          "sha256": "3489e9a05edd0c5843766617530bf690e8338c25d66bde92d0b418fc0f897e00"
+        },
+        "seconds": 41.19,
+        "peak_rss_mb": 1096.4
+      },
+      {
+        "id": "16.25",
+        "name": "resource exhaustion and graceful recovery",
+        "evidence_level": "blocked",
+        "probe": {
+          "kind": "blocked",
+          "reason": "the reference worker has 3.9 GB of RAM and 2 CPUs; forcing it into exhaustion needs an isolated host this sandbox does not provide, and simulating it with a mocked allocator would not be evidence about the worker"
+        },
+        "started_at": "2026-12-28T07:39:05+00:00",
+        "status": "BLOCKED",
+        "reason": "the reference worker has 3.9 GB of RAM and 2 CPUs; forcing it into exhaustion needs an isolated host this sandbox does not provide, and simulating it with a mocked allocator would not be evidence about the worker",
+        "seconds": 0.0,
+        "peak_rss_mb": 1297.7
+      }
+    ]
+  },
+  "gates": {
+    "rows": {
+      "peak_rss_mb": {
+        "metric": "peak_rss_mb",
+        "value": 2234.4,
+        "threshold": "<= 3072",
+        "verdict": "PASS",
+        "reason": "The reference worker hosts 3.9 GB and must leave room for the API process; a dub that needs more than 3 GB of RSS is not deployable on the reference hardware. Registered before the Phase 16 runs."
+      },
+      "processing_seconds_per_audio_minute": {
+        "metric": "processing_seconds_per_audio_minute",
+        "value": 81.66,
+        "threshold": "<= 96.0",
+        "verdict": "PASS",
+        "reason": "RTF 1.6 expressed per minute of programme, so a long cell's duration and its cost are compared on the same axis. Registered before the Phase 16 runs.",
+        "context": "harness wall clock, including fixture construction and measurement, peaks at 103.7 s per minute of programme; the gate is applied to the product's own throughput"
+      },
+      "subtitle_cue_timing_error_ms": {
+        "metric": "subtitle_cue_timing_error_ms",
+        "value": 36.0,
+        "threshold": "<= 200.0",
+        "verdict": "PASS",
+        "reason": "16.23: a subtitle cue is late enough to notice at 200 ms; measured against the placement the audio actually has."
+      },
+      "evidence_complete": {
+        "metric": "evidence_complete",
+        "value": 1.0,
+        "threshold": "= 1.0 (\u00b10.0)",
+        "verdict": "PASS",
+        "reason": "An executed cell must leave its case record, its source and master digests, its rendered media and its manifest behind. A cell that cannot show them is not evidence, whatever its verdicts say."
+      },
+      "stability_across_passes": {
+        "metric": "stability_across_passes",
+        "value": 1.0,
+        "threshold": "= 1.0 (\u00b10.0)",
+        "verdict": "PASS",
+        "reason": "Three consecutive passes over the same cells with unchanged code: every cell must reach the same verdict in all three. A cell that flips is a flake and fails this gate even if it passed twice."
+      },
+      "mt_chrf": {
+        "metric": "mt_chrf",
+        "value": null,
+        "verdict": "BLOCKED",
+        "reason": "no executed cell ran a translation provider, so translation quality was never measured"
+      },
+      "recovery_success": {
+        "metric": "recovery_success",
+        "value": 1.0,
+        "threshold": "= 1.0 (\u00b10.0)",
+        "verdict": "PASS",
+        "reason": "16.20: a failed job must be recoverable \u2014 the retry produces a verified export, or the job is reported failed with a reason. Silently losing it is the failure."
+      }
+    },
+    "passed": 6,
+    "failed": 0,
+    "blocked": 1,
+    "all_pass": false
+  },
+  "stability": {
+    "cells": 2,
+    "passes": 3,
+    "flaky": {},
+    "stability_across_passes": 1.0
+  },
+  "resources": {
+    "peak_rss_mb": 2234.4,
+    "seconds_per_audio_minute": 103.73,
+    "disk_mb": 72.7
+  },
+  "environment": {
+    "generated_at": "2026-12-28T07:53:10+00:00",
+    "git_commit": "5a0a50c9f0f0dea641435210509de490115dea6a",
+    "git_dirty": false,
+    "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+    "python": "3.11.2",
+    "cpus": 2,
+    "memory_total_mb": 3939.9,
+    "memory_available_mb": 2780.3,
+    "disk_free_mb": 765.4,
+    "adapters": {
+      "asr": "SpeechRecognitionAdapter",
+      "mt": "MissingAdapter",
+      "tts": "SynthesisAdapter"
+    },
+    "asr_languages": {
+      "declared": [
+        "en-US"
+      ],
+      "source": "the installed PocketSphinx acoustic model is en-US only; no other recogniser weights are present"
+    },
+    "mt_pairs": {
+      "pairs": [],
+      "source": "no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials"
+    },
+    "tts_voices": {
+      "en-US": {
+        "available": 28,
+        "examples": [
+          "af_alloy",
+          "af_aoede",
+          "af_bella",
+          "af_heart"
+        ],
+        "source": "voice bank voices-v1.0.npz: 54 rows"
+      },
+      "hi": {
+        "available": 4,
+        "examples": [
+          "hf_alpha",
+          "hf_beta",
+          "hm_omega",
+          "hm_psi"
+        ],
+        "source": "voice bank voices-v1.0.npz: 54 rows"
+      },
+      "hi-Latn": {
+        "available": 28,
+        "examples": [
+          "af_alloy",
+          "af_aoede",
+          "af_bella",
+          "af_heart"
+        ],
+        "source": "voice bank voices-v1.0.npz: 54 rows"
+      },
+      "ja": {
+        "available": 5,
+        "examples": [
+          "jf_alpha",
+          "jf_gongitsune",
+          "jf_nezumi",
+          "jf_tebukuro"
+        ],
+        "source": "voice bank voices-v1.0.npz: 54 rows"
+      },
+      "es": {
+        "available": 3,
+        "examples": [
+          "ef_dora",
+          "em_alex",
+          "em_santa"
+        ],
+        "source": "voice bank voices-v1.0.npz: 54 rows"
+      }
+    },
+    "ffmpeg": true,
+    "ffprobe": false,
+    "models": {
+      "/home/user/models": [
+        "kokoro"
+      ],
+      "/models/mt": null
+    }
+  },
+  "evidence_manifest": [
+    {
+      "path": "MATRIX.json",
+      "bytes": 11318,
+      "sha256": "b837fef9fe19be8645c7e268976469ecb117674cd82e8ff4906bfedc6a7c9630"
+    },
+    {
+      "path": "PREFLIGHT.json",
+      "bytes": 1960,
+      "sha256": "cfca46b39e72830cd05d5ee1768e3cdc0350860f74211907f3e258f86b7826da"
+    },
+    {
+      "path": "SCENARIOS.json",
+      "bytes": 20122,
+      "sha256": "ec05d3a0ddbebefed92fcc3d5557461b132663620693761b9b5133b1a259a4b0"
+    },
+    {
+      "path": "SCORECARD.json",
+      "bytes": 80160,
+      "sha256": "0705a58a8ce2425bdd5213eecc9f678a1dda8a0533f4ff702582b2b3d6896111"
+    },
+    {
+      "path": "acceptance/MATRIX.json",
+      "bytes": 11318,
+      "sha256": "b837fef9fe19be8645c7e268976469ecb117674cd82e8ff4906bfedc6a7c9630"
+    },
+    {
+      "path": "acceptance/PREFLIGHT.json",
+      "bytes": 1960,
+      "sha256": "cfca46b39e72830cd05d5ee1768e3cdc0350860f74211907f3e258f86b7826da"
+    },
+    {
+      "path": "acceptance/SCENARIOS.json",
+      "bytes": 20122,
+      "sha256": "ec05d3a0ddbebefed92fcc3d5557461b132663620693761b9b5133b1a259a4b0"
+    },
+    {
+      "path": "acceptance/SCORECARD.json",
+      "bytes": 80160,
+      "sha256": "0705a58a8ce2425bdd5213eecc9f678a1dda8a0533f4ff702582b2b3d6896111"
+    },
+    {
+      "path": "acceptance/fixtures/continuous-enus-120s.json",
+      "bytes": 5520,
+      "sha256": "488ab3eb02ca6e86f886987eb6db8b3beb5f311c5c02d07f185239fce94cf128"
+    },
+    {
+      "path": "acceptance/fixtures/continuous-enus-30s.json",
+      "bytes": 1885,
+      "sha256": "71b820c49a443dcb7d2dd559cea0a1bb06bedcb3b37ef087590ba49ab6639902"
+    },
+    {
+      "path": "acceptance/pass-1/PASS.json",
+      "bytes": 6882,
+      "sha256": "0853c57824135ad31eb451745f8fd6a9f5618941e91e6eac75f34d04d1f476ec"
+    },
+    {
+      "path": "acceptance/pass-1/enus-120s.json",
+      "bytes": 27061,
+      "sha256": "ef40fe226671ebb889b5ae24e4b9895b4baa9633789203b1abf194685e139e39"
+    },
+    {
+      "path": "acceptance/pass-1/enus-30s.json",
+      "bytes": 22859,
+      "sha256": "e6743c7f1edaab8b45b18f0890df655d10fce638031152690d81c22ca806ed04"
+    },
+    {
+      "path": "acceptance/pass-2/PASS.json",
+      "bytes": 6880,
+      "sha256": "04f1657d238acf9f66a47cadbe51c37f76fa25c8bce1e308aa25e998578d3065"
+    },
+    {
+      "path": "acceptance/pass-2/enus-120s.json",
+      "bytes": 27058,
+      "sha256": "189a00a9820aa3a027fa211ff710d91ec673767453a7c2c6e8217bed79020256"
+    },
+    {
+      "path": "acceptance/pass-2/enus-30s.json",
+      "bytes": 22860,
+      "sha256": "2956e00e709d6c6bebdba966f70bab34d1aca83ca14a6012586cc11c94de8a15"
+    },
+    {
+      "path": "acceptance/pass-3/PASS.json",
+      "bytes": 6884,
+      "sha256": "36e244f8e0cd53e07ae6dae885e01a4b07b7d0d857bb2fcc7ac31731f6be35fd"
+    },
+    {
+      "path": "acceptance/pass-3/enus-120s.json",
+      "bytes": 27060,
+      "sha256": "8c30b6ddb0963cd0c8a160f66b8c603c62793228b4b4d7fe92989fc2a498b5f8"
+    },
+    {
+      "path": "acceptance/pass-3/enus-30s.json",
+      "bytes": 22857,
+      "sha256": "8cb9a835d38ec3f65398d00f13a5503740deefaa9a3f2f5227ebd2774a563e3b"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0000.wav",
+      "bytes": 331820,
+      "sha256": "5e2b2f7ffe22c873ef99d25727ae3d453dcaf12efbb0a2b662b835f38f13a4b2"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0001.wav",
+      "bytes": 310316,
+      "sha256": "ac2ceb04ad9577dfe2b62490fb737368fd4767b46a38373cc7934a770c6f0377"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0002.wav",
+      "bytes": 349228,
+      "sha256": "19963a7723ccc8a4ea02c2a54fe7eb9a8b3a39f0737619071397adf0a728ff26"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0003.wav",
+      "bytes": 219180,
+      "sha256": "ed15f27b07fdb2bcd34bb78bad632dd0250c88d5b83f13c2fd5c86e605d816fe"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0004.wav",
+      "bytes": 306220,
+      "sha256": "5f9b57535d36d617105c90c96318166c88aeb67ed65cfb185df3ecb19ef1d54b"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0005.wav",
+      "bytes": 275500,
+      "sha256": "00da2724ab52a64e587c90dde6492f0d8e524dfeb8d5ed9dd31a2bcb8ee12667"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0006.wav",
+      "bytes": 309292,
+      "sha256": "a833e859c4df00dd2c3f3372d6794bb883286bb02ae1e5bcd59c8ffd25d62bd5"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0007.wav",
+      "bytes": 253996,
+      "sha256": "674d352b21a16b4f7abb585b33042a66fea51b22a6e78f023b196470aeffb196"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0008.wav",
+      "bytes": 311340,
+      "sha256": "df227acc513e333399bb23eece1053e102cdea7173db2072f47ea12e4c0caa26"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0009.wav",
+      "bytes": 217132,
+      "sha256": "5ca25680726073ea34eb886c80e0e3640aca8219636479808829a83918b43f9c"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0010.wav",
+      "bytes": 238636,
+      "sha256": "9b4e311b387c67bbce3c34ad08c2f8dddef8b8ce256ef50bd7c7bfac5b34e525"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0011.wav",
+      "bytes": 235564,
+      "sha256": "618d55237220f50727ada40fc53680c7d8a5f6699d46872b38b50f246979c9dd"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0012.wav",
+      "bytes": 276524,
+      "sha256": "365dc974b391f375d7fbfb4b063439e2d200d286fbb2d64e78dc1138114250d1"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0013.wav",
+      "bytes": 283692,
+      "sha256": "21c66ee19db6a89017685e0d375f713262eaf4c89485d18e8f098878e9366ed6"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0014.wav",
+      "bytes": 318508,
+      "sha256": "bd89788415abfe05ae74d2f99141c6e404aeeeb19097f1d7a7535aec7743abcf"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0015.wav",
+      "bytes": 269356,
+      "sha256": "865dd9b921cf1e984a579841160a9875ab87e41aff00fde55f272a3f79474fbb"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0016.wav",
+      "bytes": 268332,
+      "sha256": "37829c7512eb89a07e0bec55deccefe7f55898e09c0684c6a43a01c565e93fd5"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0017.wav",
+      "bytes": 285740,
+      "sha256": "bbfa122e78f5fdbf3b0a501a0e232f99d286209c02e04e2cbef3ac377cbaab93"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0018.wav",
+      "bytes": 280620,
+      "sha256": "7655c31502f11e8ae488c221659bb9b33950ee00fe58bbf1d70e65162c85aef8"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0019.wav",
+      "bytes": 221228,
+      "sha256": "4302b5fa5676e5b4f73a296f007b484d765980344e75677fb3ce7f498e4c3257"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s-sentences/0020.wav",
+      "bytes": 249900,
+      "sha256": "38ef4d7e83ea8c4042aa88d2451e3af2ba9ac69bc8aeac696172c1ab8178a038"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s.json",
+      "bytes": 5520,
+      "sha256": "488ab3eb02ca6e86f886987eb6db8b3beb5f311c5c02d07f185239fce94cf128"
+    },
+    {
+      "path": "fixtures/continuous-enus-120s.wav",
+      "bytes": 3840044,
+      "sha256": "ee9213f8df739300c644a40a85221f2983516566df68926eaceb2dba713398f6"
+    },
+    {
+      "path": "fixtures/continuous-enus-30s-sentences/0000.wav",
+      "bytes": 331820,
+      "sha256": "5e2b2f7ffe22c873ef99d25727ae3d453dcaf12efbb0a2b662b835f38f13a4b2"
+    },
+    {
+      "path": "fixtures/continuous-enus-30s-sentences/0001.wav",
+      "bytes": 310316,
+      "sha256": "ac2ceb04ad9577dfe2b62490fb737368fd4767b46a38373cc7934a770c6f0377"
+    },
+    {
+      "path": "fixtures/continuous-enus-30s-sentences/0002.wav",
+      "bytes": 349228,
+      "sha256": "19963a7723ccc8a4ea02c2a54fe7eb9a8b3a39f0737619071397adf0a728ff26"
+    },
+    {
+      "path": "fixtures/continuous-enus-30s-sentences/0003.wav",
+      "bytes": 219180,
+      "sha256": "ed15f27b07fdb2bcd34bb78bad632dd0250c88d5b83f13c2fd5c86e605d816fe"
+    },
+    {
+      "path": "fixtures/continuous-enus-30s-sentences/0004.wav",
+      "bytes": 306220,
+      "sha256": "5f9b57535d36d617105c90c96318166c88aeb67ed65cfb185df3ecb19ef1d54b"
+    },
+    {
+      "path": "fixtures/continuous-enus-30s.json",
+      "bytes": 1885,
+      "sha256": "71b820c49a443dcb7d2dd559cea0a1bb06bedcb3b37ef087590ba49ab6639902"
+    },
+    {
+      "path": "fixtures/continuous-enus-30s.wav",
+      "bytes": 960044,
+      "sha256": "746d4b9cfd7a4ed835f5b476be6fba9e7233913688fea4efa2a79a5b271c0d55"
+    },
+    {
+      "path": "pass-1/PASS.json",
+      "bytes": 6882,
+      "sha256": "0853c57824135ad31eb451745f8fd6a9f5618941e91e6eac75f34d04d1f476ec"
+    },
+    {
+      "path": "pass-1/work/enus-120s/dub_only.wav",
+      "bytes": 3421906,
+      "sha256": "ce2ab16a8faa614fb49283e1819a5cc1c3747236eb5997ea85183239113f0e2d"
+    },
+    {
+      "path": "pass-1/work/enus-120s/dubbed_master.wav",
+      "bytes": 11520044,
+      "sha256": "6c6ab97a180073b3b8b515ed93bdf2b744c67ca5e5d8fbd938374959abfa5d1a"
+    },
+    {
+      "path": "pass-1/work/enus-120s/render/dub_en_US_dubbed.cues.srt",
+      "bytes": 4966,
+      "sha256": "92133c8637ba8948c3098c46d0437e74e443406c02252fd5209e9d77abe17257"
+    },
+    {
+      "path": "pass-1/work/enus-120s/render/dub_en_US_dubbed.mp4",
+      "bytes": 16261908,
+      "sha256": "f96c96d034790f3aec449d782c4c7bcf690b2e39078ad0a8529d73a9ca3940cd"
+    },
+    {
+      "path": "pass-1/work/enus-120s/render/dub_en_US_subtitles.ass",
+      "bytes": 4806,
+      "sha256": "84d83b0715e8016a6376a68e44709392cf62d9a24ac053b21ca25936f41735c3"
+    },
+    {
+      "path": "pass-1/work/enus-120s/render/dub_en_US_subtitles.srt",
+      "bytes": 4965,
+      "sha256": "bcf82cd63ce7880d84178461f386037fa89c5a286df8865c94540b611ec3ce67"
+    },
+    {
+      "path": "pass-1/work/enus-120s/render/dub_en_US_subtitles.txt",
+      "bytes": 4037,
+      "sha256": "de2d5be31ab99904f0e05b1e28512344816d12ef0684cda1847e68d979eeedf6"
+    },
+    {
+      "path": "pass-1/work/enus-120s/render/dub_en_US_subtitles.vtt",
+      "bytes": 6259,
+      "sha256": "2729c1e6181aaa2a252ad1e2108da98649664a525e02094ce5b6c9b90420e8ff"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0000.wav",
+      "bytes": 307490,
+      "sha256": "9c5ea890a34b3e2f1e97e859dd23fa9bdc10169e02ab9ebcd8c51478d544451c"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0001.wav",
+      "bytes": 278740,
+      "sha256": "a235de0eac54114815c586027a8c32c04c7e20d87b370825fd578d205c30a6b9"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0002.wav",
+      "bytes": 305854,
+      "sha256": "a6a28afdedb98c37bdf65c35b6e591429b49f3b0a9a0b7d6c99ce3b64ece7da0"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0003.wav",
+      "bytes": 191424,
+      "sha256": "c19410ace9edb0731d867861424274da6269f7ced35d31d20e61057f2cd784b0"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0004.wav",
+      "bytes": 271422,
+      "sha256": "0031f9d429e816f09c87f39505acccb868684d143f551664742f16a28769b3db"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0005.wav",
+      "bytes": 242554,
+      "sha256": "5a05fed14acb41fbca70ed80812ddf792b828171bed4d14f0577cfbb3bfbbd35"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0006.wav",
+      "bytes": 263234,
+      "sha256": "86124b960ccf4ff28f7027055fd4d7e895c40f6a5c0af71ae8984371154baedf"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0007.wav",
+      "bytes": 225714,
+      "sha256": "c1314c7b320b33ac5b10f3de659e065d76a1443fb1c21882eef67865dfb68b87"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0008.wav",
+      "bytes": 281112,
+      "sha256": "564a96265028a7edcf52f3a7ebc157c005a169a02cc1dc97b9516e08ba21639d"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0009.wav",
+      "bytes": 180114,
+      "sha256": "602b43ae4e58018067b94933ca7eb1f2b6f0b9ec7009ca2fcc332a740c91975a"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0010.wav",
+      "bytes": 203580,
+      "sha256": "2c48ae667af80d739b1b5d1f5bf21b83599db6b7b43c35faa949b06d76ccefab"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0011.wav",
+      "bytes": 210112,
+      "sha256": "70c918925bc771c97f5ae51c601a09fb97ab998da32078be0b2cd12bf0a6b564"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0012.wav",
+      "bytes": 248522,
+      "sha256": "0f5eda862a78eac12a1ba32d519796e088646a411a8d4c992863d266bc1b450a"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0013.wav",
+      "bytes": 248466,
+      "sha256": "060de817c39385e4c47f3e87910423ced83dc25fbbb7dfef70760488edf5178f"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0014.wav",
+      "bytes": 273874,
+      "sha256": "85126a33dbcec19d3cb4e70f3ae6e012def21fa26c2722502789174adf50ff04"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0015.wav",
+      "bytes": 236224,
+      "sha256": "f60ddd481ff97038e8ade65223c086e6ce9a4345d937627956561851d125f48a"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0016.wav",
+      "bytes": 239852,
+      "sha256": "d86df770fd809f9d312d79b739d6a99cc34de61195eccc647c30aec2703ede05"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0017.wav",
+      "bytes": 264018,
+      "sha256": "5ca70c0d3f506d61866b4c341453452600e8dfd565d73ff6fae85ab9ad87d7c6"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0018.wav",
+      "bytes": 238792,
+      "sha256": "cae37d4b42258f3b088ae5f7cd42e92987e9e117799e286ce8341d35387a958d"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0019.wav",
+      "bytes": 187318,
+      "sha256": "4f8b98ac71e5cc822f06b37b0292842baadc99fe79653edf2da7833c0ed8a9a5"
+    },
+    {
+      "path": "pass-1/work/enus-120s/segment-0020.wav",
+      "bytes": 84100,
+      "sha256": "791ff8cdf83ee51bda339580dc333872ce7d7119f357bff4844e7c4a8635389e"
+    },
+    {
+      "path": "pass-1/work/enus-120s/source.mp4",
+      "bytes": 16092796,
+      "sha256": "16095f468b3ae1b40b0f84deaddc2cc2b35ff0fed5b79e284f2162c29edb6fb9"
+    },
+    {
+      "path": "pass-1/work/enus-120s/source.wav",
+      "bytes": 3840044,
+      "sha256": "0760cce35cc65d94bb17c78b77e5fe1f87e9adb8dcf812c9fbd699b8e7134c4f"
+    },
+    {
+      "path": "pass-1/work/enus-120s.json",
+      "bytes": 27061,
+      "sha256": "ef40fe226671ebb889b5ae24e4b9895b4baa9633789203b1abf194685e139e39"
+    },
+    {
+      "path": "pass-1/work/enus-30s/dub_only.wav",
+      "bytes": 881806,
+      "sha256": "f7bb36fa1e7c0eaa7c433f71e857a780380657125be4cce1a613886c4856a6e6"
+    },
+    {
+      "path": "pass-1/work/enus-30s/dubbed_master.wav",
+      "bytes": 2881580,
+      "sha256": "2948d1e3048419a8851f5cc1b6ce6a2ecbf35fa26af202ec1aca41c780cadec5"
+    },
+    {
+      "path": "pass-1/work/enus-30s/render/dub_en_US_dubbed.cues.srt",
+      "bytes": 1259,
+      "sha256": "6ada5f5778eaa1d52ac26f2c78b125f9689e01a9e925e3d8f75530000a33284d"
+    },
+    {
+      "path": "pass-1/work/enus-30s/render/dub_en_US_dubbed.mp4",
+      "bytes": 4054615,
+      "sha256": "f1933c54f69e421c35a46e0d373677db7572a46231814279a06cb7cb93d5910a"
+    },
+    {
+      "path": "pass-1/work/enus-30s/render/dub_en_US_subtitles.ass",
+      "bytes": 1726,
+      "sha256": "aadc9d0a112a55edd9e8914a5d315e06ea5ecfb9ac9af8c08a9ec20a51598fa3"
+    },
+    {
+      "path": "pass-1/work/enus-30s/render/dub_en_US_subtitles.srt",
+      "bytes": 1258,
+      "sha256": "6d7483a04f53e1c63614adfb45acfad5cfced44efcddee15d170bd4ba591b4d5"
+    },
+    {
+      "path": "pass-1/work/enus-30s/render/dub_en_US_subtitles.txt",
+      "bytes": 1039,
+      "sha256": "1cb0b915be50e835a51bfe55f302d6f51e1648ff54d009a71921c4e41b79c1a4"
+    },
+    {
+      "path": "pass-1/work/enus-30s/render/dub_en_US_subtitles.vtt",
+      "bytes": 1616,
+      "sha256": "16a6e26ff30ca7794ec0b5427835c952eec102d4059bbc55126f1723d8467036"
+    },
+    {
+      "path": "pass-1/work/enus-30s/segment-0000.wav",
+      "bytes": 307490,
+      "sha256": "9c5ea890a34b3e2f1e97e859dd23fa9bdc10169e02ab9ebcd8c51478d544451c"
+    },
+    {
+      "path": "pass-1/work/enus-30s/segment-0001.wav",
+      "bytes": 278740,
+      "sha256": "a235de0eac54114815c586027a8c32c04c7e20d87b370825fd578d205c30a6b9"
+    },
+    {
+      "path": "pass-1/work/enus-30s/segment-0002.wav",
+      "bytes": 305854,
+      "sha256": "a6a28afdedb98c37bdf65c35b6e591429b49f3b0a9a0b7d6c99ce3b64ece7da0"
+    },
+    {
+      "path": "pass-1/work/enus-30s/segment-0003.wav",
+      "bytes": 191424,
+      "sha256": "c19410ace9edb0731d867861424274da6269f7ced35d31d20e61057f2cd784b0"
+    },
+    {
+      "path": "pass-1/work/enus-30s/segment-0004.wav",
+      "bytes": 203356,
+      "sha256": "bf2e107d713eca4fda2959619558b0bfe52385e032c9e7e7fce0426900df9cbc"
+    },
+    {
+      "path": "pass-1/work/enus-30s/source.mp4",
+      "bytes": 4006346,
+      "sha256": "052030f9828e46249993f9d4c3e81289d9829854dd30970094dabb7b74b502ba"
+    },
+    {
+      "path": "pass-1/work/enus-30s/source.wav",
+      "bytes": 960556,
+      "sha256": "762a1d219883974ef4484150e139efcade25c9b0162379aa15ebd8f4727bebcf"
+    },
+    {
+      "path": "pass-1/work/enus-30s.json",
+      "bytes": 22859,
+      "sha256": "e6743c7f1edaab8b45b18f0890df655d10fce638031152690d81c22ca806ed04"
+    },
+    {
+      "path": "pass-2/PASS.json",
+      "bytes": 6880,
+      "sha256": "04f1657d238acf9f66a47cadbe51c37f76fa25c8bce1e308aa25e998578d3065"
+    },
+    {
+      "path": "pass-2/work/enus-120s/dub_only.wav",
+      "bytes": 3421906,
+      "sha256": "ce2ab16a8faa614fb49283e1819a5cc1c3747236eb5997ea85183239113f0e2d"
+    },
+    {
+      "path": "pass-2/work/enus-120s/dubbed_master.wav",
+      "bytes": 11520044,
+      "sha256": "6c6ab97a180073b3b8b515ed93bdf2b744c67ca5e5d8fbd938374959abfa5d1a"
+    },
+    {
+      "path": "pass-2/work/enus-120s/render/dub_en_US_dubbed.cues.srt",
+      "bytes": 4966,
+      "sha256": "92133c8637ba8948c3098c46d0437e74e443406c02252fd5209e9d77abe17257"
+    },
+    {
+      "path": "pass-2/work/enus-120s/render/dub_en_US_dubbed.mp4",
+      "bytes": 16261908,
+      "sha256": "f96c96d034790f3aec449d782c4c7bcf690b2e39078ad0a8529d73a9ca3940cd"
+    },
+    {
+      "path": "pass-2/work/enus-120s/render/dub_en_US_subtitles.ass",
+      "bytes": 4806,
+      "sha256": "84d83b0715e8016a6376a68e44709392cf62d9a24ac053b21ca25936f41735c3"
+    },
+    {
+      "path": "pass-2/work/enus-120s/render/dub_en_US_subtitles.srt",
+      "bytes": 4965,
+      "sha256": "bcf82cd63ce7880d84178461f386037fa89c5a286df8865c94540b611ec3ce67"
+    },
+    {
+      "path": "pass-2/work/enus-120s/render/dub_en_US_subtitles.txt",
+      "bytes": 4037,
+      "sha256": "de2d5be31ab99904f0e05b1e28512344816d12ef0684cda1847e68d979eeedf6"
+    },
+    {
+      "path": "pass-2/work/enus-120s/render/dub_en_US_subtitles.vtt",
+      "bytes": 6259,
+      "sha256": "2729c1e6181aaa2a252ad1e2108da98649664a525e02094ce5b6c9b90420e8ff"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0000.wav",
+      "bytes": 307490,
+      "sha256": "9c5ea890a34b3e2f1e97e859dd23fa9bdc10169e02ab9ebcd8c51478d544451c"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0001.wav",
+      "bytes": 278740,
+      "sha256": "a235de0eac54114815c586027a8c32c04c7e20d87b370825fd578d205c30a6b9"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0002.wav",
+      "bytes": 305854,
+      "sha256": "a6a28afdedb98c37bdf65c35b6e591429b49f3b0a9a0b7d6c99ce3b64ece7da0"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0003.wav",
+      "bytes": 191424,
+      "sha256": "c19410ace9edb0731d867861424274da6269f7ced35d31d20e61057f2cd784b0"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0004.wav",
+      "bytes": 271422,
+      "sha256": "0031f9d429e816f09c87f39505acccb868684d143f551664742f16a28769b3db"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0005.wav",
+      "bytes": 242554,
+      "sha256": "5a05fed14acb41fbca70ed80812ddf792b828171bed4d14f0577cfbb3bfbbd35"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0006.wav",
+      "bytes": 263234,
+      "sha256": "86124b960ccf4ff28f7027055fd4d7e895c40f6a5c0af71ae8984371154baedf"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0007.wav",
+      "bytes": 225714,
+      "sha256": "c1314c7b320b33ac5b10f3de659e065d76a1443fb1c21882eef67865dfb68b87"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0008.wav",
+      "bytes": 281112,
+      "sha256": "564a96265028a7edcf52f3a7ebc157c005a169a02cc1dc97b9516e08ba21639d"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0009.wav",
+      "bytes": 180114,
+      "sha256": "602b43ae4e58018067b94933ca7eb1f2b6f0b9ec7009ca2fcc332a740c91975a"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0010.wav",
+      "bytes": 203580,
+      "sha256": "2c48ae667af80d739b1b5d1f5bf21b83599db6b7b43c35faa949b06d76ccefab"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0011.wav",
+      "bytes": 210112,
+      "sha256": "70c918925bc771c97f5ae51c601a09fb97ab998da32078be0b2cd12bf0a6b564"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0012.wav",
+      "bytes": 248522,
+      "sha256": "0f5eda862a78eac12a1ba32d519796e088646a411a8d4c992863d266bc1b450a"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0013.wav",
+      "bytes": 248466,
+      "sha256": "060de817c39385e4c47f3e87910423ced83dc25fbbb7dfef70760488edf5178f"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0014.wav",
+      "bytes": 273874,
+      "sha256": "85126a33dbcec19d3cb4e70f3ae6e012def21fa26c2722502789174adf50ff04"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0015.wav",
+      "bytes": 236224,
+      "sha256": "f60ddd481ff97038e8ade65223c086e6ce9a4345d937627956561851d125f48a"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0016.wav",
+      "bytes": 239852,
+      "sha256": "d86df770fd809f9d312d79b739d6a99cc34de61195eccc647c30aec2703ede05"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0017.wav",
+      "bytes": 264018,
+      "sha256": "5ca70c0d3f506d61866b4c341453452600e8dfd565d73ff6fae85ab9ad87d7c6"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0018.wav",
+      "bytes": 238792,
+      "sha256": "cae37d4b42258f3b088ae5f7cd42e92987e9e117799e286ce8341d35387a958d"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0019.wav",
+      "bytes": 187318,
+      "sha256": "4f8b98ac71e5cc822f06b37b0292842baadc99fe79653edf2da7833c0ed8a9a5"
+    },
+    {
+      "path": "pass-2/work/enus-120s/segment-0020.wav",
+      "bytes": 84100,
+      "sha256": "791ff8cdf83ee51bda339580dc333872ce7d7119f357bff4844e7c4a8635389e"
+    },
+    {
+      "path": "pass-2/work/enus-120s/source.mp4",
+      "bytes": 16092796,
+      "sha256": "16095f468b3ae1b40b0f84deaddc2cc2b35ff0fed5b79e284f2162c29edb6fb9"
+    },
+    {
+      "path": "pass-2/work/enus-120s/source.wav",
+      "bytes": 3840044,
+      "sha256": "0760cce35cc65d94bb17c78b77e5fe1f87e9adb8dcf812c9fbd699b8e7134c4f"
+    },
+    {
+      "path": "pass-2/work/enus-120s.json",
+      "bytes": 27058,
+      "sha256": "189a00a9820aa3a027fa211ff710d91ec673767453a7c2c6e8217bed79020256"
+    },
+    {
+      "path": "pass-2/work/enus-30s/dub_only.wav",
+      "bytes": 881806,
+      "sha256": "f7bb36fa1e7c0eaa7c433f71e857a780380657125be4cce1a613886c4856a6e6"
+    },
+    {
+      "path": "pass-2/work/enus-30s/dubbed_master.wav",
+      "bytes": 2881580,
+      "sha256": "2948d1e3048419a8851f5cc1b6ce6a2ecbf35fa26af202ec1aca41c780cadec5"
+    },
+    {
+      "path": "pass-2/work/enus-30s/render/dub_en_US_dubbed.cues.srt",
+      "bytes": 1259,
+      "sha256": "6ada5f5778eaa1d52ac26f2c78b125f9689e01a9e925e3d8f75530000a33284d"
+    },
+    {
+      "path": "pass-2/work/enus-30s/render/dub_en_US_dubbed.mp4",
+      "bytes": 4054615,
+      "sha256": "f1933c54f69e421c35a46e0d373677db7572a46231814279a06cb7cb93d5910a"
+    },
+    {
+      "path": "pass-2/work/enus-30s/render/dub_en_US_subtitles.ass",
+      "bytes": 1726,
+      "sha256": "aadc9d0a112a55edd9e8914a5d315e06ea5ecfb9ac9af8c08a9ec20a51598fa3"
+    },
+    {
+      "path": "pass-2/work/enus-30s/render/dub_en_US_subtitles.srt",
+      "bytes": 1258,
+      "sha256": "6d7483a04f53e1c63614adfb45acfad5cfced44efcddee15d170bd4ba591b4d5"
+    },
+    {
+      "path": "pass-2/work/enus-30s/render/dub_en_US_subtitles.txt",
+      "bytes": 1039,
+      "sha256": "1cb0b915be50e835a51bfe55f302d6f51e1648ff54d009a71921c4e41b79c1a4"
+    },
+    {
+      "path": "pass-2/work/enus-30s/render/dub_en_US_subtitles.vtt",
+      "bytes": 1616,
+      "sha256": "16a6e26ff30ca7794ec0b5427835c952eec102d4059bbc55126f1723d8467036"
+    },
+    {
+      "path": "pass-2/work/enus-30s/segment-0000.wav",
+      "bytes": 307490,
+      "sha256": "9c5ea890a34b3e2f1e97e859dd23fa9bdc10169e02ab9ebcd8c51478d544451c"
+    },
+    {
+      "path": "pass-2/work/enus-30s/segment-0001.wav",
+      "bytes": 278740,
+      "sha256": "a235de0eac54114815c586027a8c32c04c7e20d87b370825fd578d205c30a6b9"
+    },
+    {
+      "path": "pass-2/work/enus-30s/segment-0002.wav",
+      "bytes": 305854,
+      "sha256": "a6a28afdedb98c37bdf65c35b6e591429b49f3b0a9a0b7d6c99ce3b64ece7da0"
+    },
+    {
+      "path": "pass-2/work/enus-30s/segment-0003.wav",
+      "bytes": 191424,
+      "sha256": "c19410ace9edb0731d867861424274da6269f7ced35d31d20e61057f2cd784b0"
+    },
+    {
+      "path": "pass-2/work/enus-30s/segment-0004.wav",
+      "bytes": 203356,
+      "sha256": "bf2e107d713eca4fda2959619558b0bfe52385e032c9e7e7fce0426900df9cbc"
+    },
+    {
+      "path": "pass-2/work/enus-30s/source.mp4",
+      "bytes": 4006346,
+      "sha256": "052030f9828e46249993f9d4c3e81289d9829854dd30970094dabb7b74b502ba"
+    },
+    {
+      "path": "pass-2/work/enus-30s/source.wav",
+      "bytes": 960556,
+      "sha256": "762a1d219883974ef4484150e139efcade25c9b0162379aa15ebd8f4727bebcf"
+    },
+    {
+      "path": "pass-2/work/enus-30s.json",
+      "bytes": 22860,
+      "sha256": "2956e00e709d6c6bebdba966f70bab34d1aca83ca14a6012586cc11c94de8a15"
+    },
+    {
+      "path": "pass-3/PASS.json",
+      "bytes": 6884,
+      "sha256": "36e244f8e0cd53e07ae6dae885e01a4b07b7d0d857bb2fcc7ac31731f6be35fd"
+    },
+    {
+      "path": "pass-3/work/enus-120s/dub_only.wav",
+      "bytes": 3421906,
+      "sha256": "ce2ab16a8faa614fb49283e1819a5cc1c3747236eb5997ea85183239113f0e2d"
+    },
+    {
+      "path": "pass-3/work/enus-120s/dubbed_master.wav",
+      "bytes": 11520044,
+      "sha256": "6c6ab97a180073b3b8b515ed93bdf2b744c67ca5e5d8fbd938374959abfa5d1a"
+    },
+    {
+      "path": "pass-3/work/enus-120s/render/dub_en_US_dubbed.cues.srt",
+      "bytes": 4966,
+      "sha256": "92133c8637ba8948c3098c46d0437e74e443406c02252fd5209e9d77abe17257"
+    },
+    {
+      "path": "pass-3/work/enus-120s/render/dub_en_US_dubbed.mp4",
+      "bytes": 16261908,
+      "sha256": "f96c96d034790f3aec449d782c4c7bcf690b2e39078ad0a8529d73a9ca3940cd"
+    },
+    {
+      "path": "pass-3/work/enus-120s/render/dub_en_US_subtitles.ass",
+      "bytes": 4806,
+      "sha256": "84d83b0715e8016a6376a68e44709392cf62d9a24ac053b21ca25936f41735c3"
+    },
+    {
+      "path": "pass-3/work/enus-120s/render/dub_en_US_subtitles.srt",
+      "bytes": 4965,
+      "sha256": "bcf82cd63ce7880d84178461f386037fa89c5a286df8865c94540b611ec3ce67"
+    },
+    {
+      "path": "pass-3/work/enus-120s/render/dub_en_US_subtitles.txt",
+      "bytes": 4037,
+      "sha256": "de2d5be31ab99904f0e05b1e28512344816d12ef0684cda1847e68d979eeedf6"
+    },
+    {
+      "path": "pass-3/work/enus-120s/render/dub_en_US_subtitles.vtt",
+      "bytes": 6259,
+      "sha256": "2729c1e6181aaa2a252ad1e2108da98649664a525e02094ce5b6c9b90420e8ff"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0000.wav",
+      "bytes": 307490,
+      "sha256": "9c5ea890a34b3e2f1e97e859dd23fa9bdc10169e02ab9ebcd8c51478d544451c"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0001.wav",
+      "bytes": 278740,
+      "sha256": "a235de0eac54114815c586027a8c32c04c7e20d87b370825fd578d205c30a6b9"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0002.wav",
+      "bytes": 305854,
+      "sha256": "a6a28afdedb98c37bdf65c35b6e591429b49f3b0a9a0b7d6c99ce3b64ece7da0"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0003.wav",
+      "bytes": 191424,
+      "sha256": "c19410ace9edb0731d867861424274da6269f7ced35d31d20e61057f2cd784b0"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0004.wav",
+      "bytes": 271422,
+      "sha256": "0031f9d429e816f09c87f39505acccb868684d143f551664742f16a28769b3db"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0005.wav",
+      "bytes": 242554,
+      "sha256": "5a05fed14acb41fbca70ed80812ddf792b828171bed4d14f0577cfbb3bfbbd35"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0006.wav",
+      "bytes": 263234,
+      "sha256": "86124b960ccf4ff28f7027055fd4d7e895c40f6a5c0af71ae8984371154baedf"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0007.wav",
+      "bytes": 225714,
+      "sha256": "c1314c7b320b33ac5b10f3de659e065d76a1443fb1c21882eef67865dfb68b87"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0008.wav",
+      "bytes": 281112,
+      "sha256": "564a96265028a7edcf52f3a7ebc157c005a169a02cc1dc97b9516e08ba21639d"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0009.wav",
+      "bytes": 180114,
+      "sha256": "602b43ae4e58018067b94933ca7eb1f2b6f0b9ec7009ca2fcc332a740c91975a"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0010.wav",
+      "bytes": 203580,
+      "sha256": "2c48ae667af80d739b1b5d1f5bf21b83599db6b7b43c35faa949b06d76ccefab"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0011.wav",
+      "bytes": 210112,
+      "sha256": "70c918925bc771c97f5ae51c601a09fb97ab998da32078be0b2cd12bf0a6b564"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0012.wav",
+      "bytes": 248522,
+      "sha256": "0f5eda862a78eac12a1ba32d519796e088646a411a8d4c992863d266bc1b450a"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0013.wav",
+      "bytes": 248466,
+      "sha256": "060de817c39385e4c47f3e87910423ced83dc25fbbb7dfef70760488edf5178f"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0014.wav",
+      "bytes": 273874,
+      "sha256": "85126a33dbcec19d3cb4e70f3ae6e012def21fa26c2722502789174adf50ff04"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0015.wav",
+      "bytes": 236224,
+      "sha256": "f60ddd481ff97038e8ade65223c086e6ce9a4345d937627956561851d125f48a"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0016.wav",
+      "bytes": 239852,
+      "sha256": "d86df770fd809f9d312d79b739d6a99cc34de61195eccc647c30aec2703ede05"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0017.wav",
+      "bytes": 264018,
+      "sha256": "5ca70c0d3f506d61866b4c341453452600e8dfd565d73ff6fae85ab9ad87d7c6"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0018.wav",
+      "bytes": 238792,
+      "sha256": "cae37d4b42258f3b088ae5f7cd42e92987e9e117799e286ce8341d35387a958d"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0019.wav",
+      "bytes": 187318,
+      "sha256": "4f8b98ac71e5cc822f06b37b0292842baadc99fe79653edf2da7833c0ed8a9a5"
+    },
+    {
+      "path": "pass-3/work/enus-120s/segment-0020.wav",
+      "bytes": 84100,
+      "sha256": "791ff8cdf83ee51bda339580dc333872ce7d7119f357bff4844e7c4a8635389e"
+    },
+    {
+      "path": "pass-3/work/enus-120s/source.mp4",
+      "bytes": 16092796,
+      "sha256": "16095f468b3ae1b40b0f84deaddc2cc2b35ff0fed5b79e284f2162c29edb6fb9"
+    },
+    {
+      "path": "pass-3/work/enus-120s/source.wav",
+      "bytes": 3840044,
+      "sha256": "0760cce35cc65d94bb17c78b77e5fe1f87e9adb8dcf812c9fbd699b8e7134c4f"
+    },
+    {
+      "path": "pass-3/work/enus-120s.json",
+      "bytes": 27060,
+      "sha256": "8c30b6ddb0963cd0c8a160f66b8c603c62793228b4b4d7fe92989fc2a498b5f8"
+    },
+    {
+      "path": "pass-3/work/enus-30s/dub_only.wav",
+      "bytes": 881806,
+      "sha256": "f7bb36fa1e7c0eaa7c433f71e857a780380657125be4cce1a613886c4856a6e6"
+    },
+    {
+      "path": "pass-3/work/enus-30s/dubbed_master.wav",
+      "bytes": 2881580,
+      "sha256": "2948d1e3048419a8851f5cc1b6ce6a2ecbf35fa26af202ec1aca41c780cadec5"
+    },
+    {
+      "path": "pass-3/work/enus-30s/render/dub_en_US_dubbed.cues.srt",
+      "bytes": 1259,
+      "sha256": "6ada5f5778eaa1d52ac26f2c78b125f9689e01a9e925e3d8f75530000a33284d"
+    },
+    {
+      "path": "pass-3/work/enus-30s/render/dub_en_US_dubbed.mp4",
+      "bytes": 4054615,
+      "sha256": "f1933c54f69e421c35a46e0d373677db7572a46231814279a06cb7cb93d5910a"
+    },
+    {
+      "path": "pass-3/work/enus-30s/render/dub_en_US_subtitles.ass",
+      "bytes": 1726,
+      "sha256": "aadc9d0a112a55edd9e8914a5d315e06ea5ecfb9ac9af8c08a9ec20a51598fa3"
+    },
+    {
+      "path": "pass-3/work/enus-30s/render/dub_en_US_subtitles.srt",
+      "bytes": 1258,
+      "sha256": "6d7483a04f53e1c63614adfb45acfad5cfced44efcddee15d170bd4ba591b4d5"
+    },
+    {
+      "path": "pass-3/work/enus-30s/render/dub_en_US_subtitles.txt",
+      "bytes": 1039,
+      "sha256": "1cb0b915be50e835a51bfe55f302d6f51e1648ff54d009a71921c4e41b79c1a4"
+    },
+    {
+      "path": "pass-3/work/enus-30s/render/dub_en_US_subtitles.vtt",
+      "bytes": 1616,
+      "sha256": "16a6e26ff30ca7794ec0b5427835c952eec102d4059bbc55126f1723d8467036"
+    },
+    {
+      "path": "pass-3/work/enus-30s/segment-0000.wav",
+      "bytes": 307490,
+      "sha256": "9c5ea890a34b3e2f1e97e859dd23fa9bdc10169e02ab9ebcd8c51478d544451c"
+    },
+    {
+      "path": "pass-3/work/enus-30s/segment-0001.wav",
+      "bytes": 278740,
+      "sha256": "a235de0eac54114815c586027a8c32c04c7e20d87b370825fd578d205c30a6b9"
+    },
+    {
+      "path": "pass-3/work/enus-30s/segment-0002.wav",
+      "bytes": 305854,
+      "sha256": "a6a28afdedb98c37bdf65c35b6e591429b49f3b0a9a0b7d6c99ce3b64ece7da0"
+    },
+    {
+      "path": "pass-3/work/enus-30s/segment-0003.wav",
+      "bytes": 191424,
+      "sha256": "c19410ace9edb0731d867861424274da6269f7ced35d31d20e61057f2cd784b0"
+    },
+    {
+      "path": "pass-3/work/enus-30s/segment-0004.wav",
+      "bytes": 203356,
+      "sha256": "bf2e107d713eca4fda2959619558b0bfe52385e032c9e7e7fce0426900df9cbc"
+    },
+    {
+      "path": "pass-3/work/enus-30s/source.mp4",
+      "bytes": 4006346,
+      "sha256": "052030f9828e46249993f9d4c3e81289d9829854dd30970094dabb7b74b502ba"
+    },
+    {
+      "path": "pass-3/work/enus-30s/source.wav",
+      "bytes": 960556,
+      "sha256": "762a1d219883974ef4484150e139efcade25c9b0162379aa15ebd8f4727bebcf"
+    },
+    {
+      "path": "pass-3/work/enus-30s.json",
+      "bytes": 22857,
+      "sha256": "8cb9a835d38ec3f65398d00f13a5503740deefaa9a3f2f5227ebd2774a563e3b"
+    },
+    {
+      "path": "scenario-work/enus-30s/dub_only.wav",
+      "bytes": 706114,
+      "sha256": "fcd7118eae77f46439d39c1745e217c89e4e06c51fb04a207c440d46b760a6fc"
+    },
+    {
+      "path": "scenario-work/enus-30s/dubbed_master.wav",
+      "bytes": 2881580,
+      "sha256": "d6a4ee2b7468152ef1a96055f60b4715fd2a7c38b19d58398bfb77079cc2f7cb"
+    },
+    {
+      "path": "scenario-work/enus-30s/render/dub_en_US_dubbed.mp4",
+      "bytes": 4047469,
+      "sha256": "3489e9a05edd0c5843766617530bf690e8338c25d66bde92d0b418fc0f897e00"
+    },
+    {
+      "path": "scenario-work/enus-30s/render/dub_en_US_subtitles.ass",
+      "bytes": 1690,
+      "sha256": "facb6a427d3a5dcc1b90e07ed73f67deb466b1c50fa047bc6ed7fbfa70fa5a04"
+    },
+    {
+      "path": "scenario-work/enus-30s/render/dub_en_US_subtitles.srt",
+      "bytes": 1040,
+      "sha256": "3fb6ef49333948cc060449a5853cc999a0c2b9a643b95f830cbb820a3bcc74df"
+    },
+    {
+      "path": "scenario-work/enus-30s/render/dub_en_US_subtitles.txt",
+      "bytes": 798,
+      "sha256": "0ea95b195b3524cc058b3df8bd8824bb25f009ccf928972284c6910a35a96e16"
+    },
+    {
+      "path": "scenario-work/enus-30s/render/dub_en_US_subtitles.vtt",
+      "bytes": 1375,
+      "sha256": "855f0f118d11a3e3483050ff425724bf9be29e26480f615da6fdefb366e8cf11"
+    },
+    {
+      "path": "scenario-work/enus-30s/segment-0000.wav",
+      "bytes": 105952,
+      "sha256": "9eb64aaadb79a2a2dc90a13c27116b40f6707ef6d53acd82198251a92c5d3d43"
+    },
+    {
+      "path": "scenario-work/enus-30s/segment-0001.wav",
+      "bytes": 233774,
+      "sha256": "0e1cd4a1ba870958e55303bcf7b111c48c74546d3957a6d4a7b5d9df1a6b9d88"
+    },
+    {
+      "path": "scenario-work/enus-30s/segment-0002.wav",
+      "bytes": 111648,
+      "sha256": "e60abe6ecf40776831ad05cf102aae23fd13719f9b14f9efa55aea66e7e882f3"
+    },
+    {
+      "path": "scenario-work/enus-30s/segment-0003.wav",
+      "bytes": 226824,
+      "sha256": "9ac6eb40dd4d589c5dacc8ef55b0b032152cdc62d9029cbaf64638cd56aa0425"
+    },
+    {
+      "path": "scenario-work/enus-30s/segment-0004.wav",
+      "bytes": 111648,
+      "sha256": "e60abe6ecf40776831ad05cf102aae23fd13719f9b14f9efa55aea66e7e882f3"
+    },
+    {
+      "path": "scenario-work/enus-30s/segment-0005.wav",
+      "bytes": 226324,
+      "sha256": "54d6c4ca7e20d4b82be31ed31848856c30216b68b29214f33928005328772a8c"
+    },
+    {
+      "path": "scenario-work/enus-30s/source.mp4",
+      "bytes": 4001123,
+      "sha256": "703b52dfd69f2dda4530c2735037259670c49e2c9d2f04d6743ba54294f91831"
+    },
+    {
+      "path": "scenario-work/enus-30s/source.wav",
+      "bytes": 960556,
+      "sha256": "0f4fc314b46f4b20a5d7e43d629bf90b678fe3e1d06eaa63def04bce908f9739"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/dub_only.wav",
+      "bytes": 979438,
+      "sha256": "1644d28117bbeb7902d4d4ffdecfec7212a217ce9cc6f2c8fab465a73cd250c6"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/dubbed_master.wav",
+      "bytes": 2881580,
+      "sha256": "7ae4ad71658d9d6b7e82711be85c5f8925382a0c535541e4cf8423f211a21c3d"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/render/dub_en_US_dubbed.mp4",
+      "bytes": 4058051,
+      "sha256": "1dcf51279c539f81d7186b6aad3a1904fbb5a5f46de622d7dda88c291df8b4c7"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/render/dub_en_US_subtitles.ass",
+      "bytes": 1869,
+      "sha256": "e5d8b0cc5b8fab07dc6d84df989fb5ed5a5c1ae0096563d0d2b124dfe3fce8cb"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/render/dub_en_US_subtitles.srt",
+      "bytes": 1375,
+      "sha256": "89f66411c2642166670de420d8fad48084f5fbeb93aa7ef3e0595e241185a5c7"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/render/dub_en_US_subtitles.txt",
+      "bytes": 1126,
+      "sha256": "f0eff54a8d8df5b7a2f0c0dcfa75a8ebdab720fe6240a69350670adca3075c41"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/render/dub_en_US_subtitles.vtt",
+      "bytes": 1738,
+      "sha256": "eaa63f0b0d2d1f07f75eb3d7119d3c307c0a8ef95a8ab6be83961b954a9da398"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/segment-0000.wav",
+      "bytes": 391292,
+      "sha256": "d0d298a062c7efa160956d5d4a07f44c47f85aa8d1f2fc7823c790440aab167a"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/segment-0001.wav",
+      "bytes": 104938,
+      "sha256": "3bae5c06d1e580c5d60632c12947f554da615e1779460dc45f2ed3ba2c6cdd3c"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/segment-0002.wav",
+      "bytes": 276580,
+      "sha256": "84fabcf511862b2b1bab115d4cd751ca19d3893686716c2647bb6d31d2a0e86d"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/segment-0003.wav",
+      "bytes": 383856,
+      "sha256": "2f95ea93e049cdef6b2564e24d6d6f61031b08faf31e084e7198c6aab29059cb"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/segment-0004.wav",
+      "bytes": 116820,
+      "sha256": "f72b9e778a483c08d885392f353fc61e26d4ce77450a33dd5c7ca8baf4af44b2"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/segment-0005.wav",
+      "bytes": 152670,
+      "sha256": "1f8ee94690313489603038d5b8abf2b2d68b3e93a99d0ecb41c8293393eeaf8f"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/source.mp4",
+      "bytes": 4022884,
+      "sha256": "459b8e766356b28bb2ed4403ca017d5ce8e40aee6dd3cbc35813f5eb8bc6e723"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational/source.wav",
+      "bytes": 960556,
+      "sha256": "dc0c1b2721836c461660a00527460ad9f4758fc72be9a099163ffe9622d9c37a"
+    },
+    {
+      "path": "scenario-work/enus-30s-educational.json",
+      "bytes": 25523,
+      "sha256": "08f22b6fa07d1b150c4bfe7873f9c009df7f764a5000294fb69bf6fa57b16a9c"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/dub_only.wav",
+      "bytes": 659522,
+      "sha256": "32b72de98235357a8c6aeb2c7bb84ca19de77595627b4517e97739526343b09b"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/dubbed_master.wav",
+      "bytes": 2881580,
+      "sha256": "2013411384ac02fcf1c38d5b99d4f062f53ea691faff123567df591297c33632"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/render/dub_en_US_dubbed.mp4",
+      "bytes": 4018273,
+      "sha256": "b867f3f56b7cb40eb10022d609f5b659ea9e0dc633ce148cdd7db149bff7b505"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/render/dub_en_US_subtitles.ass",
+      "bytes": 1740,
+      "sha256": "c57fca98206f09447576db1df5416243065b2b67fc4c691b4eb16fd7ab9c16b9"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/render/dub_en_US_subtitles.srt",
+      "bytes": 997,
+      "sha256": "e81a40f2d9bb160217226e488ed23aee9a743236abc1c3abb2bb959b4b1c0e2c"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/render/dub_en_US_subtitles.txt",
+      "bytes": 711,
+      "sha256": "e2f9f6ce02c676ea731fe4faf3f212b282e65ed4130a49b91432121762990ad9"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/render/dub_en_US_subtitles.vtt",
+      "bytes": 1393,
+      "sha256": "ffc0aa2234e2e716e7d9568acc0662f4a448db34b9d707f78fa3ce13584d9128"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/segment-0000.wav",
+      "bytes": 80832,
+      "sha256": "59f20c079f416a0f05d8105821f313a5b17cd17204b3e45c7fa110f83772d8dd"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/segment-0001.wav",
+      "bytes": 153848,
+      "sha256": "15f9052b61f2b8bd7006c6aa6e2d345667bf01a3b4ac97fbbcc54dae4660e6dc"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/segment-0002.wav",
+      "bytes": 239642,
+      "sha256": "7464bc21fd6237d3a9b9ae64acb0654874775f6df25d8abf947bc8ad153bfc02"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/segment-0003.wav",
+      "bytes": 175230,
+      "sha256": "a568b13526d74a22cfdc008ae9ac1869bdda1f18d720a16eb8f0c2ff9ed163b1"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/segment-0004.wav",
+      "bytes": 80832,
+      "sha256": "59f20c079f416a0f05d8105821f313a5b17cd17204b3e45c7fa110f83772d8dd"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/segment-0005.wav",
+      "bytes": 141034,
+      "sha256": "26e61da5cc0780c852be19f4f2267ed7f7ae4568ef557485ae99d7c8cbf9335f"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/segment-0006.wav",
+      "bytes": 67708,
+      "sha256": "14cf4bd844f7f4aa8b53b6939e3ab66adc79e0a93110b5a686019f4a7b687a3e"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/source.mp4",
+      "bytes": 3959752,
+      "sha256": "ebda9df07500784685849da6407411ee2a6d0ce66d0fcd1473bd22228d77bd4e"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker/source.wav",
+      "bytes": 960556,
+      "sha256": "3038799509f1bdcdb2841add0b9f5e15427fd6fd4c76b10bbcb4f4a49bc8c18a"
+    },
+    {
+      "path": "scenario-work/enus-30s-multi_speaker.json",
+      "bytes": 26560,
+      "sha256": "7c4bcf9f0a8884207895296a492bc7fd6a6caa9ea85cff9e2ae8df66950da1ba"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/dub_only.wav",
+      "bytes": 690642,
+      "sha256": "db4bf0cb4fb0f09733d58b4b2f114795607fb6620273f42238865d208b020325"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/dubbed_master.wav",
+      "bytes": 2881580,
+      "sha256": "59cf69be851d89b1f9e151d6ad4d9e58f58f1941370d571ee39479f4dab798bb"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/render/dub_en_US_dubbed.mp4",
+      "bytes": 4059771,
+      "sha256": "2503f2c84e2f682883f7311341fe107ae4eaabbdaaea67aaeaf1c7d7912b7edf"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/render/dub_en_US_subtitles.ass",
+      "bytes": 1690,
+      "sha256": "8edac9fdfccbdabfe9622877d7c094fc4daceb5bc70fb806944dd2efb2f87436"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/render/dub_en_US_subtitles.srt",
+      "bytes": 1024,
+      "sha256": "5866cc6966cb4a7256efbe114bf48eb3b880f8a34ffb504f5fa32282fcfdb98f"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/render/dub_en_US_subtitles.txt",
+      "bytes": 782,
+      "sha256": "5b1ae9fb815771008b60259355cd12c16cd287159eab9d54ec2e5f34aa1ff59c"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/render/dub_en_US_subtitles.vtt",
+      "bytes": 1359,
+      "sha256": "88eb35c4c97c84710b9df4cdba10d239fdff93b3fac81ab19532a463847d55c0"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/segment-0000.wav",
+      "bytes": 105952,
+      "sha256": "9eb64aaadb79a2a2dc90a13c27116b40f6707ef6d53acd82198251a92c5d3d43"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/segment-0001.wav",
+      "bytes": 225242,
+      "sha256": "5067f4b82cbdb3967378653cd55957d950beb7949ff0ceab9d75bfa7eb5cb9b9"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/segment-0002.wav",
+      "bytes": 107990,
+      "sha256": "6664834bbdbb727538e0c489bcf3d5cb1830e8c46d557f7bec9519f3b7db4f1e"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/segment-0003.wav",
+      "bytes": 220972,
+      "sha256": "1bf94106fcd9cb94a38ae2b4173ab6c5e4688e1a864ada9eb44f1019215daba4"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/segment-0004.wav",
+      "bytes": 107990,
+      "sha256": "6664834bbdbb727538e0c489bcf3d5cb1830e8c46d557f7bec9519f3b7db4f1e"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/segment-0005.wav",
+      "bytes": 224816,
+      "sha256": "1c95cd0691e66d6455b50981aff1da3c49ccfbea8eb8a2a38fdc2af8ea12e42e"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/source.mp4",
+      "bytes": 4021130,
+      "sha256": "8c9352f14c44dcf998c353043770863ea4d2e8fd7b15547a07a2bb5ea7a49d44"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy/source.wav",
+      "bytes": 960556,
+      "sha256": "56b9437f0d5bb34446e71b83fa2454396d3d2d2329d9fa8d01dcbe25ee1189d8"
+    },
+    {
+      "path": "scenario-work/enus-30s-noisy.json",
+      "bytes": 26094,
+      "sha256": "895df2501f47f4f360f0cc1dfce5248be47584bc8cd4bdea765201f96f5b8ccf"
+    },
+    {
+      "path": "scenario-work/enus-30s.json",
+      "bytes": 23014,
+      "sha256": "dfb6f723e1a411300cc61c3c45d8e418e0472aba1352b58781e270e8b3bb89fe"
+    }
+  ],
+  "measured_by": "dubverse_worker.qa.phase16",
+  "tool_version": "0.16.0-rc.1"
+}

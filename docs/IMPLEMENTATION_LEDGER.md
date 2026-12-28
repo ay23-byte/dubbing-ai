@@ -451,3 +451,33 @@ code exists.
 | MT-026 | The acceptance shortcut is removed and cannot return | P14 | `VERIFIED` | `_segments_from_spans` and the hand-written translate block deleted; `test_phase14_crosslingual.py` asserts the source cannot contain them and that a provider-less run is `BLOCKED` with no metrics |
 | MT-027 | Existing behaviour preserved | P14 | `VERIFIED` | 820 worker tests pass (3 skipped), ruff clean, 422 Vitest tests, release gate 42/42, deploy plan 126/0 |
 | MT-028 | Documentation, capability matrix and ledger updated | P14 | `VERIFIED` | `docs/PHASE_14_REPORT.md`, this section, `docs/ACCEPTANCE_MATRIX.md` (MTX rows), `docs/evidence/phase14/README.md`, `CHANGELOG.md`, `server/translation-capabilities.json` regenerated |
+
+## ACC — Phase 16 independent acceptance
+
+| ID | Requirement | Phase | Status | Evidence |
+|---|---|---|---|---|
+| ACC-001 | Thresholds registered before execution | P16 | `VERIFIED` | `docs/phase16/thresholds.json` (34 gates, committed before any case ran; sha256 of the Phase 15 file it inherits recorded inside), `THRESHOLDS.md`; `test_the_registered_thresholds_are_at_least_as_strict_as_phase_fifteen` fails if a Phase 15 bound was weakened |
+| ACC-002 | The 25-cell matrix exists with source and target language per cell | P16 | `VERIFIED` | `MATRIX.json`, `qa/phase16.matrix_cells()`: 5 languages × 5 durations, `source_language` en-US for every cell, `target_language` the cell's own language, 25 distinct ids |
+| ACC-003 | The matrix is executed | P16 | **2/25** (`PARTIAL`) | `english-30s` and `english-120s` complete, three passes each. 20 cells BLOCKED (no translation provider), 2 BLOCKED (compute window), 1 BLOCKED (disk). Per-cell reasons in `MATRIX.json` |
+| ACC-004 | The matrix passes | P16 | **0/25** (`FAILED`) | both executed cells FAIL: name recall 0.750 and 0.727 (gate 1.0), and 2 defective segments at two minutes (gate 0) |
+| ACC-005 | Genuine cross-language dubbing, no scripted substitution | P16 | `BLOCKED` | `resolve_adapters` → `mt: MissingAdapter`; `/models/mt` absent; the Phase 14 test that keeps the shortcut deleted still passes |
+| ACC-006 | Translation semantic quality (chrF) | P16 | `BLOCKED` | no translated case could run; the gate has no measurement and is scored BLOCKED in the scorecard, never PASS |
+| ACC-007 | Recognition accuracy per language | P16 | `VERIFIED` (en-US) / `BLOCKED` (hi, hi-Latn, ja, es) | WER 0.1364 / 0.1608, CER 0.1152 / 0.0794 on the two executed cells; the installed PocketSphinx model is en-US only |
+| ACC-008 | Pronunciation (re-recognised dub) | P16 | `VERIFIED` (en-US) | re-recognition CER 0.0047 (30 s) and 0.0317 (120 s) |
+| ACC-009 | Speaker consistency | P16 | `BLOCKED` (independent check) | voice purity 1.0 recorded, but no diariser is installed to check the dub independently; multi-speaker scenario 16.02 fails on CER/name/number recall |
+| ACC-010 | A/V timing and drift | P16 | `VERIFIED` | alignment error 0.0 ms; drift 0.0 ms (30 s) and 40.0 ms at the 40 ms budget (120 s); container duration delta within its gate |
+| ACC-011 | Subtitle timing | P16 | `VERIFIED` (measured, not inherited) | cue starts read back out of the delivered MP4 and compared with the fixture's spoken spans: median 12 ms, worst 36 ms, gate 200 ms |
+| ACC-012 | Loudness, true peak, clipping | P16 | `VERIFIED` | −14.10 / −14.18 LUFS, −0.77 / −0.90 dBTP, 0 clipped samples, 0 clicks in delivery |
+| ACC-013 | Render integrity | P16 | `VERIFIED` | seven render gates plus scenario 16.24 (end-to-end export) |
+| ACC-014 | Processing duration, measured honestly | P16 | `VERIFIED` | product RTF 1.27–1.36 (gate 1.6); throughput 76–82 s per programme minute (gate 96); harness wall clock 97–104 s/min reported beside it as context, not as cost |
+| ACC-015 | Peak memory and utilisation | P16 | `VERIFIED` (with a finding) | 990–999 MB (30 s) and 2234 MB (120 s) per cell, stage by stage; mix alone is 858 MB / 2230 MB — the largest engineering item the phase found. Gate 3072 MB met by 1.4× at two minutes |
+| ACC-016 | Estimated cost | P16 | `VERIFIED` | $0.00 per dubbed minute: every engine is local; recorded per case |
+| ACC-017 | Recovery and retry behaviour | P16 | `VERIFIED` | scenario 16.20 passes (retry until attempts exhausted, then reported failed); recovery gate 1.0 |
+| ACC-018 | Three consecutive complete runs on unchanged code and fixtures | P16 | `VERIFIED` (2 cells) | `pass-1/2/3` each stored their own records against commit `5a0a50c` with `git_dirty: false`; every measurement identical across passes, `stability_across_passes` 1.0, no flaky cell; fixtures cached with digests |
+| ACC-019 | The 25 scenarios | P16 | 20 passed, 1 failed, 4 blocked | `SCENARIOS.json` with evidence level and quoted output per probe; 16.02 fails (multi-speaker), 16.05/16.06 (no authorised fast/slow fixtures), 16.08 (no licensed music asset), 16.25 (no isolated host for exhaustion) |
+| ACC-020 | No failed test converted to a skip, no threshold weakened | P16 | `VERIFIED` | thresholds file inherits Phase 15 unchanged and a test enforces it; no `skip` was added to any suite in this phase; blocked cells stay BLOCKED |
+| ACC-021 | No fabricated artefacts or logs | P16 | `VERIFIED` | every number in `PHASE_16_REPORT.md` traces to a case record, a scenario record or an OOM-killer line; artefacts carry sha256 in the scorecard manifest |
+| ACC-022 | Long-form fixtures are not tiled short recordings | P16 | `VERIFIED` | `qa/continuous.py`: distinct sentences synthesised once, timeline and reference transcript recorded, `distinct_sentences == sentences`; cached and digest-pinned across passes |
+| ACC-023 | Human review | P16 | `OUTSTANDING` | no reviewer attached; nothing in the report claims one. Protocol: `docs/phase11/LISTENING_REVIEW.md` |
+| ACC-024 | Harness invariants are tested | P16 | `VERIFIED` | `worker/tests/test_phase16_harness.py` (19 tests): matrix completeness, blocked-never-passed, budget arithmetic, run-level gate split, threshold non-weakening, continuous-script determinism, SRT parsing, scenario wiring |
+| ACC-025 | Documentation and ledger updated | P16 | `VERIFIED` | `docs/PHASE_16_REPORT.md`, `docs/phase16/README.md`, this section, `CHANGELOG.md`, version `v0.16.0-rc.1` |

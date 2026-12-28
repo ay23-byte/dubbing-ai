@@ -1,0 +1,128 @@
+{
+  "path": "/tmp/p16/fixtures/continuous-enus-120s.wav",
+  "sha256": "ee9213f8df739300c644a40a85221f2983516566df68926eaceb2dba713398f6",
+  "sample_rate": 16000,
+  "language": "en-US",
+  "requested_seconds": 120.0,
+  "actual_seconds": 120.0,
+  "sentences": 21,
+  "distinct_sentences": 21,
+  "reference_transcript": "If the display unit does not arrive by five, call the returns policy line and quote order 4051. The support team confirmed that courier box was dispatched on On Monday and should arrive before half past six. We processed 8935 orders on Wednesday, and the average handling time fell by four percent. The throughput reading improved after the display unit was cleaned and refitted. Our records show 4357 power supply returned to the warehouse in Turin. Priya from Aurora Support will call you on On Thursday to confirm the training session arrangements. The audit found 4232 mismatched entries, all of them in the Kochi depot. The signal strength on line three drifted overnight, so the power supply was quarantined. The support team confirmed that power supply was dispatched on Saturday and should arrive before half past ten. The sensor array must be stored below throughput or the warranty is void. The courier box must be stored below signal strength or the warranty is void. The warranty form explains how to escalate a delay to the duty manager at nine. If the quarterly review is postponed, we will publish a notice in Bristol and on the support page. The maintenance window starts at two in the afternoon in Osaka, and the doors close thirty minutes later. The audit found 8438 mismatched entries, all of them in the Osaka depot. Priya from Aurora Support will call you on Tuesday to confirm the maintenance window arrangements. The delivery note explains how to escalate a delay to the duty manager at two in the afternoon. Media reports about the quarterly review in Valencia misquoted the installation guide twice. The audit found 861 mismatched entries, all of them in the Lucknow depot. The humidity on line three drifted overnight, so the lab kit was quarantined. Every shipment leaving Turin is checked against the installation guide before it is sealed.",
+  "spoken_spans": [
+    [
+      0.0,
+      6.912,
+      "If the display unit does not arrive by five, call the returns policy line and quote order 4051."
+    ],
+    [
+      7.032,
+      13.496,
+      "The support team confirmed that courier box was dispatched on On Monday and should arrive before half past six."
+    ],
+    [
+      13.616,
+      20.891,
+      "We processed 8935 orders on Wednesday, and the average handling time fell by four percent."
+    ],
+    [
+      21.011,
+      25.576,
+      "The throughput reading improved after the display unit was cleaned and refitted."
+    ],
+    [
+      25.696,
+      32.075,
+      "Our records show 4357 power supply returned to the warehouse in Turin."
+    ],
+    [
+      32.195,
+      37.933,
+      "Priya from Aurora Support will call you on On Thursday to confirm the training session arrangements."
+    ],
+    [
+      38.053,
+      44.496,
+      "The audit found 4232 mismatched entries, all of them in the Kochi depot."
+    ],
+    [
+      44.616,
+      49.907,
+      "The signal strength on line three drifted overnight, so the power supply was quarantined."
+    ],
+    [
+      50.027,
+      56.512,
+      "The support team confirmed that power supply was dispatched on Saturday and should arrive before half past ten."
+    ],
+    [
+      56.632,
+      61.155,
+      "The sensor array must be stored below throughput or the warranty is void."
+    ],
+    [
+      61.275,
+      66.245,
+      "The courier box must be stored below signal strength or the warranty is void."
+    ],
+    [
+      66.365,
+      71.272,
+      "The warranty form explains how to escalate a delay to the duty manager at nine."
+    ],
+    [
+      71.392,
+      77.152,
+      "If the quarterly review is postponed, we will publish a notice in Bristol and on the support page."
+    ],
+    [
+      77.272,
+      83.181,
+      "The maintenance window starts at two in the afternoon in Osaka, and the doors close thirty minutes later."
+    ],
+    [
+      83.301,
+      89.936,
+      "The audit found 8438 mismatched entries, all of them in the Osaka depot."
+    ],
+    [
+      90.056,
+      95.667,
+      "Priya from Aurora Support will call you on Tuesday to confirm the maintenance window arrangements."
+    ],
+    [
+      95.787,
+      101.376,
+      "The delivery note explains how to escalate a delay to the duty manager at two in the afternoon."
+    ],
+    [
+      101.496,
+      107.448,
+      "Media reports about the quarterly review in Valencia misquoted the installation guide twice."
+    ],
+    [
+      107.568,
+      113.413,
+      "The audit found 861 mismatched entries, all of them in the Lucknow depot."
+    ],
+    [
+      113.533,
+      118.141,
+      "The humidity on line three drifted overnight, so the lab kit was quarantined."
+    ],
+    [
+      118.261,
+      120.0,
+      "Every shipment leaving Turin is checked against the installation guide before it is sealed."
+    ]
+  ],
+  "construction": "continuous synthetic narration: 21 distinct sentences synthesised once each at 16000 Hz and concatenated with 0.12s gaps; nothing repeated, nothing tiled",
+  "licence": "synthetic audio from the Kokoro-82M (Apache-2.0) voice bank; script generated in-repo",
+  "conditions": [
+    "clean",
+    "single-speaker",
+    "synthetic",
+    "long-form"
+  ],
+  "synthetic": true,
+  "reused": false
+}

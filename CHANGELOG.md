@@ -1,12 +1,49 @@
 # Changelog
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/); the release
-candidate in this file is `v0.15.0-rc.1`, produced by Phase 15.
+candidate in this file is `v0.16.0-rc.1`, produced by Phase 16.
 
 The rule for this file: **a version is only listed as released when the release gate passed for it**, and a
 number that was measured is written as a number. Where something is unverified, it says so.
 
 ---
+
+## [v0.16.0-rc.1] — 2026-12-26 — acceptance, honestly measured
+
+Phase 16 was asked to prove the acceptance requirements and to verify Phases 13-15 independently. It did not accept
+the release, and this entry says so: of the 25 required matrix cells, two ran, and neither of them passed its
+registered gates. What changed is that the gaps are now measured and named instead of asserted.
+
+### Added
+
+- **A Phase 16 acceptance harness** (`worker/dubverse_worker/qa/phase16.py`): the 25-cell language × duration matrix
+  with the source and target language written down per cell; a capability preflight that establishes what the host can
+  actually do; per-cell feasibility with the measured reason a cell cannot run; three consecutive passes that keep
+  their own records; the 25 scenarios with an evidence level each; and a scorecard that decides the seven run-level
+  gates from measured values. 19 harness tests pin the invariants, including that a missing capability is BLOCKED and
+  that no inherited threshold was weakened.
+- **Continuous long-form fixtures** (`worker/dubverse_worker/qa/continuous.py`): distinct sentences synthesised once
+  each and concatenated, with the sentence timeline and an exact reference transcript, because building a 15-minute
+  cell by looping a 30-second excerpt measures those thirty seconds. Fixtures are cached with their digests so all
+  three passes see identical audio.
+- **Per-stage memory measurement** in the QA runner, one process per acceptance cell.
+
+### Measured, and not good
+
+- **`english-30s` and `english-120s` both FAIL.** Name recall is 0.750 (3/4) and 0.727 (16/22) against a gate of 1.0,
+  and the two-minute case has two defective segments (one re-translation request, one truncated take).
+- **The mix stage needs 2.25 GB for two minutes of programme** and 858 MB for thirty seconds — roughly 110× and 290×
+  the programme's own float64 size. The 3 GB peak-memory gate is met on two minutes by a factor of 1.4.
+- **Multi-speaker dubbing still fails** (scenario 16.02: CER, name recall, number recall), reproducing by a different
+  harness what Phase 15 measured.
+- **Translation quality has no measurement at all**: no translation provider exists on this host, so 20 of 25 cells
+  and the chrF gate are BLOCKED. Non-English recognition is blocked with them — the only installed acoustic model is
+  en-US.
+
+### Still outstanding
+
+Long-form authorised fixtures, recognisers for hi/hi-Latn/ja/es, a network host for the pinned OPUS-MT checkpoints,
+memory work in the mix stage, and the human review that has never been performed.
 
 ## [v0.15.0-rc.1] — 2026-12-26 — release candidate (the dub becomes something you would ship)
 

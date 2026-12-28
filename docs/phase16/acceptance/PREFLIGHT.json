@@ -1,0 +1,85 @@
+{
+  "generated_at": "2026-12-28T07:53:10+00:00",
+  "git_commit": "5a0a50c9f0f0dea641435210509de490115dea6a",
+  "git_dirty": false,
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "python": "3.11.2",
+  "cpus": 2,
+  "memory_total_mb": 3939.9,
+  "memory_available_mb": 2780.3,
+  "disk_free_mb": 765.4,
+  "adapters": {
+    "asr": "SpeechRecognitionAdapter",
+    "mt": "MissingAdapter",
+    "tts": "SynthesisAdapter"
+  },
+  "asr_languages": {
+    "declared": [
+      "en-US"
+    ],
+    "source": "the installed PocketSphinx acoustic model is en-US only; no other recogniser weights are present"
+  },
+  "mt_pairs": {
+    "pairs": [],
+    "source": "no translation provider is configured; MT_NMT_MODEL_DIR has no checkpoints (/models/mt does not exist) and no hosted provider has credentials"
+  },
+  "tts_voices": {
+    "en-US": {
+      "available": 28,
+      "examples": [
+        "af_alloy",
+        "af_aoede",
+        "af_bella",
+        "af_heart"
+      ],
+      "source": "voice bank voices-v1.0.npz: 54 rows"
+    },
+    "hi": {
+      "available": 4,
+      "examples": [
+        "hf_alpha",
+        "hf_beta",
+        "hm_omega",
+        "hm_psi"
+      ],
+      "source": "voice bank voices-v1.0.npz: 54 rows"
+    },
+    "hi-Latn": {
+      "available": 28,
+      "examples": [
+        "af_alloy",
+        "af_aoede",
+        "af_bella",
+        "af_heart"
+      ],
+      "source": "voice bank voices-v1.0.npz: 54 rows"
+    },
+    "ja": {
+      "available": 5,
+      "examples": [
+        "jf_alpha",
+        "jf_gongitsune",
+        "jf_nezumi",
+        "jf_tebukuro"
+      ],
+      "source": "voice bank voices-v1.0.npz: 54 rows"
+    },
+    "es": {
+      "available": 3,
+      "examples": [
+        "ef_dora",
+        "em_alex",
+        "em_santa"
+      ],
+      "source": "voice bank voices-v1.0.npz: 54 rows"
+    }
+  },
+  "ffmpeg": true,
+  "ffprobe": false,
+  "models": {
+    "/home/user/models": [
+      "kokoro"
+    ],
+    "/models/mt": null
+  }
+}
