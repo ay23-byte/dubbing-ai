@@ -201,7 +201,7 @@ The ledger had drifted in four ways. The fix is recorded here, beside the rows i
 | UI-007 | Auth flows (sign-in, session expiry, sign-out) integrated | P08 | `VERIFIED` | `src/components/SignInPanel.tsx` and `src/contexts/SessionContext.tsx` handle sign-in, expiry and sign-out; `tests/e2e/helpers.ts` authenticates through the Supabase-compatible contract served by `scripts/e2e-server.mjs`, so the browser tests exercise the real flow rather than a bypass. Green in CI (PR #17). |
 | UI-008 | Marketing claims are substantiated; no accuracy/royalty claims without evidence | P02 | `VERIFIED` | Landing/Voices/Footer copy rewritten: no dub/creator/review counts, no royalty promise, no sample-video demo; licence and consent limits stated. Executed in CI: push run [51956370227](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956370227) and PR run [51956374956](https://github.com/ay23-byte/dubbing-ai/actions/runs/51956374956) — both `success`, all 9 steps executed (install, typecheck, lint ratchet, tests, simulation guard, build, plus post steps). |
 | UI-009 | Accessibility: keyboard navigation, focus states, contrast, ARIA on custom players | P08 | `VERIFIED` | `tests/e2e/accessibility.spec.ts` (axe scan plus keyboard traversal of studio and settings) and `tests/e2e/responsive.spec.ts` (Pixel 5 and 1440x900 projects) run in CI. Limitation: automated axe checks are not a screen-reader audit, and no manual VoiceOver or NVDA pass has been recorded. |
-| UI-010 | Exports (video, audio, SRT, VTT) only offered when real artefacts exist | P08 | `IMPLEMENTED` | Subtitle exports are derived in the browser from the cues actually loaded (`src/lib/subtitles.ts`; `ProjectDetail.tsx` 213-215), so an empty project yields no file; delivered media is served through signed URLs for stored artefacts (`api/media/signed-url.js`). No client-side guard hides a video download when the MP4 is absent — the request fails honestly instead. |
+| UI-010 | Exports (video, audio, SRT, VTT) only offered when real artefacts exist | P08 | `IMPLEMENTED` | Subtitle exports are derived in the browser from the cues actually loaded (`src/lib/subtitles.ts`; `ProjectDetail.tsx` 213-215), so an empty project yields no file; delivered media is served through signed URLs for stored artefacts (`api/media/signed-url.js`). Follow-up: `VerifiedExports.tsx` lists project-scoped stored exports and disables access to absent/unverified/expired files; see `docs/PRODUCTION_READINESS_FOLLOWUP.md`. Real worker publication remains unverified. |
 
 ## OPS — Operations
 
@@ -573,7 +573,7 @@ verdict are in `docs/PHASE_18_FINAL_AUDIT.md`.
 | FRA-009 | Audit all TODOs, FIXMEs, placeholders, mocks and unfinished endpoints | P18 | `VERIFIED` | 0 markers in product code (the only matches are prompt-injection fixtures inside tests); 0 simulated-behaviour definitions outside `tests/fakes/`; every route in `api/` is mounted and covered by a contract test. |
 | FRA-010 | Restrict mocks to tests or explicitly labelled demo environments | P18 | `VERIFIED` | `tests/fakes/{http,repository}.js` only; `scripts/e2e-server.mjs` is labelled test infrastructure; `tests/simulation-debt.test.ts` enforces the boundary. |
 | FRA-011 | Audit the full 15-step user journey | P18 | `IMPLEMENTED` | Steps walked against the browser specs and API suites and tabulated in the report §4 — but no single continuous session was recorded end to end from registration to deletion; each step has its own executed evidence. |
-| FRA-012 | Verify responsive layout on desktop, tablet and mobile | P18 | `IMPLEMENTED` | Playwright projects cover 1440×900 and Pixel 5 (CI green). **No tablet viewport is exercised** — the gap is named rather than papered over. |
+| FRA-012 | Verify responsive layout on desktop, tablet and mobile | P18 | `IMPLEMENTED` | Playwright projects cover 1440×900 and Pixel 5 (CI green). Follow-up adds an iPad Mini Chromium test project; full acceptance evidence is still required. |
 | FRA-013 | Keyboard navigation and accessibility | P18 | `VERIFIED` | `tests/e2e/accessibility.spec.ts` (axe plus keyboard traversal), green in CI; no manual screen-reader audit exists (stated in the report). |
 | FRA-014 | Loading, empty, error and recovery states | P18 | `VERIFIED` | `STU-018` and `UI-005` rows; browser specs assert empty states, the failing-job path and retry recovery. |
 | FRA-015 | Final regression across web, API, worker and browser suites | P18 | `VERIFIED` | `npm run verify` (typecheck, lint gate, 449 tests, licences, deploy check, billing check, build) and the worker suite 887 passed / 3 skipped, re-run on this commit. |
@@ -587,3 +587,21 @@ verdict are in `docs/PHASE_18_FINAL_AUDIT.md`.
 | FRA-023 | No credentials, user records or personal media in distributables | P18 | `VERIFIED` | Audit secret scan: 0 credential-shaped strings outside tests; fixtures are public-domain LibriVox/JFK and in-repo synthetic audio; the release gate fails on tracked secret material. |
 | FRA-024 | Create a release candidate only after all mandatory gates pass | P18 | `IMPLEMENTED` | `0.18.0-rc.1` is a **candidate**: `release:gate` 42/42 and `audit:phase18` 0 problems, but the acceptance matrix (FRA-016 / ACC-003/004) is not executed, so no release claim is made. |
 | FRA-025 | Final evidence-backed readiness report | P18 | `VERIFIED` | `docs/PHASE_18_FINAL_AUDIT.md`, twelve sections, with the verdict that the product is **not** commercially ready and the exact operator actions required. |
+
+
+## Production model integration follow-up
+
+| Requirement | Status | Evidence / remaining gate |
+|---|---|---|
+| MT configuration uses commercial OPUS-MT locally | IMPLEMENTED | Production Compose and environment example |
+| Model corruption blocks job claims | IMPLEMENTED | test_production_model_integration.py |
+| Second-pass local lexical verification | IMPLEMENTED | QA adapter, verify stage and unit tests; pinned weights and real inference still needed |
+| Additional model families (Spleeter, WhisperX, ECAPA-TDNN) | BLOCKED | Dependencies, licensed model checkpoints, and real inference not available in this environment |
+| Pyannote and Chatterbox production inference | BLOCKED | Gated or missing weights; consent required for personalised synthesis |
+| Full production acceptance | BLOCKED | Requires pinned model files and real multilingual deployment tests |
+
+Production model provisioning follow-up: the operator-only `provision_models` command, primary
+checkpoint pin enforcement, configured diarizer validation, production separation wiring and bounded
+timeline fitting are IMPLEMENTED. Real model downloads and multilingual inference remain BLOCKED by
+host access/dependencies; the full JavaScript verification run had database-test timeouts in this
+environment, so no release/CI approval is asserted.

@@ -338,6 +338,12 @@ def entry_paths(entry: ModelEntry, env: Mapping[str, str] | None = None) -> list
     is simply not configured here, which is a value, not an error.
     """
     source = os.environ if env is None else env
+    # Whisper variants share file names but never weights. Compare each configured
+    # directory only against the manifest entry for its own model.
+    if entry.provider == "faster_whisper" and source.get("FASTER_WHISPER_MODEL"):
+        primary_id = "faster-whisper-" + str(source["FASTER_WHISPER_MODEL"])
+        if entry.id != primary_id:
+            return []
     folder = (source.get("MODEL_DIR") or "").strip()
     paths: list[Path] = []
     for name in entry.env:
@@ -528,6 +534,30 @@ def emit_pins(destination: str | os.PathLike[str], *, only: Iterable[str] | None
 #: Files a CTranslate2 Whisper model needs at inference time. Downloading only these keeps the image from
 #: carrying `model.safetensors`, the OpenVINO exports and the rest of a convenience repo.
 ASR_ALLOW_PATTERNS = ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt", "preprocessor_config.json")
+
+
+def verify_whisper_pins(path: Path, model: str) -> None:
+    """Verify a locally provisioned, immutable Whisper checkpoint without network access."""
+    manifest_path = path / "asr-pins.json"
+    try:
+        pins = json.loads(manifest_path.read_text(encoding="utf-8"))
+        revision = pins.get("revision")
+        if not isinstance(revision, str) or len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision):
+            raise ValueError("Whisper checkpoint must be provisioned at a pinned Hugging Face commit SHA")
+        if pins.get("model") != f"Systran/faster-whisper-{model}":
+            raise ValueError("Whisper checkpoint identity does not match the configured model")
+        files = {item["name"]: item for item in pins["files"]}
+        for name in ("config.json", "model.bin", "tokenizer.json"):
+            if name not in files:
+                raise ValueError(f"Whisper checkpoint is missing a digest for {name}")
+        for name in ASR_ALLOW_PATTERNS:
+            if name in files or (path / name).exists():
+                item = files.get(name, {})
+                spec = ModelFile(name=name, size_bytes=item.get("size_bytes"), sha256=item.get("sha256"))
+                if not spec.pinned or check_file(path / name, spec).status != VERIFIED:
+                    raise ValueError(f"Whisper checkpoint digest mismatch or missing pin: {name}")
+    except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
+        raise ValueError("Whisper checkpoint needs a valid asr-pins.json from the pinned model fetcher") from error
 
 
 def fetch_asr(

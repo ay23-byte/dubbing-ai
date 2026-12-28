@@ -27,6 +27,8 @@ WITH candidate AS (
       FROM dubbing_jobs
      WHERE status = 'queued'
        AND attempts < %(max_attempts)s
+       AND attempts < max_attempts
+       AND next_attempt_at <= now()
        AND (leased_until IS NULL OR leased_until < now())
      ORDER BY created_at
      FOR UPDATE SKIP LOCKED
@@ -56,6 +58,11 @@ CLAIM_TRANSCRIBE_SQL = CLAIM_SQL.replace(
 CLAIM_TRANSLATE_SQL = CLAIM_SQL.replace(
     "WHERE status = 'queued'",
     "WHERE status = 'queued'\n       AND kind = 'translate'",
+)
+
+CLAIM_SYNTHESIZE_SQL = CLAIM_SQL.replace(
+    "WHERE status = 'queued'",
+    "WHERE status = 'queued'\n       AND kind = 'synthesize'",
 )
 
 COMPLETE_SQL = """
@@ -172,6 +179,7 @@ class PostgresQueue:
             {
                 "transcribe": CLAIM_TRANSCRIBE_SQL,
                 "translate": CLAIM_TRANSLATE_SQL,
+                "synthesize": CLAIM_SYNTHESIZE_SQL,
             }.get(kind or "", CLAIM_SQL),
             {"worker_id": self.worker_id, "lease_seconds": self.lease_seconds, "max_attempts": self.max_attempts},
         )

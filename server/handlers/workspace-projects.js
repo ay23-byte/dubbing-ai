@@ -15,7 +15,7 @@ import {
   projectSchema,
   subtitleSchema,
 } from '../contracts-tenancy.js';
-import { notConfigured, unprocessable } from '../http.js';
+import { notConfigured, notFound, unprocessable } from '../http.js';
 import { exportRow, mediaRow, projectRow, subtitleRow } from '../serialize.js';
 import { isNamespacedKey } from '../storage.js';
 import { assertCanStartJob, availableMinutes, quotaExceeded } from '../entitlements.js';
@@ -144,19 +144,30 @@ export const workspaceExportsRoute = {
     const actor = ctx.user.id;
 
     if (ctx.req.method === 'GET') {
-      const workspaceId = parseOrThrow(z.object({ workspace_id: uuidSchema }).strict(), ctx.query).workspace_id;
-      await requireMembership(db, actor, workspaceId, 'viewer');
-      return { body: (await db.listExports(actor, workspaceId)).map(exportRow) };
+      const query = parseOrThrow(z.union([
+        z.object({ workspace_id: uuidSchema }).strict(),
+        z.object({ project_id: z.coerce.number().int().positive() }).strict(),
+      ]), ctx.query);
+      if ('project_id' in query) {
+        const { project } = await requireProjectAccess(db, actor, query.project_id, 'viewer');
+        return { body: (await db.listExports(actor, project.workspace_id, query.project_id)).map(exportRow) };
+      }
+      await requireMembership(db, actor, query.workspace_id, 'viewer');
+      return { body: (await db.listExports(actor, query.workspace_id)).map(exportRow) };
     }
 
     // Recording a rendered artefact is an editor action: a viewer may download a render, never register one.
     const input = parseOrThrow(exportCreateSchema, ctx.body);
     await requireMembership(db, actor, input.workspace_id, 'editor');
-    await requireProjectAccess(db, actor, input.project_id, 'editor');
+    const { project } = await requireProjectAccess(db, actor, input.project_id, 'editor');
+    if (project.workspace_id !== input.workspace_id) throw notFound('Project not found');
     if (!isNamespacedKey(input.workspace_id, input.object_key)) {
       throw unprocessable('object_key must be <workspace_id>/<project>/<kind>/<file>', {
         expected_prefix: `${input.workspace_id}/`,
       });
+    }
+    if (input.status === 'verified') {
+      throw unprocessable('Verified exports can only be registered by the delivery worker.');
     }
     const recorded = await db.recordExport(
       actor,
@@ -303,10 +314,18 @@ export const signedUrlRoute = {
       throw unprocessable('Stored object key is not namespaced by its workspace');
     }
 
+    let ttl = input.ttl_seconds ?? 300;
+    if (input.export_id) {
+      const remaining = Math.floor((new Date(row.expires_at).getTime() - Date.now()) / 1000);
+      if (row.status !== 'verified' || !row.verified_at || !row.worker_verified || !Number.isFinite(remaining) || remaining < 30) {
+        throw notFound('Verified export not available');
+      }
+      ttl = Math.min(ttl, remaining);
+    }
     const signed = await ctx.deps.storage.signDownload({
       bucket: row.bucket,
       objectKey: row.object_key,
-      ttlSeconds: input.ttl_seconds ?? 300,
+      ttlSeconds: ttl,
     });
 
     ctx.log.info('media.signed_url', { assetId: row.id, bucket: row.bucket, ttl: signed.ttlSeconds });

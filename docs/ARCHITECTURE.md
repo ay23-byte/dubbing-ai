@@ -246,3 +246,11 @@ this document any more: they live in `worker/dubverse_worker/model_manifest.json
    Postgres + own-auth stack.
 4. **Voice-cloning product scope**: ship "clone from source video", "upload a consent-verified voice",
    or preset voices only for v1 (licence + consent burden differs sharply).
+
+
+### Production verification checkpoint
+
+The existing local model registry also drives the second-pass Faster-Whisper verification adapter.
+The production Compose template requires a separate pinned checkpoint using QA_ASR_MODEL_PATH.
+The fetcher records its immutable revision and file digests; the readiness probe refuses invalid
+or missing pins. No new model family or dependency was added. See [provider configuration](PROVIDERS.md).

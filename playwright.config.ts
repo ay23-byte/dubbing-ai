@@ -22,6 +22,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'tablet', use: { ...devices['iPad Mini'], defaultBrowserType: 'chromium' }, testMatch: /responsive\.spec\.ts/ },
     { name: 'mobile', use: { ...devices['Pixel 5'] }, testMatch: /responsive\.spec\.ts/ },
   ],
 });

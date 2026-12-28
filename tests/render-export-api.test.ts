@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTokenVerifier } from '../server/jwt.js';
 import { makeRoute } from '../server/kernel.js';
 import { createPostgresStore } from '../server/store-postgres.js';
-import { projectCompleteRoute, workspaceExportsRoute } from '../server/handlers/workspace-projects.js';
+import { projectCompleteRoute, signedUrlRoute, workspaceExportsRoute } from '../server/handlers/workspace-projects.js';
 import { exportCreateSchema, verificationSchema } from '../server/validation-render.js';
 import { callRoute } from './fakes/http';
 import {
@@ -50,6 +50,7 @@ let viewer: SeededUser;
 let workspaceId: string;
 let projectId: number;
 let deps: Record<string, unknown>;
+const signedRequests: Array<{bucket: string; objectKey: string; ttlSeconds: number}> = [];
 
 const verifier = createTokenVerifier({ secret: TEST_JWT_SECRET, issuer: TEST_ISSUER, audience: 'authenticated' });
 const tokenFor = (user: SeededUser) => signToken({ sub: user.id, email: user.email });
@@ -114,7 +115,12 @@ beforeAll(async () => {
   deps = {
     store: createPostgresStore({ query: (sql: string, params?: unknown[]) => db.query(sql, params) }),
     verifyToken: verifier,
-    storage: {},
+    storage: {
+      signDownload: async (input: {bucket: string; objectKey: string; ttlSeconds: number}) => {
+        signedRequests.push(input);
+        return { url: 'https://storage.test/private-export', expiresAt: new Date(Date.now() + input.ttlSeconds * 1000).toISOString(), ttlSeconds: input.ttlSeconds };
+      },
+    },
     repository: {},
   };
 });
@@ -154,11 +160,26 @@ describe('the input schema refuses claims without evidence', () => {
   });
 });
 
+/** Test-only fixture: represent the atomically committed result of an actual worker job. */
+async function seedWorkerExport(id: number, kind: string, checksum: string) {
+  const job = await db.query<{ id: string }>(
+    "insert into dubbing_jobs(workspace_id,project_id,created_by,kind,status,correlation_id) values ($1,$2,$3,'dub','succeeded','test-fixture') returning id",
+    [workspaceId, id, alice.id],
+  );
+  const jobId = job.rows[0].id;
+  await db.query(
+    `insert into exports(workspace_id,project_id,kind,object_key,bytes,sha256,language,status,verification,verified_at)
+     values ($1,$2,$3,$4,10,$5,'hi','verified',$6::jsonb,now())`,
+    [workspaceId, id, kind, `${workspaceId}/${id}/exports/${jobId}-${kind}.mp4`, checksum,
+      JSON.stringify({ passed: true, gates: GATES, worker_job_id: jobId })],
+  );
+}
+
 describe('recording a render', () => {
-  it('stores the artefact with its gates and marks it verified', async () => {
+  it('refuses false verification from the browser and accepts worker-owned evidence', async () => {
     const response = await post(workspaceExportsRoute, videoExport(), tokenFor(alice));
-    expect(response.statusCode).toBe(201);
-    expect(response.json()).toMatchObject({ ok: true, status: 'verified' });
+    expect(response.statusCode).toBe(422);
+    await seedWorkerExport(projectId, 'video', sha('a'));
     const rows = await db.query<{ status: string; verified_at: string | null; language: string }>(
       `select status, verified_at, language from exports where project_id = $1`,
       [projectId],
@@ -212,6 +233,10 @@ describe('completing a project', () => {
   }
 
   async function addExport(id: number, overrides: Record<string, unknown>) {
+    if (overrides.status === undefined || overrides.status === 'verified') {
+      await seedWorkerExport(id, String(overrides.kind ?? 'video'), String(overrides.sha256));
+      return { statusCode: 201 };
+    }
     return post(workspaceExportsRoute, videoExport({ project_id: id, ...overrides }), tokenFor(alice));
   }
 
@@ -273,5 +298,37 @@ describe('completing a project', () => {
       tokenFor(viewer),
     );
     expect(response.statusCode).toBe(403);
+  });
+});
+
+describe('private delivery of rendered exports', () => {
+  it('lists only the requested project, including verification status, and denies nonmembers', async () => {
+    const result = await callRoute(route(workspaceExportsRoute), { token: tokenFor(viewer), query: { project_id: String(projectId) } });
+    expect(result.statusCode).toBe(200);
+    expect(result.json()).toHaveLength(2);
+    expect(result.json()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ status: 'verified', language: 'hi', verified_at: expect.any(String) }),
+      expect.objectContaining({ status: 'failed', verified_at: null }),
+    ]));
+    const foreign = await seedUser(db, 'stranger@example.com', 'Stranger');
+    const denied = await callRoute(route(workspaceExportsRoute), { token: tokenFor(foreign), query: { project_id: String(projectId) } });
+    expect(denied.statusCode).toBe(404);
+  });
+
+  it('signs only an available verified export and caps the link at retention expiry', async () => {
+    const records = await db.query<{id: string; status: string}>('select id, status from exports where project_id = $1', [projectId]);
+    const verified = records.rows.find((r) => r.status === 'verified')!.id;
+    const failed = records.rows.find((r) => r.status === 'failed')!.id;
+    await db.query("update exports set expires_at = now() + interval '90 seconds' where id = $1", [verified]);
+    signedRequests.length = 0;
+    const signed = await post(signedUrlRoute, { export_id: verified, ttl_seconds: 300 }, tokenFor(viewer));
+    expect(signed.statusCode).toBe(200);
+    expect(signed.json().ttl_seconds).toBeLessThanOrEqual(90);
+    expect(signed.json().ttl_seconds).toBeGreaterThanOrEqual(30);
+    expect(signedRequests).toHaveLength(1);
+    expect((await post(signedUrlRoute, { export_id: failed }, tokenFor(viewer))).statusCode).toBe(404);
+    await db.query("update exports set expires_at = now() - interval '1 second' where id = $1", [verified]);
+    expect((await post(signedUrlRoute, { export_id: verified }, tokenFor(viewer))).statusCode).toBe(404);
+    expect(signedRequests).toHaveLength(1);
   });
 });

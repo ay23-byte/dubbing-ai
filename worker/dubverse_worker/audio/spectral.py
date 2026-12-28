@@ -87,11 +87,17 @@ def stft(
         half = n_fft // 2
         x = np.concatenate([np.flip(x[:half]), x, np.flip(x[-half:])])
     frames = max(1, 1 + (x.size - n_fft) // hop) if x.size >= n_fft else 1
-    # `as_strided` would be faster but leaks a writable view of someone else's buffer; correctness first.
+    # Batch frame materialisation to avoid an unbounded index and window matrix.
     padded = np.zeros(max(x.size, (frames - 1) * hop + n_fft), dtype=np.float64)
     padded[: x.size] = x
-    idx = np.arange(n_fft)[None, :] + hop * np.arange(frames)[:, None]
-    return np.fft.rfft(padded[idx] * win[None, :], axis=1)
+    result = np.empty((frames, n_fft // 2 + 1), dtype=np.complex128)
+    offsets = np.arange(n_fft)[None, :]
+    batch = max(1, 262_144 // n_fft)
+    for start in range(0, frames, batch):
+        end = min(start + batch, frames)
+        idx = offsets + hop * np.arange(start, end)[:, None]
+        result[start:end] = np.fft.rfft(padded[idx] * win[None, :], axis=1)
+    return result
 
 
 def istft(
@@ -109,11 +115,14 @@ def istft(
     frames = spec.shape[0]
     out = np.zeros((frames - 1) * hop + n_fft, dtype=np.float64)
     norm = np.zeros_like(out)
-    chunk = np.fft.irfft(spec, n=n_fft, axis=1) * win[None, :]
-    for i in range(frames):
-        start = i * hop
-        out[start : start + n_fft] += chunk[i]
-        norm[start : start + n_fft] += win**2
+    squared = win**2
+    batch = max(1, 262_144 // n_fft)
+    for first in range(0, frames, batch):
+        chunk = np.fft.irfft(spec[first:first + batch], n=n_fft, axis=1) * win[None, :]
+        for i, frame in enumerate(chunk, start=first):
+            start = i * hop
+            out[start : start + n_fft] += frame
+            norm[start : start + n_fft] += squared
     out = out / np.maximum(norm, 1e-9)
     if padded:
         half = n_fft // 2

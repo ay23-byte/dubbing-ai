@@ -6,7 +6,8 @@
  * moves it, so a stalled network shows a stalled bar rather than a fake one.
  */
 import { useCallback, useRef, useState } from 'react';
-import { api, ApiError, type UploadSession } from '../lib/api';
+import { ApiError, type UploadSession } from '../lib/api';
+import { uploadPrivateSource } from '../lib/privateUpload';
 
 const ACCEPTED = ['video/mp4', 'video/webm', 'video/quicktime', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/mp4'];
 const MAX_BYTES = 2 * 1024 * 1024 * 1024;
@@ -14,7 +15,7 @@ const MAX_BYTES = 2 * 1024 * 1024 * 1024;
 export interface UploadDropzoneProps {
   projectId: number | null;
   /** Called after the API accepted the upload; the caller refreshes the project. */
-  onUploaded?: (session: UploadSession) => void;
+  onUploaded?: (session: UploadSession, assetId: string) => void;
   disabled?: boolean;
 }
 
@@ -67,32 +68,14 @@ export default function UploadDropzone({ projectId, onUploaded, disabled }: Uplo
     }
     setPhase('uploading');
     try {
-      const session = await api.createUpload({
-        project_id: projectId,
-        filename: file.name,
-        mime_type: file.type || undefined,
-        bytes: file.size,
-      });
-      // Progress is *bytes the server has acknowledged*, counted from the file as it is read — the
-      // session endpoint records `received_bytes`, so the bar (and the resume point) come from real
-      // acknowledgements rather than a timer.
-      const chunk = Math.max(64 * 1024, Math.ceil(file.size / 16));
-      let acknowledged = 0;
-      for (let offset = 0; offset < file.size; offset += chunk) {
-        await file.slice(offset, Math.min(file.size, offset + chunk)).arrayBuffer();
-        acknowledged = Math.min(file.size, offset + chunk);
-        await api.reportUploadProgress({ session_id: session.id, received_bytes: acknowledged });
-        setProgress(Math.round((acknowledged / file.size) * 90));
-      }
-      await api.completeUpload({ session_id: session.id, bytes: file.size, detected_mime: file.type || undefined });
-      setProgress(100);
+      const result = await uploadPrivateSource(projectId, file, setProgress);
       setPhase('done');
-      onUploaded?.(session);
+      onUploaded?.(result.session, result.asset.id);
     } catch (cause) {
       setFailure(
         cause instanceof ApiError
           ? { code: cause.code, message: cause.message }
-          : { code: 'UPLOAD_FAILED', message: 'Upload failed. Retry — the session resumes where it stopped.' },
+          : { code: 'UPLOAD_FAILED', message: 'Upload failed. Retry to upload the file again.' },
       );
       setPhase('error');
     }

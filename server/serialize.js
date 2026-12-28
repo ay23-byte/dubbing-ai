@@ -108,6 +108,9 @@ export function exportRow(row) {
     bytes: num(row.bytes),
     created_at: iso(row.created_at),
     expires_at: iso(row.expires_at),
+    status: row.status,
+    language: row.language ?? null,
+    verified_at: iso(row.verified_at),
   };
 }
 

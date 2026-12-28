@@ -140,3 +140,12 @@ treated as compromised-by-design and never persisted (it currently is not persis
 
 Security reports: `security@<domain>` (to be configured before launch). Acknowledgement within 72 h;
 no public disclosure before a fix ships. There is currently no bug-bounty programme.
+
+### Private dubbing delivery (migration 0015)
+Verified export state is worker-owned. A browser cannot post a verified export, and signed
+export URLs require a successful worker job in the same workspace and project with a matching
+worker-namespaced object key. Authenticated clients have read-only export table access; storage
+policies allow client writes in the media bucket, not the artefacts bucket. Server-side grants
+remain required for trusted delivery. Legacy rows without successful worker provenance are not
+accepted by the verified-download API. Real hosted storage and deployment configuration must
+still be verified before launch.

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, BadgeCheck, Check, Copy, Download, FileText, Loader2, Mic, Pencil, Settings2, Trash2, XCircle } from 'lucide-react';
 import {
   api,
+  workspaceApi,
   ApiError,
   type Project,
   type Subtitle,
@@ -18,6 +19,7 @@ import TranslationReviewPanel from '../components/TranslationReviewPanel';
 import SubtitleTimeline from '../components/SubtitleTimeline';
 import AudioComparison from '../components/AudioComparison';
 import UploadDropzone from '../components/UploadDropzone';
+import VerifiedExports from '../components/VerifiedExports';
 import { api as studioApi, type TranslationSegment } from '../lib/api';
 
 type Tab = 'transcript' | 'translation' | 'source' | 'timeline' | 'voice' | 'export';
@@ -47,6 +49,9 @@ export default function ProjectDetail() {
   const [segments, setSegments] = useState<TranslationSegment[]>([]);
   const [position, setPosition] = useState(0);
   const [segmentsError, setSegmentsError] = useState('');
+  const [newSourceAsset, setNewSourceAsset] = useState<string | null>(null);
+  const [queueNotice, setQueueNotice] = useState('');
+  const [queueBusy, setQueueBusy] = useState(false);
 
   useEffect(() => {
     if (!id) return undefined;
@@ -272,6 +277,7 @@ export default function ProjectDetail() {
 
         <div className='mt-6 grid gap-5 lg:grid-cols-5'>
           <div className='space-y-5 lg:col-span-3'>
+            <p className='text-xs font-semibold text-slate-400'>Original upload preview — open rendered exports for dubbed media.</p>
             <VideoPlayer src={project.video_url} subtitles={subs} mode={mode} />
 
             <div className='rounded-3xl border border-white/10 bg-[#0c0c1a] p-5 sm:p-6'>
@@ -354,12 +360,22 @@ export default function ProjectDetail() {
                   </div>
                 )}
                 {tab === 'source' && project && (
-                  <UploadDropzone
-                    projectId={project.id}
-                    onUploaded={() => {
-                      api.getProject(project.id).then(setProject).catch(() => undefined);
-                    }}
-                  />
+                  <div className='space-y-3'>
+                    <UploadDropzone projectId={project.id} onUploaded={(_session, assetId) => {
+                      setNewSourceAsset(assetId); setQueueNotice('Source uploaded. Start the dub when ready.');
+                    }} />
+                    {newSourceAsset && <button type='button' disabled={queueBusy} onClick={async () => {
+                      setQueueBusy(true);
+                      try {
+                        await workspaceApi.startPrivateDub(project.id, newSourceAsset);
+                        setQueueNotice('Dubbing job queued.');
+                        setProject(await api.getProject(project.id));
+                        setNewSourceAsset(null);
+                      } catch (cause) { setQueueNotice(cause instanceof Error ? cause.message : 'Could not queue the dub.'); }
+                      finally { setQueueBusy(false); }
+                    }} className='rounded-xl bg-fuchsia-600 p-3 text-sm font-bold text-white'>Start dubbing</button>}
+                    {queueNotice && <p role='status' className='text-sm text-slate-300'>{queueNotice}</p>}
+                  </div>
                 )}
                 {tab === 'transcript' && (
                   <div className='space-y-2.5'>
@@ -525,9 +541,7 @@ export default function ProjectDetail() {
                     <button onClick={() => doExport('vtt')} disabled={subs.length === 0} className='flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left transition hover:border-fuchsia-400/40 disabled:opacity-40'><span className='flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-500'><Download className='h-5 w-5 text-white' /></span><span><span className='block text-sm font-bold text-white'>Captions (.vtt)</span><span className='block text-xs text-slate-400'>HTML5 video and web players</span></span></button>
                     <button onClick={() => doExport('txt')} disabled={subs.length === 0} className='flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left transition hover:border-fuchsia-400/40 disabled:opacity-40'><span className='flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500'><FileText className='h-5 w-5 text-white' /></span><span><span className='block text-sm font-bold text-white'>Transcript (.txt)</span><span className='block text-xs text-slate-400'>Timestamped {meta?.name ?? project.target_language} script</span></span></button>
                     <button onClick={copyTranscript} disabled={subs.length === 0} className='flex w-full items-center justify-center gap-2 rounded-2xl bg-white/10 py-3 text-sm font-bold text-white transition hover:bg-white/15 disabled:opacity-40'>{copied ? <><Check className='h-4 w-4 text-emerald-300' /> Copied!</> : <><Copy className='h-4 w-4' /> Copy full transcript</>}</button>
-                    <div className='rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-relaxed text-slate-400'>
-                      Video files and rendered audio are produced by the pipeline worker. When a render completes, the muxed file is available at the project’s media URL; subtitles exported here are yours to combine with it.
-                    </div>
+                    <VerifiedExports key={project.id} projectId={project.id} />
                   </div>
                 )}
               </div>

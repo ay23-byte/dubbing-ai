@@ -144,8 +144,15 @@ def _channel_energies(x: np.ndarray, sample_rate: int, block: int, hop: int) -> 
         if weighted.size < block:
             return np.array([], dtype=np.float64)
         count = 1 + (weighted.size - block) // hop
-        idx = np.arange(block)[None, :] + hop * np.arange(count)[:, None]
-        energy = np.mean(np.square(weighted[idx]), axis=1)
+        # Same block grid and exact sum as before, but only a bounded batch of
+        # overlapping blocks is materialised at once (3-second LRA blocks are large).
+        energy = np.empty(count, dtype=np.float64)
+        offsets = np.arange(block)[None, :]
+        batch = max(1, 262_144 // block)
+        for first in range(0, count, batch):
+            end = min(first + batch, count)
+            idx = offsets + hop * np.arange(first, end)[:, None]
+            energy[first:end] = np.mean(np.square(weighted[idx]), axis=1)
         total = energy if total is None else total + energy
     return np.array([], dtype=np.float64) if total is None else total
 

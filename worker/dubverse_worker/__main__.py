@@ -63,12 +63,14 @@ def build_runtime(env=None):
             raise
 
     def asr_probe() -> str:
+        from .asr.diarization import probe_diarizer
         from .asr.registry import asr_capability
 
         capability = asr_capability(config)
         if not capability.available:
             raise WorkerError(capability.reason)
-        return f"{capability.provider} ({capability.engine}) — {capability.languages}"
+        diarizer = probe_diarizer()
+        return f"{capability.provider} ({capability.engine}) — {capability.languages}; diarization={diarizer}"
 
     def mt_probe() -> str:
         """Translation availability, from the capability registry rather than from configuration alone."""
@@ -277,6 +279,8 @@ def main(argv: list[str] | None = None) -> int:
     app = create_app(readiness, metrics_provider=metrics_provider)
     loop = None
     if config.run_loop and queue is not None:
+        from .orchestrator.delivery import VerifiedDubRunner
+
         loop = WorkerLoop(
             config=config,
             queue=queue,
@@ -287,6 +291,7 @@ def main(argv: list[str] | None = None) -> int:
             can_dub=can_dub,
             translate_factory=translate_factory,
             synthesize_factory=synthesize_factory,
+            dub_factory=lambda: VerifiedDubRunner(config),
         )
         loop.install_signal_handlers()
         thread = threading.Thread(target=loop.run_forever, name="dubverse-job-loop", daemon=True)

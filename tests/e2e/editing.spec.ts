@@ -102,3 +102,15 @@ test('upload validates the file before sending anything', async ({ page, request
   });
   await expect(page.getByTestId('dropzone')).toHaveAttribute('data-state', /idle|validating/);
 });
+
+test('export tab does not substitute the source video for missing rendered output', async ({ page, request }) => {
+  const account = await seededAccount(request);
+  await seed(request);
+  await signIn(page, account);
+  await page.goto(`/studio/${SEEDED_PROJECT}`);
+  await page.getByRole('button', { name: /^export$/i }).click();
+  const exports = page.getByRole('region', { name: 'Rendered exports' });
+  await expect(exports.getByText(/no available verified rendered files/i)).toBeVisible();
+  await expect(exports.getByRole('link', { name: /open verified file/i })).toHaveCount(0);
+  await expect(exports.locator('video')).toHaveCount(0);
+});

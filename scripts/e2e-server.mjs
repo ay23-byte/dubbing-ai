@@ -23,6 +23,7 @@ import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { migrate } from './db-migrate.mjs';
+import { dubJobsRoute } from '../server/handlers/dub-jobs.js';
 import { createPostgresStore } from '../server/store-postgres.js';
 import { createFakeRepository } from '../tests/fakes/repository.js';
 import { makeRoute } from '../server/kernel.js';
@@ -268,12 +269,14 @@ const ROUTES = [
   ['/api/wallet', walletRoute, {}],
   ['/api/purchases', purchasesRoute, {}],
   ['/api/workspace/projects', workspaceProjectsRoute, {}],
+  ['/api/workspace/jobs', dubJobsRoute, {}],
   ['/api/workspace/project', workspaceProjectRoute, {}],
   ['/api/workspace/subtitles', workspaceSubtitlesRoute, {}],
   ['/api/workspace/exports', workspaceExportsRoute, {}],
   ['/api/workspace/project-complete', projectCompleteRoute, {}],
   ['/api/workspace/media', mediaRoute, {}],
   ['/api/workspace/media/signed-url', signedUrlRoute, {}],
+  ['/api/media/signed-url', signedUrlRoute, {}],
   ['/api/workspace/transcript', transcriptRoute, {}],
   ['/api/workspace/transcript/regenerate', transcriptRegenerateRoute, {}],
   ['/api/workspace/translations', translationRoute, {}],

@@ -69,7 +69,10 @@ def validate(context: StageContext) -> dict:
     from ..media.probe import probe_media
 
     source = Path(context.output("upload")["source_path"])
+    from ..media.limits import check_limits
+
     probe = probe_media(source)
+    check_limits(probe, size_bytes=source.stat().st_size)
     if getattr(probe, "duration_seconds", 0) <= 0:
         raise StageFailed("validate", "the source media has no duration", code="UNREADABLE_MEDIA", retryable=False)
     has_audio = bool(getattr(probe, "audio_codec", None)) or bool(getattr(probe, "has_audio", False))
@@ -172,10 +175,18 @@ def asr(context: StageContext) -> dict:
 
 
 def diarize(context: StageContext) -> dict:
-    adapter = _adapter(context, "diarize")
-    audio = context.output("extract")["audio_path"]
-    speakers = adapter.diarize(audio, segments=context.output("asr").get("segments", []))
-    return {"speakers": speakers}
+    # SpeechRecognitionAdapter performs speaker attribution during recognition. Reuse those
+    # labels rather than calling an adapter that AdapterSet does not provide.
+    rows = context.output("asr").get("segments", [])
+    if not rows:
+        raise StageFailed("diarize", "no recognised segments", code="NO_TRANSCRIPT")
+    labels = sorted({str(row["speaker"]) for row in rows if row.get("speaker")})
+    return {
+        "speakers": labels,
+        "segments": [{"index": row["index"], "speaker": row.get("speaker")} for row in rows],
+        "method": "asr_attribution",
+        "unattributed_segments": sum(not row.get("speaker") for row in rows),
+    }
 
 
 def translate(context: StageContext) -> dict:
@@ -240,10 +251,10 @@ def translate(context: StageContext) -> dict:
 
     outcome = getattr(adapter, "last_outcome", None)
     quality = outcome.as_dict() if outcome is not None and hasattr(outcome, "as_dict") else None
-    if not any(item["translated_text"].strip() for item in output):
+    if not all(item["translated_text"].strip() for item in output):
         raise StageFailed(
             "translate",
-            "the translation provider returned no text for any segment",
+            "the translation provider did not return text for every segment",
             code="EMPTY_TRANSLATION",
             retryable=True,
         )
@@ -399,6 +410,7 @@ def synthesize(context: StageContext) -> dict:
                 "path": str(destination),
                 "voice": segment_voice,
                 "speaker": speaker or None,
+                "spoken_as": getattr(adapter, "last", {}).get("spoken_as") or target,
                 "slot_ms": slot_ms,
                 "rate": (refit or {}).get("rate") or opening_rate,
                 "refit": refit,
@@ -525,8 +537,12 @@ def align(context: StageContext) -> dict:
 
 def mix(context: StageContext) -> dict:
     """Build the dubbed track: place takes, duck the original, master to the delivery profile."""
+    import os
+
     from ..audio import master as mastering
+    from ..audio import separate as separation_engine
     from ..audio.spectral import as_mono, resample
+    from ..audio.stretch import fit_to_duration
     from ..media.extract import write_wav
 
     placements = list(context.output("align").get("placements", []))
@@ -539,10 +555,30 @@ def mix(context: StageContext) -> dict:
 
     dialogue = np.zeros(original.size, dtype=np.float64)
     for placement in placements:
+        context.check_control()
         clip, clip_rate = _clip_samples(Path(str(placement["path"])))
         clip = as_mono(clip)
         if clip_rate != sample_rate:
             clip = resample(clip, clip_rate, sample_rate)
+        # The alignment plan is a contract, not just a start timestamp. Apply
+        # its bounded stretch before mixing, and refuse to cut off speech that
+        # cannot fit instead of silently shipping missing words.
+        if "end_ms" in placement:
+            slot = int(round((float(placement["end_ms"]) - float(placement["start_ms"])) * sample_rate / 1000.0))
+            if slot <= 0:
+                raise StageFailed("mix", "invalid aligned speech slot", code="ALIGNMENT_INVALID", retryable=False)
+            if clip.size > slot:
+                fitted = fit_to_duration(clip, sample_rate, slot)
+                if fitted.bounded:
+                    raise StageFailed(
+                        "mix", f"segment {placement.get('segment_id')} needs a shorter translation",
+                        code="ALIGNMENT_REGENERATION_REQUIRED", retryable=False,
+                    )
+                clip = fitted.samples
+                # fit_to_duration can accept a sub-tolerance overrun without
+                # processing it. Do not silently trim a syllable in that case.
+                if clip.size > slot:
+                    clip = fit_to_duration(clip, sample_rate, slot, tolerance_ratio=0.0).samples
         # Phase 15.16: a take cut into the bed at full amplitude is a step discontinuity, and a step is a click.
         # A 5 ms raised-cosine ramp at each end removes it without touching a syllable.
         clip = _fade_edges(clip, sample_rate)
@@ -551,10 +587,19 @@ def mix(context: StageContext) -> dict:
         if end > start:
             dialogue[start:end] += clip[: end - start]
 
+    # Operator-selected separation, never a customer-supplied program/path.
+    # Keep the deployed legacy ducking mode only when no separator is configured.
+    separator = (os.environ.get("SEPARATION_PROVIDER") or "passthrough").strip()
+    try:
+        separation = separation_engine.separate(
+            original, sample_rate, separation_engine.SeparationOptions(provider=separator)
+        )
+    except ValueError as error:
+        raise StageUnavailable("mix", str(error), needs=["separation"]) from error
     options = mastering.MixOptions(original_mode="duck")
     mixed = mastering.mix(
         dialogue,
-        original,
+        separation.background,
         sample_rate,
         options,
         duration_samples=original.size,
@@ -622,7 +667,7 @@ def mix(context: StageContext) -> dict:
         watermark_report = None
     from ..audio.cleanup import detect_clicks
 
-    delivered = detect_clicks(mastered, sample_rate)
+    delivered = detect_clicks(mastered, delivery_rate)
     seconds = original.size / sample_rate if sample_rate else 0.0
     return {
         "mastered_path": str(destination),
@@ -639,6 +684,7 @@ def mix(context: StageContext) -> dict:
         "true_peak_dbtp": report["measured"]["true_peak_dbtp"],
         "within_profile": report["within_profile"],
         "mix": mixed["stats"],
+        "separation": separation.as_dict(),
         "master": report,
     }
 
@@ -727,8 +773,27 @@ def verify(context: StageContext) -> dict:
             "independent verification failed: " + json.dumps(problems, default=str)[:800],
             code="VERIFY_FAILED",
         )
+    from ..qa import production_asr
+
+    lexical = {"executed": False, "reason": "second-pass ASR not configured"}
+    if production_asr.required():
+        try:
+            engine = production_asr.provider()
+        except ValueError as error:
+            raise StageUnavailable("verify", str(error), needs=["qa_asr"]) from error
+        lexical = production_asr.verify_clips(
+            context.output("translate").get("segments", []),
+            context.output("synthesize").get("clips", []),
+            str(context.payload.get("target_language") or "en"),
+            engine,
+            checkpoint=context.check_control,
+        )
+        if not lexical["passed"]:
+            failures = [record["index"] for record in lexical["segments"] if not record["passed"]]
+            raise StageFailed("verify", f"second-pass ASR failed clips {failures}", code="LEXICAL_VERIFY_FAILED")
     return {
         "passed": True,
+        "lexical": lexical,
         "gates": {name: gate["passed"] for name, gate in result["gates"].items()},
         "probe": result["probe"],
         "reader": result["probe"].get("reader"),

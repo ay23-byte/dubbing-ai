@@ -17,6 +17,7 @@ missing object is reported as `StorageNotFound` so callers can distinguish "alre
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 
@@ -71,6 +72,20 @@ class LocalStorageBackend:
             return path.read_bytes()
         except FileNotFoundError as error:
             raise StorageNotFound(f"{bucket}/{object_key} not found") from error
+
+    def download_to(self, *, bucket: str, object_key: str, destination: Path, max_bytes: int) -> None:
+        source = self._path(bucket, object_key)
+        if not source.is_file():
+            raise StorageNotFound(f"{bucket}/{object_key} not found")
+        if source.stat().st_size > max_bytes:
+            raise StorageError("stored object exceeds transfer limit")
+        shutil.copyfile(source, destination)
+
+    def upload_from(self, *, bucket: str, object_key: str, source: Path) -> str:
+        target = self._path(bucket, object_key)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        return object_key
 
     def delete(self, *, bucket: str, object_key: str) -> None:
         path = self._path(bucket, object_key)
@@ -132,6 +147,39 @@ class SupabaseStorageBackend:
         if response.status_code >= 300:
             raise StorageError(f"download failed ({response.status_code}): {response.text[:200]}")
         return response.content
+
+    def download_to(self, *, bucket: str, object_key: str, destination: Path, max_bytes: int) -> None:
+        with self._http().stream("GET", self._object_url(bucket, object_key), headers=self._headers()) as response:
+            if response.status_code == 404:
+                raise StorageNotFound(f"{bucket}/{object_key} not found")
+            if response.status_code >= 300:
+                raise StorageError(f"download failed ({response.status_code})")
+            total = 0
+            try:
+                with destination.open("wb") as output:
+                    for block in response.iter_bytes(chunk_size=1 << 20):
+                        total += len(block)
+                        if total > max_bytes:
+                            raise StorageError("stored object exceeds transfer limit")
+                        output.write(block)
+            except Exception:
+                destination.unlink(missing_ok=True)
+                raise
+
+    def upload_from(self, *, bucket: str, object_key: str, source: Path) -> str:
+        import mimetypes
+
+        with source.open("rb") as data:
+            response = self._http().post(
+                self._object_url(bucket, object_key),
+                headers={**self._headers(), "Content-Type": mimetypes.guess_type(source.name)[0]
+                         or "application/octet-stream", "x-upsert": "true",
+                         "Content-Length": str(source.stat().st_size)},
+                content=data,
+            )
+        if response.status_code >= 300:
+            raise StorageError(f"upload failed ({response.status_code})")
+        return object_key
 
     def delete(self, *, bucket: str, object_key: str) -> None:
         response = self._http().delete(self._object_url(bucket, object_key), headers=self._headers())

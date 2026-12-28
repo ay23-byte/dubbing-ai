@@ -168,6 +168,21 @@ describe('artefacts and files', () => {
     expect(exportsA[0].object_key).toContain(workspaceA.id);
   });
 
+  it('prevents an authenticated editor from rewriting exports or their artefact bytes', async () => {
+    await asUser(db, dave.id);
+    try {
+      await expect(db.query("update exports set status='verified' where project_id=$1", [projectA])).rejects.toThrow(/permission denied/);
+      await expect(db.query("insert into storage.objects(bucket_id,name) values ('artefacts',$1)", [
+        `${workspaceA.id}/${projectA}/exports/forged.mp4`,
+      ])).rejects.toThrow(/row-level security/);
+      expect((await db.query("update storage.objects set name=$1 where bucket_id='artefacts' returning id", [
+        `${workspaceA.id}/${projectA}/exports/forged.mp4`,
+      ])).rows).toHaveLength(0);
+    } finally {
+      await asServer(db);
+    }
+  });
+
   it('does not let a member of workspace A see workspace B’s storage objects', async () => {
     const asAlice = await rowsAs<{ name: string }>(alice, 'select name from storage.objects order by name');
     expect(asAlice.map((row) => row.name)).toEqual([
