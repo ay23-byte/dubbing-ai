@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-
 from dubverse_worker.audio import master as mastering
 from dubverse_worker.audio import watermark as marking
 
