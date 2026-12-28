@@ -954,8 +954,8 @@ def _run_acceptance_probe(probe: dict, out: Path) -> dict:
         work_root=work_root,
         condition=probe.get("condition"),
     )
-    evaluate(result, thresholds)
-    evaluate_duration(result, thresholds)
+    evaluate(result, case_thresholds(thresholds))
+    evaluate_duration(result, case_thresholds(thresholds))
     case_file = persist(result, work_root / f"{result.case_id}.json")
     verdicts = {name: entry.get("verdict") for name, entry in result.metrics.get("verdicts", {}).items()}
     failures = sorted(name for name, verdict in verdicts.items() if verdict == "FAIL")
