@@ -1,6 +1,6 @@
 # Phase 15 — professional-quality dubbing: what changed, what is measured, what is not
 
-**Version** `0.14.0-rc.1` → this phase · **Branch** `arena/501947aa-dubbing-ai` · **Evidence run**
+Candidate: **`v0.15.0-rc.1`** · Branch `arena/501947aa-dubbing-ai` · **Evidence run**
 `p15-final-en` (en-US, 30 s, three conditions) plus `p15-smoke-20` (ja) and the per-commit runs
 `p15-smoke-1 … 19` under `/tmp/p15/acceptance/`.
 
