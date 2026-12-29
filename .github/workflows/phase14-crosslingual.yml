@@ -5,7 +5,7 @@
 # stages inside the production image, with ASR, translation and synthesis all executing on real audio, and the
 # resulting MP4s, subtitles and metrics published as artefacts.
 #
-#   mt-models      convert the six OPUS-MT directions to CTranslate2 int8 with the provisioning closure, pin each
+#   mt-models      convert the six local NMT directions to CTranslate2 int8 with the provisioning closure, pin each
 #                  file's SHA-256 into PROVENANCE.json, verify the pins, and publish the checkpoints as an
 #                  artefact. Conversion needs torch; serving does not, which is why the weights are mounted into
 #                  the image rather than baked.
@@ -75,7 +75,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/mt
-          key: phase14-opus-mt-int8-v1
+          key: phase14-mixed-nmt-int8-v2
 
       - name: Install the conversion closure
         working-directory: worker
@@ -153,7 +153,7 @@ jobs:
           " "$RUNNER_TEMP/mt-summary.json"
           cp "$RUNNER_TEMP/mt-summary.json" "$RUNNER_TEMP/mt/PROVENANCE-ALL.json"
           {
-            echo '### OPUS-MT checkpoints'
+            echo '### Local NMT checkpoints'
             echo '```json'
             "$RUNNER_TEMP/convert/bin/python" -c "
           import json, pathlib, sys
@@ -204,6 +204,7 @@ jobs:
           set -o pipefail
           docker build --progress=plain -f worker/Dockerfile --target cpu \
             --build-arg FETCH_MODELS=1 \
+            --build-arg WHISPER_MODEL=small \
             --build-arg INSTALL_MT=1 \
             -t dubverse-worker:cpu-phase14 . 2>&1 | tee "$RUNNER_TEMP/build-cpu.log"
 
@@ -254,12 +255,12 @@ jobs:
             --entrypoint python dubverse-worker:cpu-phase14 \
             -m dubverse_worker.mt.probe --pair en-hi --root /models/mt --notices \
             2>&1 | tee "$RUNNER_TEMP/probe.log"
-          # en-ja is a language-*group* checkpoint ("en-jap"): try the target tokens that group models expect.
+          # en-ja uses M2M100 with an explicit Japanese target tag.
           docker run --rm -v "$RUNNER_TEMP/mt:/models/mt:ro" \
             -e MT_NMT_MODEL_DIR=/models/mt \
             --entrypoint python dubverse-worker:cpu-phase14 \
             -m dubverse_worker.mt.probe --pair en-ja --root /models/mt --notices \
-              --prefixes "none,>>jpn<<,>>jap<<" --text "Your order 48213 was shipped on 12 March." \
+              --text "Your order 48213 was shipped on 12 March." \
             2>&1 | tee -a "$RUNNER_TEMP/probe.log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then

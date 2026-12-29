@@ -261,3 +261,17 @@ residual-risk entry names the exception, its owner, and its expiry. Launch-readi
 2. TST-001…TST-006 and all DUB-* in `VERIFIED`.
 3. `docs/SECURITY.md` §8 matrix executed.
 4. One full production-like E2E dub, reviewed by a human, with measured quality metrics attached.
+
+
+### Model integration follow-up acceptance
+
+- Corrupted model files must block readiness and job claims.
+- Configured provider names alone must not imply full pipeline availability.
+- Required second-pass recognition must refuse missing or unpinned local weights and the primary checkpoint.
+- Missing speech or a hard lexical failure must prevent export when the gate is enabled.
+- Live acceptance must render and independently inspect multilingual outputs with actual weights; unit tests
+  cannot satisfy that requirement.
+
+Model provisioning and mixing follow-up: independently provision the two Whisper checkpoints and
+OPUS-MT pairs; run the offline check; prove the configured separator contributes the actual bed; refuse
+speech that cannot fit the aligned slot without violating the bounded stretch policy.

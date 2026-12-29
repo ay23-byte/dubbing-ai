@@ -10,6 +10,39 @@ number that was measured is written as a number. Where something is unverified, 
 
 ---
 
+## Unreleased — PR #19 CI and timing fixes
+
+- Screen optional Hindi time expressions alongside neural paraphrases for audio overruns. Preserve
+  dates, identifiers and verb tense, and measure each shortlisted take against the original limits.
+
+- Compare multilingual calendar dates by month and day instead of rejecting an added numeric month.
+  Preserve exact remaining numeric identifiers. Japanese labelled IDs are spoken digit by digit,
+  and short scheduled-delivery phrasing is considered by the same semantic screen.
+- Recover genuinely silent internal padding (peak below -48 dBFS; retain at least 120 ms)
+  before retranslation and for candidate takes. No phoneme clipping or timing-limit change.
+
+- Fix the measured-overrun dead end: generate bounded local neural alternatives, screen numeric facts,
+  names, glossary and same-model round-trip agreement, and render real candidate WAVs. Keep the same
+  maximum synthesis rate and alignment stretch. Refuse unresolved timing failures as before.
+- Checkpoint the selected spoken translation with synthesis; alignment, subtitles, independent lexical
+  verification, delivery and Phase 14 evidence all use the selected cues after a retry or resume.
+  Same-model reverse translation is not an independent semantic quality approval.
+
+- Match PostgreSQL credit function signatures explicitly for reserve and settle calls, including atomic delivery.
+- Use the real seeded project title in browser lifecycle and screenshot assertions.
+- Share measured silence budgets between synthesis and alignment, preserve segment IDs, and record the selected
+  take's actual rate. Use bounded per-voice re-synthesis and sample-accurate placements; refuse speech overruns.
+- Supply the source end token required by converted Marian models, respecting native CTranslate2 automatic EOS.
+  Keep per-line translation and timing evidence when the cross-language run fails.
+- Preserve canonical Hindi speech while generating romanized subtitles, select native Hindi voices, and test the
+  larger Whisper small checkpoint for cross-language acceptance.
+- Merge comma-delimited ASR fragments across a measured short pause, retaining the source timestamps.
+- Replace Hindi/Japanese Marian weights with pinned MIT M2M100 int8 weights and explicit language tags;
+  retain the Spanish Marian models. Invalidate the old model cache and record model-specific attribution.
+  Live model quality and duration acceptance are pending the new CI run.
+- Add focused timing and input-token regression tests. Full PostgreSQL, browser and live multilingual acceptance
+  remain CI gates.
+
 ## [v0.18.0-rc.1] — 2026-12-26 — the release audit that decided not to call it a release
 
 Phase 18 audited all eighteen phases against the repository rather than against the phase reports, and published

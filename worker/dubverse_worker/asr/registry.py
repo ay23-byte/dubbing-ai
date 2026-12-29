@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 from ..config import WorkerConfig
 from ..errors import ProviderNotConfigured
@@ -70,6 +71,15 @@ def create_asr_provider(config: WorkerConfig, *, env: dict | None = None):
             device=source.get("FASTER_WHISPER_DEVICE") or "cpu",
             compute_type=source.get("FASTER_WHISPER_COMPUTE_TYPE") or "int8",
         )
+        if source.get("ASR_REQUIRE_PINNED", "").lower() in {"true", "1", "yes"}:
+            from ..models import verify_whisper_pins
+
+            if not provider.model_path:
+                raise ProviderNotConfigured("asr", "pinned production ASR requires FASTER_WHISPER_MODEL_PATH")
+            try:
+                verify_whisper_pins(Path(provider.model_path), provider.model_size)
+            except ValueError as error:
+                raise ProviderNotConfigured("asr", str(error)) from error
         ok, reason = provider.available()
         if not ok:
             raise ProviderNotConfigured("asr", f"faster-whisper is not usable: {reason}")

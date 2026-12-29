@@ -1,4 +1,4 @@
-"""Provision the local MT checkpoints: OPUS-MT weights converted to CTranslate2, pinned by digest.
+"""Provision the local MT checkpoints: OPUS-MT and M2M100 weights converted to CTranslate2, pinned by digest.
 
 This is the Phase 13 pattern applied to translation. Nothing is fetched at request time, and nothing is
 fetched at container start: `--convert` runs once (in CI, or by an operator with a mirror), writes the
@@ -14,7 +14,7 @@ access to the Hugging Face hub; *inference* needs only `ctranslate2` and `senten
 runtime image already has. That split is deliberate — a 400 MB torch wheel has no business in the serving
 image just to translate six directions of 77 M parameters.
 
-Licences: the OPUS-MT weights are CC-BY-4.0 (attribution required, commercial use allowed). NLLB-200 is
+Licences: OPUS-MT is CC-BY-4.0 (attribution required), M2M100 is MIT. Both allow commercial use. NLLB-200 is
 refused by name elsewhere (`registry.FORBIDDEN_PROVIDERS`) because its weights are CC-BY-NC.
 """
 
@@ -24,25 +24,30 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-#: Hub ids to convert. `en-ja` is spelled `en-jap` upstream — the exception that proves the rule that a
-#: model id must never be guessed from a language pair.
+# The old English/Japanese Biblical domain checkpoint and Hindi Marian checkpoints
+# produced incorrect and excessively long translations on the real support fixture.
+M2M100 = "facebook/m2m100_418M"
+M2M100_REVISION = "60cfef5171247d16728960bfef85080c6672e7f7"
+M2M100_ATTRIBUTION = "M2M100 (Meta), MIT — https://huggingface.co/facebook/m2m100_418M"
+# Spanish retains the independently exercised OPUS-MT checkpoints.
 PAIRS: dict[str, str] = {
-    "en-hi": "Helsinki-NLP/opus-mt-en-hi",
-    "hi-en": "Helsinki-NLP/opus-mt-hi-en",
+    "en-hi": M2M100,
+    "hi-en": M2M100,
     "en-es": "Helsinki-NLP/opus-mt-en-es",
     "es-en": "Helsinki-NLP/opus-mt-es-en",
-    "en-ja": "Helsinki-NLP/opus-mt-en-jap",
-    "ja-en": "Helsinki-NLP/opus-mt-ja-en",
+    "en-ja": M2M100,
+    "ja-en": M2M100,
 }
 
 #: Files that must exist in a converted checkpoint for `LocalNmtProvider` to load it.
 REQUIRED_FILES = ("model.bin", "config.json")
-TOKENIZER_FILES = ("source.spm", "target.spm", "sentencepiece.model")
+TOKENIZER_FILES = ("source.spm", "target.spm", "sentencepiece.model", "sentencepiece.bpe.model")
 PROVENANCE = "PROVENANCE.json"
 LICENCE = "CC-BY-4.0"
 ATTRIBUTION = (
@@ -182,9 +187,16 @@ def convert(pair: str, root: Path, *, quantization: str = "int8", revision: str 
     target = folder / "model"
     folder.mkdir(parents=True, exist_ok=True)
     if (target / "model.bin").exists():
-        return {"pair": pair, "status": "present", "directory": str(target)}
+        record_file = folder / PROVENANCE
+        if record_file.is_file():
+            record = json.loads(record_file.read_text(encoding="utf-8"))
+            if record.get("hub_id") == hub_id and inspect_pair(root, pair).usable:
+                return {"pair": pair, "status": "present", "directory": str(target)}
+        raise SystemExit(
+            f"{pair}: existing checkpoint is stale or unverified; provision into a fresh MT_NMT_MODEL_DIR"
+        )
 
-    resolved_revision = revision
+    resolved_revision = revision or (M2M100_REVISION if hub_id == M2M100 else None)
     if resolved_revision is None:
         try:
             from huggingface_hub import HfApi
@@ -193,12 +205,34 @@ def convert(pair: str, root: Path, *, quantization: str = "int8", revision: str 
         except Exception:  # pragma: no cover - metadata is nice to have, not required
             resolved_revision = None
 
+    # Reuse one verified conversion across the four M2M100 directions. Hard links
+    # avoid additional local disk usage; the artifact remains ordinary portable files.
+    if hub_id == M2M100:
+        for other, other_hub in PAIRS.items():
+            if other == pair or other_hub != hub_id:
+                continue
+            record_file = root / other / PROVENANCE
+            if not record_file.is_file():
+                continue
+            record = json.loads(record_file.read_text(encoding="utf-8"))
+            if (
+                record.get("hub_id") == hub_id
+                and record.get("revision") == resolved_revision
+                and record.get("quantization") == quantization
+                and inspect_pair(root, other).usable
+            ):
+                shutil.copytree(root / other / "model", target, copy_function=os.link)
+                return {"pair": pair, "status": "converted", "directory": str(target), "revision": resolved_revision}
+
     # `copy_files` is a constructor argument: it names the tokenizer assets the Marian runtime needs and
     # pulls them out of the hub snapshot beside `model.bin`, so inference never needs transformers.
     converter = TransformersConverter(
         hub_id,
         revision=resolved_revision,
-        copy_files=["source.spm", "target.spm", "vocab.json"],
+        copy_files=(
+            ["sentencepiece.bpe.model", "vocab.json"]
+            if hub_id == M2M100 else ["source.spm", "target.spm", "vocab.json"]
+        ),
     )
     converter.convert(str(target), quantization=quantization, force=True)
     return {"pair": pair, "status": "converted", "directory": str(target), "revision": resolved_revision}
@@ -224,12 +258,13 @@ def pin(pair: str, root: Path, *, hub_id: str | None = None, revision: str | Non
         ct2_version = ctranslate2.__version__
     except Exception:  # pragma: no cover
         ct2_version = "unknown"
+    actual_hub = hub_id or PAIRS.get(pair, "")
     record = {
         "pair": pair,
-        "hub_id": hub_id or PAIRS.get(pair, ""),
+        "hub_id": actual_hub,
         "revision": revision,
-        "licence": LICENCE,
-        "attribution": ATTRIBUTION,
+        "licence": "MIT" if actual_hub == M2M100 else LICENCE,
+        "attribution": M2M100_ATTRIBUTION if actual_hub == M2M100 else ATTRIBUTION,
         "quantization": "int8",
         "generated_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
         "tool": f"ctranslate2 {ct2_version} (TransformersConverter)",
@@ -248,13 +283,13 @@ def report(root: Path, pairs: list[str]) -> dict[str, object]:
         "pairs": [state.as_dict() for state in states],
         "usable": [state.pair for state in states if state.usable],
         "unusable": [state.pair for state in states if not state.usable],
-        "licence": LICENCE,
-        "attribution": ATTRIBUTION,
+        "licence": "CC-BY-4.0 / MIT",
+        "attribution": f"{ATTRIBUTION}; {M2M100_ATTRIBUTION}",
     }
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Provision OPUS-MT checkpoints for CTranslate2")
+    parser = argparse.ArgumentParser(description="Provision local NMT checkpoints for CTranslate2")
     parser.add_argument("--root", default=os.environ.get("MT_NMT_MODEL_DIR") or "/models/mt")
     parser.add_argument("--pairs", default="", help="comma-separated, e.g. en-hi,hi-en (default: all known)")
     group = parser.add_mutually_exclusive_group(required=True)

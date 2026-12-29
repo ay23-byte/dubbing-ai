@@ -10,6 +10,7 @@
  *     cannot be processed must never appear to be processing (rule R3).
  */
 import { z } from 'zod';
+import { requireProjectAccess } from '../tenancy.js';
 import { arrayOf, okSchema, projectSchema } from '../contracts.js';
 import { conflict, HttpError, notConfigured, notFound, unprocessable } from '../http.js';
 import {
@@ -56,6 +57,34 @@ export const projectsRoute = {
 
     if (req.method === 'GET') {
       const { id, status } = parseProjectListQuery(ctx.query);
+      // The current schema is workspace-owned; the legacy repository filters a column that
+      // does not exist in a clean migration. Keep the response compatible with the studio.
+      const store = ctx.deps?.store;
+      if (store) {
+        const present = (row, sourceUrl = '') => ({
+          ...row, id: Number(row.id), status: row.status, progress: Number(row.progress ?? 0),
+          duration_seconds: Number(row.duration_seconds ?? 0), credits_used: Number(row.credits_used ?? 0),
+          video_url: sourceUrl, thumbnail_url: '', user_email: ownerEmail,
+          stage: row.stage ?? '', voice_id: row.voice_id ?? null,
+          created_at: new Date(row.created_at).toISOString(),
+        });
+        if (id !== null) {
+          const { project } = await requireProjectAccess(store, ctx.user.id, id, 'viewer');
+          const row = await store.getProject(ctx.user.id, id);
+          const media = await store.listMedia(ctx.user.id, project.workspace_id);
+          const source = media.find((item) => Number(item.project_id) === Number(id) && item.kind === 'source');
+          let url = '';
+          if (source && ctx.deps.storage?.signDownload) {
+            try {
+              url = (await ctx.deps.storage.signDownload({ bucket: source.bucket, objectKey: source.object_key, ttlSeconds: 300 })).url;
+            } catch { /* Storage failure does not fabricate a preview. */ }
+          }
+          return { body: present(row, url), headers: { 'Cache-Control': 'no-store' } };
+        }
+        const workspaces = await store.listWorkspaces(ctx.user.id);
+        const rows = (await Promise.all(workspaces.map((workspace) => store.listProjects(ctx.user.id, workspace.id)))).flat();
+        return { body: rows.filter((row) => !status || row.status === status).map((row) => present(row)) };
+      }
       if (id !== null) {
         const project = await repo.getProject(id, ownerEmail);
         if (!project) throw notFound('Project not found');
@@ -65,6 +94,7 @@ export const projectsRoute = {
     }
 
     if (req.method === 'POST') {
+      if (ctx.deps?.store) throw unprocessable('Create a workspace project and upload a private source file instead of supplying a URL.');
       if (!config.pipelineConfigured) throw pipelineNotConfiguredError();
       rejectServerOwnedFields(ctx.body);
       assertOnlyKeys(ctx.body, CLIENT_CREATE_KEYS);
@@ -142,6 +172,11 @@ export const projectsRoute = {
 
     // DELETE
     const id = parseId(ctx.query.id ?? ctx.body?.id);
+    if (ctx.deps?.store) {
+      await requireProjectAccess(ctx.deps.store, ctx.user.id, id, 'editor');
+      await ctx.deps.store.deleteProject(ctx.user.id, id, ctx.requestId);
+      return { body: { ok: true } };
+    }
     const deleted = await repo.deleteProject(id, ownerEmail);
     if (!deleted) throw notFound('Project not found');
     return { status: 200, body: { ok: true } };

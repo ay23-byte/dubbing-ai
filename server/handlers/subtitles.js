@@ -7,6 +7,7 @@
  * refused; the owner may still correct the text or timing of existing cues.
  */
 import { z } from 'zod';
+import { requireProjectAccess } from '../tenancy.js';
 import { arrayOf, okSchema, subtitleSchema } from '../contracts.js';
 import { HttpError, notConfigured, notFound, unprocessable } from '../http.js';
 import { parse, parseId, subtitleUpdateSchema } from '../validation.js';
@@ -23,6 +24,12 @@ export const subtitlesRoute = {
 
     if (req.method === 'GET') {
       const projectId = parseId(ctx.query.project_id, 'project_id');
+      if (ctx.deps?.store) {
+        await requireProjectAccess(ctx.deps.store, ctx.user.id, projectId, 'viewer');
+        const rows = await ctx.deps.store.listSubtitles(ctx.user.id, projectId);
+        return { body: rows.map((row) => ({ ...row, id: Number(row.id), project_id: projectId,
+          start_time: Number(row.start_ms) / 1000, end_time: Number(row.end_ms) / 1000 })) };
+      }
       const subtitles = await repo.listProjectSubtitles(projectId, ownerEmail);
       if (subtitles === null) throw notFound('Project not found');
       return { body: subtitles };

@@ -76,7 +76,10 @@ export const mediaSchema = z.object({
 export const exportSchema = z.object({
   id: z.string().uuid(),
   project_id: z.number(),
-  kind: z.enum(['video', 'audio', 'srt', 'vtt', 'transcript']),
+  kind: z.enum(['video', 'audio', 'srt', 'vtt', 'ass', 'txt', 'transcript', 'mp3', 'wav']),
+  status: z.enum(['pending', 'ready', 'verified', 'failed', 'cancelled']),
+  language: z.string().nullable(),
+  verified_at: z.string().datetime().nullable(),
   bucket: z.enum(['media', 'artefacts']),
   object_key: z.string(),
   bytes: z.number().nullable(),

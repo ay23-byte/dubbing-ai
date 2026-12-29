@@ -2,22 +2,17 @@ import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
-  BadgeCheck,
   Check,
   ChevronLeft,
   ChevronRight,
-  Link2,
   Loader2,
-  Mic,
-  Play,
   ShieldCheck,
-  Square,
   X,
 } from 'lucide-react';
-import { api, ApiError, type Language, type Project, type Voice } from '../lib/api';
+import { workspaceApi, ApiError, type Language, type Project, type Voice } from '../lib/api';
+import { uploadPrivateSource } from '../lib/privateUpload';
 import { LANGUAGE_META } from '../lib/languages';
-import { BCP47 } from '../lib/languages';
-import { speakBrowserPreview, stopBrowserPreview } from '../lib/preview';
+
 
 interface Props {
   open: boolean;
@@ -45,64 +40,52 @@ export default function CreateDubModal({ open, onClose, onCreated, languages, vo
   const preselected = voices.find((voice) => voice.id === preselectedVoiceId) ?? null;
 
   const [step, setStep] = useState(0);
-  const [title, setTitle] = useState(preselected ? `Dub with ${preselected.name}` : '');
-  const [url, setUrl] = useState('');
+  const [title, setTitle] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [sourceLanguage, setSourceLanguage] = useState('en');
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [target, setTarget] = useState(preselected?.language_code ?? 'hi');
-  const [voiceId, setVoiceId] = useState<number | null>(preselected?.id ?? null);
-  const [previewing, setPreviewing] = useState<number | null>(null);
   const [attested, setAttested] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
 
-  const targets = useMemo(() => languages.filter((language) => language.code !== 'en'), [languages]);
-  const matchingVoices = useMemo(() => voices.filter((voice) => voice.language_code === target), [voices, target]);
-  const voiceOptions = matchingVoices.length > 0 ? matchingVoices : voices;
-  const selectedVoice = voices.find((voice) => voice.id === voiceId) ?? null;
+  const targets = useMemo(() => languages.filter((language) => language.code !== sourceLanguage), [languages, sourceLanguage]);
 
   if (!open) return null;
 
-  const validUrl = /^https:\/\/[^\s]+$/i.test(url.trim());
+  const validFile = Boolean(file && file.size > 0 && file.size <= 2 * 1024 * 1024 * 1024);
   const canContinue = () => {
-    if (step === 0) return validUrl;
-    if (step === 1) return target.length > 0;
+    if (step === 0) return validFile;
+    if (step === 1) return target.length > 0 && target !== sourceLanguage;
     if (step === 2) return true;
     return title.trim().length > 1 && attested;
-  };
-
-  const togglePreview = (voice: Voice) => {
-    if (previewing === voice.id) {
-      stopBrowserPreview();
-      setPreviewing(null);
-      return;
-    }
-    speakBrowserPreview(voice.preview_text, voice.language_code, BCP47);
-    setPreviewing(voice.id);
-    window.setTimeout(() => setPreviewing((current) => (current === voice.id ? null : current)), 9000);
   };
 
   const create = async () => {
     if (!canContinue() || creating) return;
     setCreating(true);
     setError('');
+    setUploadProgress(0);
     try {
-      const project = await api.createProject({
-        title: title.trim(),
-        target_language: target,
-        source_language: 'en',
-        video_url: url.trim(),
-        voice_id: voiceId,
-        consent_attested: true,
+      if (!file) throw new Error('Choose a source file.');
+      const accountWorkspaces = await workspaceApi.getWorkspaces();
+      const workspace = accountWorkspaces.find((item) => ['owner', 'admin', 'editor'].includes(item.role ?? ''));
+      if (!workspace) throw new Error('Create or join an editable workspace first.');
+      const project = await workspaceApi.createPrivateProject({
+        workspace_id: workspace.id, title: title.trim(), source_language: sourceLanguage,
+        target_language: target, consent_attested: true,
       });
-      stopBrowserPreview();
+      const uploaded = await uploadPrivateSource(project.id, file, setUploadProgress);
+      await workspaceApi.startPrivateDub(project.id, uploaded.asset.id);
       onCreated(project);
       onClose();
     } catch (cause) {
       setError(
         cause instanceof ApiError
           ? cause.isNotConfigured
-            ? `${cause.message} Nothing was created and nothing was charged.`
+            ? `${cause.message} If a draft was saved, reopen it to retry the upload or start dubbing.`
             : cause.message
-          : 'Could not create the project.',
+          : cause instanceof Error ? cause.message : 'Could not create the project.',
       );
     } finally {
       setCreating(false);
@@ -140,18 +123,13 @@ export default function CreateDubModal({ open, onClose, onCreated, languages, vo
 
             {step === 0 && (
               <div className='space-y-4'>
-                <div>
-                  <label className='mb-1.5 block text-xs font-semibold text-slate-300'>Source video URL</label>
-                  <div className='relative'>
-                    <Link2 className='absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500' />
-                    <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder='https://storage.example.com/launch-video.mp4' className='w-full rounded-xl border border-white/10 bg-white/5 py-3 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-fuchsia-400/60' />
-                  </div>
-                  <p className='mt-1.5 text-[11px] text-slate-500'>Must be an https URL. The ingest stage re-validates the media with ffprobe and rejects unsupported containers.</p>
-                </div>
-                <div className='rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-[12px] leading-relaxed text-slate-400'>
-                  <p className='font-semibold text-slate-200'>Direct upload is temporarily unavailable.</p>
-                  <p className='mt-1'>It is being rebuilt as a presigned, private-bucket upload with server-side validation (Phase 04). The previous endpoint accepted base64 bodies and wrote to a public bucket, so it was removed rather than left insecure.</p>
-                </div>
+                <label className='block text-xs font-semibold text-slate-300'>Source video file</label>
+                <input type='file' accept='.mp4,.mov,.webm,.mkv' onChange={(event) => setFile(event.target.files?.[0] ?? null)} className='w-full rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white' />
+                <label className='block text-xs font-semibold text-slate-300'>Source language</label>
+                <select value={sourceLanguage} onChange={(event) => { setSourceLanguage(event.target.value); if (target === event.target.value) setTarget(''); }} className='w-full rounded-xl border border-white/10 bg-slate-900 p-3 text-sm text-white'>
+                  {languages.map((language) => <option key={language.code} value={language.code}>{language.name}</option>)}
+                </select>
+                <p className='text-xs text-slate-400'>Your file is uploaded to private storage. Remote URL import is not supported.</p>
               </div>
             )}
 
@@ -168,37 +146,9 @@ export default function CreateDubModal({ open, onClose, onCreated, languages, vo
             )}
 
             {step === 2 && (
-              <div className='space-y-2.5'>
-                <button onClick={() => setVoiceId(null)} className={'flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ' + (voiceId === null ? 'border-fuchsia-400/70 bg-fuchsia-500/10' : 'border-white/10 bg-white/[0.03] hover:border-white/25')}>
-                  <span className='flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-500 to-slate-700'><Mic className='h-5 w-5 text-white' /></span>
-                  <span className='flex-1'>
-                    <span className='block text-sm font-bold text-white'>Auto-match a licensed voice{target && LANGUAGE_META[target] ? ` in ${LANGUAGE_META[target].name}` : ''}</span>
-                    <span className='block text-xs text-slate-400'>Uses a licensed voice matching the target language — not a clone of the speaker.</span>
-                  </span>
-                  {voiceId === null && <Check className='h-5 w-5 text-fuchsia-300' />}
-                </button>
-
-                {matchingVoices.length === 0 && (
-                  <p className='rounded-xl bg-white/5 px-4 py-3 text-xs text-slate-400'>No dedicated {LANGUAGE_META[target]?.name} voice yet — showing the full licensed library.</p>
-                )}
-
-                {voiceOptions.map((voice) => (
-                  <div key={voice.id} className={'flex items-center gap-3 rounded-2xl border p-3 transition ' + (voiceId === voice.id ? 'border-fuchsia-400/70 bg-fuchsia-500/10' : 'border-white/10 bg-white/[0.03] hover:border-white/25')}>
-                    <span className={'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-sm font-bold text-white ' + voice.color}>
-                      {voice.name.split(' ').map((word) => word[0]).slice(0, 2).join('')}
-                    </span>
-                    <button onClick={() => togglePreview(voice)} aria-label='Preview voice' className='flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20'>
-                      {previewing === voice.id ? <Square className='h-3.5 w-3.5 fill-current' /> : <Play className='ml-0.5 h-3.5 w-3.5 fill-current' />}
-                    </button>
-                    <button onClick={() => setVoiceId(voice.id)} className='min-w-0 flex-1 text-left'>
-                      <span className='flex items-center gap-1.5 text-sm font-bold text-white'>{voice.name} {voice.is_verified && <BadgeCheck className='h-4 w-4 text-cyan-300' />}</span>
-                      <span className='mt-0.5 block text-xs text-slate-400'>{voice.accent} · {voice.category}</span>
-                    </button>
-                    {voiceId === voice.id && <Check className='h-5 w-5 shrink-0 text-fuchsia-300' />}
-                  </div>
-                ))}
-                <p className='px-1 text-[11px] text-slate-500'>Previews play through your browser’s speech engine, not the licensed voice.</p>
-              </div>
+              <p className='rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300'>
+                The worker selects a supported preset voice for the target language. Custom voice selection is not enabled on this verified delivery path.
+              </p>
             )}
 
             {step === 3 && (
@@ -208,9 +158,9 @@ export default function CreateDubModal({ open, onClose, onCreated, languages, vo
                   <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder='e.g. Launch video — Hindi dub' className='w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-fuchsia-400/60' />
                 </div>
                 <div className='overflow-hidden rounded-2xl border border-white/10'>
-                  <div className='flex items-center justify-between bg-white/5 px-4 py-3 text-sm'><span className='text-slate-400'>Source</span><span className='max-w-[60%] truncate font-semibold text-white'>{url.trim()}</span></div>
+                  <div className='flex items-center justify-between bg-white/5 px-4 py-3 text-sm'><span className='text-slate-400'>Source</span><span className='max-w-[60%] truncate font-semibold text-white'>{file?.name ?? 'No file selected'}</span></div>
                   <div className='flex items-center justify-between px-4 py-3 text-sm'><span className='text-slate-400'>Route</span><span className='font-semibold text-white'>🇺🇸 English → {LANGUAGE_META[target]?.flag} {LANGUAGE_META[target]?.name}</span></div>
-                  <div className='flex items-center justify-between bg-white/5 px-4 py-3 text-sm'><span className='text-slate-400'>Voice</span><span className='font-semibold text-white'>{selectedVoice ? `${selectedVoice.name} (licensed)` : 'Auto-matched licensed voice'}</span></div>
+                  <div className='flex items-center justify-between bg-white/5 px-4 py-3 text-sm'><span className='text-slate-400'>Voice</span><span className='font-semibold text-white'>Automatic preset</span></div>
                   <div className='flex items-center justify-between px-4 py-3 text-sm'><span className='text-slate-400'>Billing</span><span className='font-semibold text-white'>Against the measured duration, after the job completes</span></div>
                 </div>
 
@@ -233,7 +183,7 @@ export default function CreateDubModal({ open, onClose, onCreated, languages, vo
               <button onClick={() => canContinue() && setStep(step + 1)} disabled={!canContinue()} className='flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-500/25 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40'>Continue <ChevronRight className='h-4 w-4' /></button>
             ) : (
               <button onClick={create} disabled={!canContinue() || creating} className='flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-fuchsia-500/25 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40'>
-                {creating ? <><Loader2 className='h-4 w-4 animate-spin' /> Creating…</> : <>Queue the dub</>}
+                {creating ? <><Loader2 className='h-4 w-4 animate-spin' /> Uploading… {uploadProgress}%</> : <>Queue the dub</>}
               </button>
             )}
           </div>

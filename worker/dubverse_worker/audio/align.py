@@ -125,6 +125,8 @@ class Placement:
         return {
             "segment_id": self.segment_id,
             "speaker": self.speaker,
+            "start_sample": self.start_sample,
+            "length_samples": self.length_samples,
             "start_ms": round(self.start_sample * 1000.0 / sample_rate, 1),
             "end_ms": round(self.end_sample * 1000.0 / sample_rate, 1),
             "source_start_ms": round(self.source_start_ms, 1),
@@ -190,6 +192,22 @@ def _slot_end(segments: list[TimedSegment], index: int, options: AlignOptions) -
     return max(current.start_ms + options.min_gap_ms, following.start_ms - options.min_gap_ms)
 
 
+def available_slots_ms(
+    segments: list[TimedSegment], options: AlignOptions, source_duration_ms: float = 0,
+) -> dict[int, float]:
+    """Use the same silence budget in synthesis and alignment, including real trailing silence."""
+    ordered = sorted(segments, key=lambda item: (item.start_ms, item.segment_id))
+    slots = {}
+    for index, segment in enumerate(ordered):
+        end = _slot_end(ordered, index, options)
+        if source_duration_ms > 0:
+            if index == len(ordered) - 1:
+                end = source_duration_ms
+            end = min(end, source_duration_ms)
+        slots[segment.segment_id] = max(0.0, end - segment.start_ms)
+    return slots
+
+
 def plan(
     segments: list[TimedSegment],
     sample_rate: int,
@@ -226,9 +244,9 @@ def plan(
     stretch_count = 0
     bounded_count = 0
 
-    for index, segment in enumerate(ordered):
-        slot_end = _slot_end(ordered, index, options)
-        slot_ms = max(options.min_gap_ms, slot_end - segment.start_ms)
+    slots = available_slots_ms(ordered, options, duration_ms)
+    for segment in ordered:
+        slot_ms = max(options.min_gap_ms, slots[segment.segment_id])
         intended_start = segment.start_ms
         # Absorb the drift accumulated so far into this segment's start, within the shift allowance.
         corrected_start = intended_start - max(-options.max_shift_ms, min(options.max_shift_ms, drift_ms))

@@ -69,7 +69,10 @@ def validate(context: StageContext) -> dict:
     from ..media.probe import probe_media
 
     source = Path(context.output("upload")["source_path"])
+    from ..media.limits import check_limits
+
     probe = probe_media(source)
+    check_limits(probe, size_bytes=source.stat().st_size)
     if getattr(probe, "duration_seconds", 0) <= 0:
         raise StageFailed("validate", "the source media has no duration", code="UNREADABLE_MEDIA", retryable=False)
     has_audio = bool(getattr(probe, "audio_codec", None)) or bool(getattr(probe, "has_audio", False))
@@ -172,10 +175,18 @@ def asr(context: StageContext) -> dict:
 
 
 def diarize(context: StageContext) -> dict:
-    adapter = _adapter(context, "diarize")
-    audio = context.output("extract")["audio_path"]
-    speakers = adapter.diarize(audio, segments=context.output("asr").get("segments", []))
-    return {"speakers": speakers}
+    # SpeechRecognitionAdapter performs speaker attribution during recognition. Reuse those
+    # labels rather than calling an adapter that AdapterSet does not provide.
+    rows = context.output("asr").get("segments", [])
+    if not rows:
+        raise StageFailed("diarize", "no recognised segments", code="NO_TRANSCRIPT")
+    labels = sorted({str(row["speaker"]) for row in rows if row.get("speaker")})
+    return {
+        "speakers": labels,
+        "segments": [{"index": row["index"], "speaker": row.get("speaker")} for row in rows],
+        "method": "asr_attribution",
+        "unattributed_segments": sum(not row.get("speaker") for row in rows),
+    }
 
 
 def translate(context: StageContext) -> dict:
@@ -219,7 +230,10 @@ def translate(context: StageContext) -> dict:
         for position, row in enumerate(rows)
     ]
     context.report_progress(10)
-    translated = adapter.translate(candidates, source=source, target=target, **settings)
+    # Romanized Hindi is a script of Hindi. Bilingual NMT checkpoints do not
+    # translate English directly into a writing-system variant.
+    translate_target = "hi" if target == "hi-Latn" and source != "hi" else target
+    translated = adapter.translate(candidates, source=source, target=translate_target, **settings)
     context.report_progress(90)
 
     by_index = {segment.index: segment for segment in translated}
@@ -238,12 +252,19 @@ def translate(context: StageContext) -> dict:
             }
         )
 
+    if target == "hi-Latn" and translate_target == "hi":
+        from ..mt.transliterate import to_hinglish
+
+        for item in output:
+            item["spoken_text"] = item["translated_text"]
+            item["translated_text"] = to_hinglish(item["translated_text"])
+
     outcome = getattr(adapter, "last_outcome", None)
     quality = outcome.as_dict() if outcome is not None and hasattr(outcome, "as_dict") else None
-    if not any(item["translated_text"].strip() for item in output):
+    if not all(item["translated_text"].strip() for item in output):
         raise StageFailed(
             "translate",
-            "the translation provider returned no text for any segment",
+            "the translation provider did not return text for every segment",
             code="EMPTY_TRANSLATION",
             retryable=True,
         )
@@ -258,15 +279,13 @@ def translate(context: StageContext) -> dict:
     }
 
 
-def _slot_ms(segment: dict) -> int:
-    """How long the source speaker took for this line, or 0 when the transcript carries no timing."""
-    try:
-        start, end = segment.get("start_ms"), segment.get("end_ms")
-        if start is None or end is None:
-            return 0
-        return max(0, int(round(float(end) - float(start))))
-    except (TypeError, ValueError):
-        return 0
+def _source_duration_ms(context: StageContext) -> float:
+    """Use the shorter measured media/audio boundary so a take cannot overrun the mix buffer."""
+    durations = [
+        float(context.output(stage).get("duration_seconds") or 0) * 1000
+        for stage in ("validate", "extract")
+    ]
+    return min((value for value in durations if value > 0), default=0.0)
 
 
 def _clip_seconds(path) -> float:
@@ -277,6 +296,65 @@ def _clip_seconds(path) -> float:
     return samples.size / rate if rate else 0.0
 
 
+def effective_translation(context: StageContext) -> list[dict]:
+    """The actual spoken cues, persisted with the synthesis checkpoint for resume/export."""
+    return list(context.output("synthesize").get("segments") or context.output("translate").get("segments", []))
+
+
+def _compact_take_pauses(path: Path, limit_ms: float) -> dict:
+    """Use only genuinely silent internal padding to meet the unchanged timing bound."""
+    from ..audio.cleanup import compact_internal_pauses
+    from ..media.extract import write_wav
+
+    samples, rate = _clip_samples(path)
+    excess = max(0.0, len(samples) * 1000.0 / rate - limit_ms)
+    compacted, report = compact_internal_pauses(samples, rate, remove_ms=excess + (1 if excess else 0))
+    if report["removed_ms"]:
+        write_wav(path, compacted, rate)
+    return report
+
+
+def _duration_repair(context, adapter, segment, text, target, voice, destination, slot_ms, limit):
+    """Try bounded, semantically screened local MT alternatives and measure every take."""
+    from ..tts.prosody import MAX_FIT_RATE
+
+    source = str(context.payload.get("source_language") or "en")
+    if source == target or not segment.get("source_text"):
+        return None
+    try:
+        mt = _adapter(context, "mt")
+    except StageUnavailable:
+        return None
+    generate = getattr(mt, "duration_candidates", None)
+    if generate is None:
+        return None
+    settings = context.payload.get("translation") or {}
+    canonical = "hi" if target == "hi-Latn" else target
+    candidates = generate(
+        source_text=segment["source_text"], original=text, source=source, target=canonical,
+        index=int(segment.get("index", 0)), slot_ms=slot_ms,
+        glossary=settings.get("glossary") or context.payload.get("glossary"),
+    )
+    attempts = []
+    for candidate_text in candidates:
+        context.check_control()
+        candidate_file = destination.with_suffix(".duration.wav")
+        try:
+            adapter.synthesize(candidate_text, language=target, voice=voice,
+                               destination=candidate_file, rate=MAX_FIT_RATE)
+            padding = _trim_take(candidate_file)
+            measured = _clip_seconds(candidate_file) * 1000.0
+            pauses = _compact_take_pauses(candidate_file, limit) if measured > limit else None
+            measured = _clip_seconds(candidate_file) * 1000.0
+            attempts.append({"text": candidate_text, "duration_ms": round(measured, 1), "pauses": pauses})
+            if 0 < measured <= limit:
+                candidate_file.replace(destination)
+                return candidate_text, padding, measured, attempts
+        finally:
+            candidate_file.unlink(missing_ok=True)
+    return None, None, 0.0, attempts
+
+
 def synthesize(context: StageContext) -> dict:
     """Speak every translated segment, one voice per speaker when the payload maps them.
 
@@ -284,14 +362,15 @@ def synthesize(context: StageContext) -> dict:
     `speaker_voices` (`{"SPK_2": "kokoro:am_eric"}`); a segment whose speaker has no mapping falls back to the
     job's `voice_id`, and the voice actually used is recorded per clip so the mapping can be audited.
     """
-    from ..tts.prosody import fit_to_slot
+    from ..audio.align import AlignOptions, TimedSegment, available_slots_ms
+    from ..tts.prosody import MAX_FIT_RATE, fit_to_slot
 
     adapter = _adapter(context, "tts")
     target = str(context.payload.get("target_language") or "")
     voice = str(context.payload.get("voice_id") or "default")
     speaker_voices = {str(key): str(value) for key, value in dict(context.payload.get("speaker_voices") or {}).items()}
     clips: list[dict] = []
-    segments = list(context.output("translate").get("segments", []))
+    segments = [dict(row) for row in context.output("translate").get("segments", [])]
     if not segments:
         raise StageFailed("synthesize", "there is nothing to speak", code="NO_SEGMENTS")
 
@@ -320,13 +399,22 @@ def synthesize(context: StageContext) -> dict:
     # artefact budget on a problem that is one number. One probe render measures that number before the
     # programme is spoken, and the rest of the dub is rendered at it — a re-render at a slower/faster rate, so
     # the prosody follows, rather than a resample of already-spoken audio.
-    pace_cps: float | None = None
+    pace_by_voice: dict[str, float] = {}
+    timings = [
+        TimedSegment(int(row.get("index", position)), float(row.get("start_ms", 0)),
+                     float(row.get("end_ms", 0)), str(row.get("speaker") or "SPK_1"))
+        for position, row in enumerate(segments)
+    ]
+    source_duration = _source_duration_ms(context)
+    slot_options = AlignOptions(language=target)
+    slots = available_slots_ms(timings, slot_options, source_duration)
     for position, segment in enumerate(segments):
         destination = context.work_dir / f"segment-{position:04d}.wav"
         # Speak the translated line. Before Phase 11 this passed `str(segment)` — the Python repr of a
         # dict — so a job would have synthesised punctuation and field names instead of the script.
         text = str(
-            segment.get("translated_text") or segment.get("source_text") or segment.get("text") or ""
+            (segment.get("spoken_text") if target == "hi-Latn" else None)
+            or segment.get("translated_text") or segment.get("source_text") or segment.get("text") or ""
         ).strip()
         if not text:
             raise StageFailed(
@@ -337,7 +425,8 @@ def synthesize(context: StageContext) -> dict:
         # Phase 15.09: choose the pace *before* speaking, from this voice's measured characters per second
         # and the line's own slot. Rendering at the natural rate and re-rendering the misses doubles the number
         # of TTS calls for exactly the lines that are already the slowest; predicting first mostly avoids it.
-        opening_rate = _pace_for(len(text), _slot_ms(segment), pace_cps)
+        slot_ms = int(round(slots[int(segment.get("index", position))]))
+        opening_rate = _pace_for(len(text), slot_ms, pace_by_voice.get(segment_voice))
         adapter.synthesize(
             text, language=target, voice=segment_voice, destination=destination, rate=opening_rate
         )
@@ -354,65 +443,94 @@ def synthesize(context: StageContext) -> dict:
         # does not. The fit decision comes from `tts.prosody.fit_to_slot`, the same rule the voice engine
         # has always used, and it is applied here because this stage (not the engine) owns the timeline.
         refit = None
-        slot_ms = _slot_ms(segment)
+        actual_rate = opening_rate
         if slot_ms:
             duration_ms = int(round(_clip_seconds(destination) * 1000))
-            # Only a clear miss is worth a second render: two passes per line doubles synthesis cost. The
-            # tolerance was 12 % in the first Phase 15 pass and that was wrong for the wrong reason — a line
-            # 10 % over still had to be stretched by 10 % on the timeline, and the planner's bound is 8 %, so
-            # those lines came back as `stretch_bounded` and were delivered as defects. 5 % is the widest
-            # tolerance that leaves the timeline's own stretch enough room to finish the job.
             decision = fit_to_slot(duration_ms, slot_ms, opening_rate, tolerance=0.05)
-            if decision.target_rate is not None:
-                # A single re-render, at the rate the slot needs — bounded by `fit_to_slot` itself, which
-                # refuses anything faster than `MAX_FIT_RATE` and flags the overflow instead. Re-rendering
-                # more than once per line is how a "fix" turns into a time-stretch artefact by another name.
-                adapter.synthesize(
-                    text,
-                    language=target,
-                    voice=segment_voice,
-                    destination=destination,
-                    rate=decision.target_rate,
-                )
-                _trim_take(destination)
-
-        # The first rendered line measures this voice's pace for the rest of the programme. A separate probe
-        # render cost one extra synthesis call per job and pushed the educational case over its real-time
-        # budget; the first line has to be spoken anyway.
-        if pace_cps is None:
-            spoken_ms = _clip_seconds(destination) * 1000.0
-            if spoken_ms > 0 and len(text) > 0:
-                pace_cps = len(text) * 1000.0 / spoken_ms
-                refit = {
-                    "requested": True,
-                    "rate": decision.target_rate,
-                    "before_ms": duration_ms,
-                    "after_ms": int(round(_clip_seconds(destination) * 1000)),
-                    "reason": decision.action,
-                }
-            elif decision.overflow:
-                refit = {"requested": False, "rate": None, "before_ms": duration_ms, "overflow": True,
+            # Even when synthesis alone cannot fit, the maximum permitted synthesis
+            # speed can leave a residual small enough for bounded pitch-preserving stretch.
+            proposed = decision.target_rate
+            if decision.overflow and opening_rate < MAX_FIT_RATE:
+                proposed = MAX_FIT_RATE
+            if proposed is not None and proposed > opening_rate:
+                candidate = destination.with_suffix(".refit.wav")
+                adapter.synthesize(text, language=target, voice=segment_voice,
+                                   destination=candidate, rate=proposed)
+                candidate_padding = _trim_take(candidate)
+                candidate_ms = int(round(_clip_seconds(candidate) * 1000))
+                if 0 < candidate_ms < duration_ms:
+                    candidate.replace(destination)
+                    actual_rate = proposed
+                    padding = candidate_padding
+                else:
+                    candidate.unlink(missing_ok=True)
+                refit = {"requested": True, "rate": actual_rate, "before_ms": duration_ms,
+                         "after_ms": int(round(_clip_seconds(destination) * 1000)),
                          "reason": decision.action}
+            elif decision.overflow:
+                refit = {"requested": False, "rate": actual_rate, "before_ms": duration_ms,
+                         "overflow": True, "reason": decision.action}
+
+        spoken_ms = _clip_seconds(destination) * 1000.0
+        pauses = None
+        if slot_ms and spoken_ms > slot_ms * slot_options.max_stretch:
+            pauses = _compact_take_pauses(destination, slot_ms * slot_options.max_stretch)
+            spoken_ms = _clip_seconds(destination) * 1000.0
+        # The old path merely reported overflow and passed the same impossible
+        # take to mix. Repair the text now, before any timeline or subtitle is built.
+        repair = None
+        revised = None
+        if slot_ms and spoken_ms > slot_ms * slot_options.max_stretch:
+            replacement = _duration_repair(
+                context, adapter, segment, text, target, segment_voice, destination,
+                slot_ms, slot_ms * slot_options.max_stretch,
+            )
+            if replacement is not None:
+                revised, candidate_padding, measured, attempts = replacement
+                repair = {"original_text": text, "original_ms": round(spoken_ms, 1),
+                          "selected_ms": round(measured, 1) if revised else None, "attempts": attempts,
+                          "qa": "local round-trip and entity screen; not independent bilingual review"}
+            if revised:
+                padding = candidate_padding
+                text = revised
+                spoken_ms = measured
+                actual_rate = MAX_FIT_RATE
+                if target == "hi-Latn":
+                    from ..mt.transliterate import to_hinglish
+
+                    segment["spoken_text"] = text
+                    segment["translated_text"] = to_hinglish(text)
+                else:
+                    segment["translated_text"] = text
+        if segment_voice not in pace_by_voice and spoken_ms > 0 and text:
+            # Normalize the observation back to natural speed before predicting the next line.
+            pace_by_voice[segment_voice] = len(text) * 1000.0 / (spoken_ms * actual_rate)
         clips.append(
             {
-                "index": position,
+                "index": int(segment.get("index", position)),
                 "path": str(destination),
                 "voice": segment_voice,
                 "speaker": speaker or None,
+                "spoken_as": getattr(adapter, "last", {}).get("spoken_as") or target,
                 "slot_ms": slot_ms,
-                "rate": (refit or {}).get("rate") or opening_rate,
+                "rate": actual_rate,
                 "refit": refit,
+                "duration_repair": repair,
+                "pause_compaction": pauses,
                 "padding": padding,
             }
         )
         context.report_progress(int(round(100.0 * (position + 1) / len(segments))))
     return {
         "clip_count": len(clips),
+        "segments": segments,
         "clips": clips,
         "voice": voice,
         "speaker_voices": speaker_voices,
         "speaker_voices_auto_assigned": auto_assigned,
-        "pace_characters_per_second": round(pace_cps, 3) if pace_cps else None,
+        "pace_characters_per_second": (
+            round(sum(pace_by_voice.values()) / len(pace_by_voice), 3) if pace_by_voice else None
+        ),
         "distinct_voices": sorted({clip["voice"] for clip in clips}),
     }
 
@@ -473,7 +591,7 @@ def align(context: StageContext) -> dict:
     from ..audio.align import AlignOptions, TimedSegment, drift_summary, plan
 
     clips = list(context.output("synthesize").get("clips", []))
-    segments = list(context.output("translate").get("segments", []))
+    segments = effective_translation(context)
     if not clips:
         raise StageFailed("align", "there are no synthesised takes to place", code="NO_CLIPS")
 
@@ -501,13 +619,11 @@ def align(context: StageContext) -> dict:
             )
         )
 
-    validated = context.output("validate") or {}
-    duration_seconds = validated.get("duration_seconds")
     result = plan(
         timed,
         sample_rate,
         AlignOptions(language=str(context.payload.get("target_language") or "en")),
-        source_duration_ms=float(duration_seconds) * 1000.0 if duration_seconds else None,
+        source_duration_ms=_source_duration_ms(context) or None,
     )
     placements = []
     for placement in result.placements:
@@ -525,8 +641,13 @@ def align(context: StageContext) -> dict:
 
 def mix(context: StageContext) -> dict:
     """Build the dubbed track: place takes, duck the original, master to the delivery profile."""
+    import os
+
     from ..audio import master as mastering
+    from ..audio import separate as separation_engine
+    from ..audio.align import AlignOptions
     from ..audio.spectral import as_mono, resample
+    from ..audio.stretch import fit_to_duration
     from ..media.extract import write_wav
 
     placements = list(context.output("align").get("placements", []))
@@ -538,23 +659,62 @@ def mix(context: StageContext) -> dict:
     original = as_mono(original)
 
     dialogue = np.zeros(original.size, dtype=np.float64)
+    plan_rate = context.output("align").get("sample_rate") or sample_rate
     for placement in placements:
+        context.check_control()
         clip, clip_rate = _clip_samples(Path(str(placement["path"])))
         clip = as_mono(clip)
         if clip_rate != sample_rate:
             clip = resample(clip, clip_rate, sample_rate)
+        # The alignment plan is a contract, not just a start timestamp. Apply
+        # its bounded stretch before mixing, and refuse to cut off speech that
+        # cannot fit instead of silently shipping missing words.
+        if "start_sample" in placement and "length_samples" in placement:
+            start = round(placement["start_sample"] * sample_rate / plan_rate)
+            slot = round(placement["length_samples"] * sample_rate / plan_rate)
+        else:
+            start = round(float(placement["start_ms"]) * sample_rate / 1000)
+            slot = (round(float(placement["end_ms"]) * sample_rate / 1000) - start
+                    if "end_ms" in placement else clip.size)
+        if slot <= 0:
+            raise StageFailed("mix", "invalid aligned speech slot", code="ALIGNMENT_INVALID", retryable=False)
+        if clip.size > slot:
+            # One sample of resampling/rounding error is not an audible overrun.
+            if clip.size == slot + 1:
+                clip = clip[:slot]
+            else:
+                maximum = AlignOptions().max_stretch
+                fitted = fit_to_duration(clip, sample_rate, slot, max_rate=maximum, tolerance_ratio=0.0)
+                if fitted.bounded:
+                    raise StageFailed(
+                        "mix", f"segment {placement.get('segment_id')} needs a shorter translation "
+                        f"({clip.size / sample_rate:.2f}s take / {slot / sample_rate:.2f}s slot)",
+                        code="ALIGNMENT_REGENERATION_REQUIRED", retryable=False,
+                    )
+                clip = fitted.samples
         # Phase 15.16: a take cut into the bed at full amplitude is a step discontinuity, and a step is a click.
         # A 5 ms raised-cosine ramp at each end removes it without touching a syllable.
         clip = _fade_edges(clip, sample_rate)
-        start = int(round(float(placement["start_ms"]) * sample_rate / 1000.0))
-        end = min(start + clip.size, dialogue.size)
+        end = start + clip.size
+        if start < 0 or end > dialogue.size:
+            raise StageFailed("mix", f"segment {placement.get('segment_id')} exceeds source duration",
+                              code="ALIGNMENT_REGENERATION_REQUIRED", retryable=False)
         if end > start:
-            dialogue[start:end] += clip[: end - start]
+            dialogue[start:end] += clip
 
+    # Operator-selected separation, never a customer-supplied program/path.
+    # Keep the deployed legacy ducking mode only when no separator is configured.
+    separator = (os.environ.get("SEPARATION_PROVIDER") or "passthrough").strip()
+    try:
+        separation = separation_engine.separate(
+            original, sample_rate, separation_engine.SeparationOptions(provider=separator)
+        )
+    except ValueError as error:
+        raise StageUnavailable("mix", str(error), needs=["separation"]) from error
     options = mastering.MixOptions(original_mode="duck")
     mixed = mastering.mix(
         dialogue,
-        original,
+        separation.background,
         sample_rate,
         options,
         duration_samples=original.size,
@@ -622,7 +782,7 @@ def mix(context: StageContext) -> dict:
         watermark_report = None
     from ..audio.cleanup import detect_clicks
 
-    delivered = detect_clicks(mastered, sample_rate)
+    delivered = detect_clicks(mastered, delivery_rate)
     seconds = original.size / sample_rate if sample_rate else 0.0
     return {
         "mastered_path": str(destination),
@@ -639,6 +799,7 @@ def mix(context: StageContext) -> dict:
         "true_peak_dbtp": report["measured"]["true_peak_dbtp"],
         "within_profile": report["within_profile"],
         "mix": mixed["stats"],
+        "separation": separation.as_dict(),
         "master": report,
     }
 
@@ -651,7 +812,7 @@ def render(context: StageContext) -> dict:
     source = Path(context.output("upload")["source_path"])
     mastered = Path(context.output("mix")["mastered_path"])
     spec = render_plan.RenderSpec(**context.payload.get("render_spec", {}))
-    segments = context.output("translate").get("segments", [])
+    segments = effective_translation(context)
     context.report_progress(5)
     outcome = render_engine.render(
         render_engine.RenderInputs(
@@ -727,8 +888,27 @@ def verify(context: StageContext) -> dict:
             "independent verification failed: " + json.dumps(problems, default=str)[:800],
             code="VERIFY_FAILED",
         )
+    from .. import production_asr
+
+    lexical = {"executed": False, "reason": "second-pass ASR not configured"}
+    if production_asr.required():
+        try:
+            engine = production_asr.provider()
+        except ValueError as error:
+            raise StageUnavailable("verify", str(error), needs=["qa_asr"]) from error
+        lexical = production_asr.verify_clips(
+            effective_translation(context),
+            context.output("synthesize").get("clips", []),
+            str(context.payload.get("target_language") or "en"),
+            engine,
+            checkpoint=context.check_control,
+        )
+        if not lexical["passed"]:
+            failures = [record["index"] for record in lexical["segments"] if not record["passed"]]
+            raise StageFailed("verify", f"second-pass ASR failed clips {failures}", code="LEXICAL_VERIFY_FAILED")
     return {
         "passed": True,
+        "lexical": lexical,
         "gates": {name: gate["passed"] for name, gate in result["gates"].items()},
         "probe": result["probe"],
         "reader": result["probe"].get("reader"),

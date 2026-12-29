@@ -37,7 +37,19 @@ x-worker-defaults: &worker-defaults
     PROVIDER_API_KEY_TTS: ${PROVIDER_API_KEY_TTS:-}
     MONTHLY_SPEND_CAP_USD: ${MONTHLY_SPEND_CAP_USD:-0}
     # Model files are baked into the image or mounted read-only; never downloaded at request time.
-    DUBVERSE_MODEL_DIR: ${DUBVERSE_MODEL_DIR:-/models}
+    DUBVERSE_MODEL_DIR: /models
+    ASR_REQUIRE_PINNED: ${ASR_REQUIRE_PINNED:-true}
+    FASTER_WHISPER_MODEL: ${FASTER_WHISPER_MODEL:-base}
+    FASTER_WHISPER_MODEL_PATH: ${FASTER_WHISPER_MODEL_PATH:-/models/whisper}
+    MT_MODEL: ${MT_MODEL:-opus-mt-ct2}
+    MT_NMT_MODEL_DIR: ${MT_NMT_MODEL_DIR:-/models/mt}
+    TTS_KOKORO_MODEL: ${TTS_KOKORO_MODEL:-/models/kokoro/kokoro-v1.0-q8.onnx}
+    TTS_KOKORO_VOICES: ${TTS_KOKORO_VOICES:-/models/kokoro/voices-v1.0.npz}
+    DIARIZATION_PROVIDER: ${DIARIZATION_PROVIDER:-clustered}
+    HF_TOKEN: ${HF_TOKEN:-}
+    QA_ASR_REQUIRED: ${QA_ASR_REQUIRED:-true}
+    QA_ASR_MODEL: ${QA_ASR_MODEL:-small}
+    QA_ASR_MODEL_PATH: ${QA_ASR_MODEL_PATH:-/models/qa-whisper}
   volumes:
     - type: volume
       source: work

@@ -195,6 +195,50 @@ class TranslationAdapter:
             for segment in segments
         ]
 
+    def duration_candidates(
+        self, *, source_text: str, original: str, source: str, target: str,
+        index: int, slot_ms: int, glossary: dict | None = None,
+    ) -> list[str]:
+        """Measured-overrun repair using only an already configured local NMT engine."""
+        from .mt.duration import acceptable, hindi_time_variants
+        from .mt.glossary import parse_glossary
+        from .mt.types import MtError, TranslationSegment
+
+        provider = self.chain.providers[0]
+        generate = getattr(provider, "duration_candidates", None)
+        reverse = getattr(provider, "reverse_for_duration", None)
+        if provider.name != "nmt" or generate is None or reverse is None:
+            return []
+        segment = TranslationSegment(index, index, 0, max(1, slot_ms), source_text, source)
+        parsed = parse_glossary(glossary, source_language=source, target_language=target) if glossary else None
+        try:
+            original_back = reverse(original, source, target)
+            alternatives = generate(source_text, original, source, target)
+        except MtError:
+            return []
+        # A bounded shortlist, ordered by estimated spoken length. Every retained
+        # alternative still needs the semantic screen and a real audio render.
+        selected = []
+        shortlist = sorted(alternatives, key=len)[:16]
+        if target == "hi":
+            # Keep the original shortlist intact. The shortest neural paraphrases
+            # can fail QA, while a small edit to a longer one can fit the audio.
+            variants = dict.fromkeys(
+                form for line in [original, *shortlist] for form in hindi_time_variants(line)
+            )
+            shortlist = list(dict.fromkeys([*sorted(variants, key=len)[:12], *shortlist]))
+        for candidate in shortlist:
+            try:
+                back = reverse(candidate, source, target)
+            except MtError:
+                continue
+            if acceptable(segment, original, candidate, target=target, glossary=parsed,
+                          original_back=original_back, candidate_back=back):
+                selected.append(candidate)
+                if len(selected) >= 8:
+                    break
+        return selected
+
 
 @dataclass(frozen=True)
 class AdapterSet:

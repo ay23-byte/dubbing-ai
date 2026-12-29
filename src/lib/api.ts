@@ -699,6 +699,11 @@ export async function downloadAccountExport(): Promise<{ filename: string; trunc
 
 export const workspaceApi = {
   getWorkspaces: () => request<WorkspaceSummary[]>('/api/workspaces'),
+  createPrivateProject: (body: { workspace_id: string; title: string; source_language: string; target_language: string; consent_attested: boolean }) =>
+    request<Project>('/api/workspace/projects', { method: 'POST', body }),
+  startPrivateDub: (projectId: number, sourceAssetId: string) =>
+    request<{ id: string; status: string }>('/api/workspace/jobs', { method: 'POST', body: { project_id: projectId, source_asset_id: sourceAssetId } }),
+
   getMembers: (workspaceId?: string) =>
     request<Member[]>('/api/workspace/members' + (workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : '')),
   invite: (body: { email: string; role: 'admin' | 'editor' | 'viewer'; workspace_id?: string }) =>
@@ -728,17 +733,22 @@ export const workspaceApi = {
   exportAccountData: () => downloadAccountExport(),
   getExports: (projectId: number | string) =>
     request<ExportRecord[]>(`/api/workspace/exports?project_id=${encodeURIComponent(String(projectId))}`),
+  signExport: (exportId: string) => request<{ url: string; expires_at: string; ttl_seconds: number }>(
+    '/api/media/signed-url', { method: 'POST', body: { export_id: exportId } },
+  ),
 };
 
 export interface ExportRecord {
-  id: number;
+  id: string;
   project_id: number;
   kind: string;
   status: string;
   language: string | null;
-  artifact_path: string | null;
+  object_key: string;
   bytes: number | null;
   created_at: string;
+  expires_at: string;
+  verified_at: string | null;
 }
 
 /** Billing and entitlement surface (P10). Provider-hosted checkout only — no card fields exist. */

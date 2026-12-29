@@ -137,6 +137,7 @@ def test_translation_asks_for_the_end_token_and_never_prefixes(tmp_path: Path) -
     response = make_provider(tmp_path, translator).translate(batch("en", "hi", ["Hello, world!"]))
     assert response.translations == {0: "नमस्ते दुनिया!"}
     call = translator.calls[0]
+    assert call["source"] == [["Hello,", "world!", "</s>"]]
     assert "target_prefix" not in call
     assert call["end_token"] == "</s>"
     assert call["no_repeat_ngram_size"] == 3
@@ -146,6 +147,14 @@ def test_translation_asks_for_the_end_token_and_never_prefixes(tmp_path: Path) -
     assert response.model == "opus-mt-ct2:en-hi"
     assert response.detected_source_language == "en"
     assert response.usage.input_chars == 13
+
+
+def test_native_conversion_does_not_receive_duplicate_eos(tmp_path: Path) -> None:
+    folder = build_tree(tmp_path, "en-hi")
+    (folder / "config.json").write_text('{"add_source_eos": true}', encoding="utf-8")
+    translator = FakeTranslator()
+    make_provider(tmp_path, translator).translate(batch("en", "hi", ["Hello world"]))
+    assert translator.calls[0]["source"] == [["Hello", "world"]]
 
 
 def test_translation_refuses_an_undeclared_pair_before_touching_the_model(tmp_path: Path) -> None:
@@ -208,7 +217,7 @@ def test_capability_declares_only_the_shipped_directions() -> None:
 
 def test_provenance_pin_and_check_round_trip(tmp_path: Path) -> None:
     build_tree(tmp_path, "en-hi")
-    pinned = fetch_nmt.pin("en-hi", tmp_path)
+    pinned = fetch_nmt.pin("en-hi", tmp_path, hub_id="Helsinki-NLP/opus-mt-en-hi")
     assert pinned["files"] == 4
     record = json.loads((tmp_path / "en-hi" / "PROVENANCE.json").read_text(encoding="utf-8"))
     assert record["licence"] == "CC-BY-4.0"
@@ -329,3 +338,19 @@ def test_the_probe_resolves_the_spm_files_where_the_conversion_puts_them(tmp_pat
     model_dir = folder / "model" if (folder / "model").is_dir() else folder
     assert provider._first(folder, SOURCE_SPM) or provider._first(model_dir, SOURCE_SPM) is not None
     assert provider._first(folder, TARGET_SPM) or provider._first(model_dir, TARGET_SPM) is not None
+
+def test_m2m100_language_tags_and_provenance(tmp_path: Path) -> None:
+    folder = build_tree(tmp_path, "en-ja", spm=False)
+    (folder / "sentencepiece.bpe.model").write_bytes(b"fake-spm")
+    translator = FakeTranslator(["__ja__", "こんにちは"])
+    response = make_provider(tmp_path, translator).translate(batch("en", "ja", ["Hello"]))
+    assert response.translations == {0: "こんにちは"}
+    assert response.model == "m2m100-ct2:en-ja"
+    assert translator.calls[0]["source"] == [["__en__", "Hello", "</s>"]]
+    assert translator.calls[0]["target_prefix"] == [["__ja__"]]
+    assert translator.calls[0]["beam_size"] == 4
+    fetch_nmt.pin("en-ja", tmp_path, revision=fetch_nmt.M2M100_REVISION)
+    record = json.loads((folder.parent / "PROVENANCE.json").read_text())
+    assert record["hub_id"] == fetch_nmt.M2M100
+    assert record["licence"] == "MIT"
+    assert fetch_nmt.inspect_pair(tmp_path, "en-ja").usable

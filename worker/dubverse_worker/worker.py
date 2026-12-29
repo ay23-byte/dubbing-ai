@@ -46,6 +46,7 @@ class WorkerLoop:
         can_dub: Callable[[], bool] | None = None,
         translate_factory: Callable[[], object] | None = None,
         synthesize_factory: Callable[[], object] | None = None,
+        dub_factory: Callable[[], object] | None = None,
     ) -> None:
         self.config = config
         self.queue = queue
@@ -62,6 +63,7 @@ class WorkerLoop:
         # Phase 05: the same for synthesis — a worker with a voice model and no MT can speak a transcript
         # that is already translated.
         self.synthesize_factory = synthesize_factory
+        self.dub_factory = dub_factory
         # Which single-stage kind this worker claims when the full pipeline is unavailable alternates, so a
         # deployment that can translate *and* speak does not starve one queue behind the other.
         self._single_stage_cursor = 0
@@ -200,6 +202,16 @@ class WorkerLoop:
                 self.state.failed += 1
             else:
                 self.state.completed += 1
+            return True
+
+        if self.dub_factory is not None:
+            outcome = self.dub_factory().run(job, queue=self.queue)
+            if outcome is not None and outcome.status == "succeeded":
+                self.state.completed += 1
+            elif outcome is not None and outcome.status == "dead_letter":
+                self.state.failed += 1
+            else:
+                self.state.skipped_unready += 1
             return True
 
         pipeline = self.pipeline_factory()

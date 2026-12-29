@@ -14,6 +14,7 @@ reverted:
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 from dubverse_worker.render import subtitles
 from dubverse_worker.tts.voices import (
@@ -29,13 +30,31 @@ from dubverse_worker.tts.voices import (
 # --------------------------------------------------------------------------------------------------
 
 
-def test_hinglish_is_spoken_with_english_voices_and_says_so():
+def test_hinglish_is_spoken_with_hindi_voices_and_says_so():
     assignment = assign_voices(["SPK_1"], "hi-Latn", seed="phase11")["SPK_1"]
     assert assignment.voice_id.startswith("kokoro:")
-    # The voice's own language is English: that is what the phonemiser needs to read Latin-script Hinglish.
-    assert voice_language_for("hi-Latn") == "en-US"
+    # Hindi pronunciation uses the native Hindi phonemiser after script conversion.
+    assert voice_language_for("hi-Latn") == "hi"
     assert assignment.language == "hi-Latn"
     assert "no stock voice speaks hi-Latn" in assignment.rule
+
+
+def test_native_hinglish_adapter_preserves_script(tmp_path):
+    from types import SimpleNamespace
+
+    from dubverse_worker.tts.adapter import SynthesisAdapter
+
+    class TestChain:
+        def synthesize(self, text, spec, options):
+            assert options.language == "hi"
+            assert any("\u0900" <= char <= "\u097f" for char in text)
+            return SimpleNamespace(name="test"), SimpleNamespace(samples=np.zeros(2400), sample_rate=24000)
+
+    adapter = SynthesisAdapter(TestChain())
+    adapter.synthesize("namaste", language="hi-Latn", destination=tmp_path / "latin.wav")
+    assert adapter.last["normalisation"]["script_adapted"]
+    adapter.synthesize("नमस्ते", language="hi-Latn", destination=tmp_path / "hindi.wav")
+    assert not adapter.last["normalisation"]["script_adapted"]
 
 
 def test_a_language_with_its_own_voice_is_not_redirected():

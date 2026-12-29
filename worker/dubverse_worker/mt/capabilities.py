@@ -344,8 +344,8 @@ NMT = ProviderCapability(
     models=_models(
         ModelSpec(
             "opus-mt-ct2",
-            notes="Helsinki-NLP OPUS-MT weights (CC-BY-4.0) exported to CTranslate2 int8; "
-            "bilingual, ~100 MB per direction, mounted at MT_NMT_MODEL_DIR",
+            notes="OPUS-MT (CC-BY-4.0) and M2M100 (MIT) exported to CTranslate2 int8; "
+            "explicit pair allow-list, mounted at MT_NMT_MODEL_DIR",
         ),
     ),
     languages=frozenset({"en", "hi", "es", "ja"}),

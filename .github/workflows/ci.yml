@@ -145,7 +145,7 @@ jobs:
             worker/requirements.mt.lock.txt
 
       - name: 'Install worker dependencies (pinned lock)'
-        run: python -m pip install -r requirements.lock.txt
+        run: python -m pip install -r requirements.lock.txt pgserver==0.1.4
 
       - name: 'Install the translation runtime (pinned lock)'
         # ctranslate2 + sentencepiece, torch-free. The `nmt` tests check that the provider declares and validates

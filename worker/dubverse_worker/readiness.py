@@ -171,24 +171,41 @@ def evaluate_readiness(
 
         return accelerator_report().detail
 
+    # Keep the probes' actual verdicts: configured names alone do not make a full pipeline ready.
+    asr_check = _evaluate("asr", True, asr)
+    mt_check = _evaluate("mt", False, mt)
+    tts_check = _evaluate("tts", False, tts)
+    try:
+        model_check = models()
+    except Exception as error:
+        model_check = Check("models", True, False, str(error) or type(error).__name__)
+
+    from . import production_asr
+
+    qa_check = _evaluate("qa_asr", True, production_asr.probe) if production_asr.required() else None
+
+    def complete_pipeline() -> str:
+        detail = pipeline()
+        unavailable = [check.name for check in (asr_check, mt_check, tts_check, model_check) if not check.ok]
+        # Tests and callers that omit real probes only have configuration evidence.
+        real_probes = any(probe is not None for probe in (asr_probe, mt_probe, tts_probe))
+        if unavailable and (real_probes or not model_check.ok):
+            raise RuntimeError("full dubbing dependencies unavailable: " + ", ".join(unavailable))
+        if qa_check is not None and not qa_check.ok:
+            raise RuntimeError("full dubbing dependencies unavailable: qa_asr")
+        return detail
+
     return ReadinessReport(
         checks=(
             _evaluate("database", True, database_probe),
             _evaluate("ffmpeg", True, ffmpeg_probe),
-            _evaluate("asr", True, asr),
-            _evaluate("mt", False, mt),
-            _evaluate("tts", False, tts),
-            _evaluate("models", False, lambda: _must_succeed(models)),
+            asr_check,
+            mt_check,
+            tts_check,
+            model_check,
             _evaluate("accelerator", False, accelerator),
             _evaluate("spend_cap", True, spend_cap),
-            _evaluate("pipeline", False, pipeline),
+            _evaluate("pipeline", False, complete_pipeline),
+            *((qa_check,) if qa_check is not None else ()),
         )
     )
-
-
-def _must_succeed(probe: Callable[[], Check]) -> str:
-    """Adapt a `Check`-returning probe to `_evaluate`'s str-returning one, refusing a corrupted model."""
-    check = probe()
-    if not check.ok:
-        raise RuntimeError(check.detail)
-    return check.detail

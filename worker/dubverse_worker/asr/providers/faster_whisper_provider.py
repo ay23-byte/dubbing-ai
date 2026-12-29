@@ -53,7 +53,12 @@ class FasterWhisperProvider:
         except Exception:
             return False, "the faster-whisper package is not installed"
         if self.model_path:
-            return (Path(self.model_path).exists(), f"model path {self.model_path} does not exist")
+            root = Path(self.model_path)
+            missing = [name for name in ("model.bin", "config.json", "tokenizer.json")
+                       if not (root / name).is_file() or (root / name).stat().st_size == 0]
+            if missing:
+                return False, "incomplete local model: " + ", ".join(missing)
+            return True, ""
         return True, ""
 
     def _load(self):
@@ -72,6 +77,7 @@ class FasterWhisperProvider:
                 self.model_path or self.model_size,
                 device=self.device,
                 compute_type=self.compute_type,
+                local_files_only=bool(self.model_path),
             )
         except Exception as error:
             # Model download blocked, corrupt cache, unsupported compute type — all fatal here.

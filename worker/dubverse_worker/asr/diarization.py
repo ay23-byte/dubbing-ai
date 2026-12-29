@@ -615,6 +615,26 @@ def classify_diarizer(env: dict | None = None) -> str:
     choice = (source.get("DIARIZATION_PROVIDER") or "clustered").strip().lower()
     if choice in {"none", "off", "disabled"}:
         return "none"
-    if choice in {"pyannote"}:
-        return "pyannote"
-    return "clustered"
+    if choice in {"pyannote", "clustered"}:
+        return choice
+    raise DiarizationUnavailable(f"unknown DIARIZATION_PROVIDER: {choice}")
+
+
+def probe_diarizer(env: dict | None = None) -> str:
+    """Check the configured diarizer, without downloading gated weights."""
+    import importlib.util
+    import os
+
+    source = os.environ if env is None else env
+    choice = classify_diarizer(source)
+    if choice == "pyannote":
+        if not source.get("HF_TOKEN"):
+            raise DiarizationUnavailable("pyannote requires authorised gated weights (HF_TOKEN)")
+        try:
+            installed = importlib.util.find_spec("pyannote.audio") is not None
+        except ModuleNotFoundError:
+            installed = False
+        if not installed:
+            raise DiarizationUnavailable("pyannote.audio is not installed")
+        return "pyannote configured; live checkpoint load still required"
+    return choice

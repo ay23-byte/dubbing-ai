@@ -23,6 +23,7 @@ SECRET_ENV_NAMES = (
     "PROVIDER_API_KEY_ASR",
     "PROVIDER_API_KEY_MT",
     "PROVIDER_API_KEY_TTS",
+    "HF_TOKEN",
 )
 
 STAGES = ("asr", "mt", "tts", "separation")

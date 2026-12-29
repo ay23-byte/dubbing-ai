@@ -173,22 +173,50 @@ def noise_reduce(
         return np.array(x, copy=True), {"amount": 0.0, "applied": False, "energy_change_db": 0.0}
     stereo = x.ndim == 2
     channels = [x[0], x[1]] if stereo and x.shape[0] == 2 else ([x[:, 0], x[:, 1]] if stereo else [x])
-    processed = []
-    for channel in channels:
+    def reduce_block(channel: np.ndarray) -> np.ndarray:
         spec = stft(channel, n_fft=n_fft, hop=hop)
         magnitude = np.abs(spec)
         noise = np.percentile(magnitude, 15, axis=0)[None, :]
         snr = (magnitude**2) / (noise**2 + EPS)
-        # Wiener-flavoured: subtract a fraction of the estimated noise power, never more than `amount`.
         gain = 1.0 - amount * np.clip(1.0 / np.maximum(snr, 1.0), 0.0, 1.0)
         gain = moving_median(gain, 3, axis=0)
-        gain = np.clip(gain, 1.0 - amount, 1.0)
-        processed.append(istft(spec * gain, n_fft=n_fft, hop=hop, length=channel.size))
+        np.clip(gain, 1.0 - amount, 1.0, out=gain)
+        spec *= gain
+        return istft(spec, n_fft=n_fft, hop=hop, length=channel.size)
+
+    # Bound the largest time-frequency matrix, regardless of programme length. Estimate the
+    # room floor locally (8-second windows), overlapping adjacent estimates to avoid gain seams.
+    # Align the block stride to the STFT grid; use linear complementary weights so a constant
+    # signal is not amplified. Short clips retain the original whole-clip operation.
+    window = max(4 * n_fft, (8 * sample_rate // hop) * hop)
+    overlap = max(n_fft, (sample_rate // 4 // hop) * hop)
+    overlap = min(overlap, window // 4)
+    stride = window - overlap
+    processed = []
+    for channel in channels:
+        if channel.size <= window:
+            processed.append(reduce_block(channel))
+            continue
+        output = np.empty_like(channel)
+        for start in range(0, channel.size, stride):
+            end = min(start + window, channel.size)
+            block_out = reduce_block(channel[start:end])
+            if start:
+                n = min(overlap, block_out.size)
+                ramp = np.linspace(0.0, 1.0, n)
+                output[start:start+n] = output[start:start+n] * (1.0 - ramp) + block_out[:n] * ramp
+                output[start+n:end] = block_out[n:]
+            else:
+                output[:end] = block_out
+            if end == channel.size:
+                break
+        processed.append(output)
     out = np.stack(processed) if stereo else processed[0]
     change = db(float(np.sqrt(np.mean(np.square(as_mono(out))))) + EPS) - db(
         float(np.sqrt(np.mean(np.square(as_mono(x))))) + EPS
     )
-    return out, {"amount": round(amount, 3), "applied": True, "energy_change_db": round(change, 2)}
+    return out, {"amount": round(amount, 3), "applied": True, "energy_change_db": round(change, 2),
+                 "window_seconds": round(window / sample_rate, 3)}
 
 
 def duck_gain(
@@ -210,9 +238,12 @@ def duck_gain(
     if voice.size == 0:
         return np.ones(1), {"ducking": False, "active_ratio": 0.0, "depth_db": depth_db}
     frame = max(1, int(0.01 * sample_rate))
-    count = max(1, voice.size // frame)
+    count = voice.size // frame
     frames = voice[: count * frame].reshape(count, frame)
     envelope = np.sqrt(np.mean(np.square(frames), axis=1) + EPS)
+    if voice.size % frame:
+        tail = np.sqrt(np.mean(np.square(voice[count * frame:])) + EPS)
+        envelope = np.append(envelope, tail)
     envelope_db = 20.0 * np.log10(np.maximum(envelope, 1e-6))
     # Soft knee: full depth 12 dB above the threshold, no ducking 12 dB below it.
     knee = np.clip((envelope_db - (threshold_dbfs - 12.0)) / 24.0, 0.0, 1.0)

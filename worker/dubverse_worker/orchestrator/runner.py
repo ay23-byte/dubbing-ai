@@ -161,11 +161,12 @@ class JobRunner:
     # ---------------------------------------------------------------- run
     def run(self, job: dict, *, worker_id: str) -> RunOutcome:
         job_id = str(job["id"])
-        payload = dict(job.get("payload") or {})
+        payload = job.get("payload") or {}
         if isinstance(payload, str):  # psycopg returns jsonb as dict, but a fake may not
             import json
 
             payload = json.loads(payload)
+        payload = dict(payload)
         work_dir = self.work_root / job_id
         work_dir.mkdir(parents=True, exist_ok=True)
         outputs, done = self._checkpoint(job_id)
@@ -301,13 +302,18 @@ class JobRunner:
             summary = metrics_module.summarise_stage_metrics(stage_metrics)
             summary["skipped_stages"] = sorted(outcome.stages_skipped)
             summary["attempts"] = int(job.get("attempts") or 1)
-            self.store.complete(job_id=job_id, metrics=summary)
-            self.store.settle_charge(
-                workspace_id=str(job.get("workspace_id") or ""),
-                job_id=job_id,
-                minutes=float(payload.get("reserved_minutes") or 0.0),
-                note="dub delivered",
-            )
+            self._check_control(job_id)
+            publish = getattr(self.store, "complete_delivery", None)
+            if publish is not None:
+                publish(job=job, outputs=outputs, metrics=summary, worker_id=worker_id)
+            else:
+                self.store.complete(job_id=job_id, metrics=summary)
+                self.store.settle_charge(
+                    workspace_id=str(job.get("workspace_id") or ""),
+                    job_id=job_id,
+                    minutes=float(payload.get("reserved_minutes") or 0.0),
+                    note="dub delivered",
+                )
             outcome.status = "succeeded"
             outcome.progress = 100
             outcome.metrics = summary
@@ -318,6 +324,10 @@ class JobRunner:
             return self._cancel(job, work_dir=work_dir, outcome=outcome, stage=outcome.stage)
         except StagePaused:
             return self._pause(job, outcome=outcome, stage=outcome.stage)
+        except Exception as error:
+            self._fail(job, stage=outcome.stage or "upload", code=str(getattr(error, "code", "FINALISE_FAILED")),
+                       message=str(error), outcome=outcome)
+            return outcome
 
     # ---------------------------------------------------------------- terminal transitions
     def _release(self, job: dict, *, stage: str, code: str, message: str, outcome: RunOutcome) -> None:

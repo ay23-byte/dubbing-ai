@@ -21,21 +21,21 @@ test('the seeded project lists, opens and can be deleted', async ({ page, reques
 
   await page.goto('/studio');
   await expect(page.getByRole('heading', { name: STUDIO })).toBeVisible();
-  await expect(page.getByText("A's video").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Seeded project').first()).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: /open project/i }).first().click();
   await expect(page).toHaveURL(new RegExp(`/studio/${SEEDED_PROJECT}`));
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(/A's video/i);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Seeded project/i);
 
   // Back in the studio the project can be removed. Deletion is confirmed by `window.confirm`, which the
   // native-dialog handler accepts; there is no in-page modal. This spec used to look for one and click it
   // "if visible", which on a slower runner resolved to a button that had already been removed and turned
   // into a 60 s timeout (CI runs 52108047007 and 52115588797). Wait on the outcome instead of on a guess.
   await page.goto('/studio');
-  const row = page.getByText("A's video").first();
+  const row = page.getByText('Seeded project').first();
   await expect(row).toBeVisible({ timeout: 20_000 });
   page.on('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: /delete project/i }).first().click();
-  await expect(page.getByText("A's video")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByText('Seeded project')).toHaveCount(0, { timeout: 20_000 });
   await expect
     .poll(
       async () =>

@@ -19,6 +19,7 @@ check-runs API; otherwise as plain lines.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from typing import Any
@@ -111,7 +112,7 @@ def probe(
     import ctranslate2
     import sentencepiece
 
-    from .providers.local_nmt import SOURCE_SPM, TARGET_SPM
+    from .providers.local_nmt import SOURCE_SPM, TARGET_SPM, source_tokens
 
     # The conversion copies the SentencePiece models beside the CTranslate2 model, so they can be in the pair
     # folder or in its `model/` directory. Resolve them the way the provider does instead of assuming a layout:
@@ -125,7 +126,11 @@ def probe(
         return 4
     source_spm = sentencepiece.SentencePieceProcessor(model_file=str(source_spm_path))
     target_spm = sentencepiece.SentencePieceProcessor(model_file=str(target_spm_path))
-    tokens = list(source_spm.encode(text, out_type=str))
+    config = json.loads((model_dir / "config.json").read_text(encoding="utf-8"))
+    tokens = source_tokens(text, source_spm, auto_source_eos=config.get("add_source_eos") is True)
+    multilingual = source_spm_path.name == "sentencepiece.bpe.model"
+    if multilingual:
+        tokens.insert(0, f"__{source}__")
     _notice("probe source", f"{len(tokens)} pieces: {' '.join(tokens)}")
     _notice("probe target pieces", str(target_spm.encode("Good morning", out_type=str)))
 
@@ -195,6 +200,8 @@ def probe(
             ),
         }
         for label, options in settings.items():
+            if multilingual:
+                options["target_prefix"] = [[f"__{target}__"]]
             try:
                 output, rendered = _decode(translator, target_spm, tokens, **options)
             except Exception as error:  # pragma: no cover - depends on the wheel

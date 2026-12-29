@@ -263,7 +263,7 @@ export function createPostgresStore(db) {
       await requireActor(actor);
       return run(
         `select id, title, source_language, target_language, status, stage, progress,
-                duration_seconds, created_at, updated_at
+                duration_seconds, consent_attested, error_code, error_message, voice_id, credits_used, created_at, updated_at
            from projects
           where workspace_id = $1 and deleted_at is null
           order by created_at desc`,
@@ -303,7 +303,7 @@ export function createPostgresStore(db) {
       if (!/^\d+$/.test(String(projectId))) throw new NotFound('Project not found');
       const project = await one(
         `select id, workspace_id, title, source_language, target_language, status, stage, progress,
-                duration_seconds, consent_attested, created_at, updated_at
+                duration_seconds, consent_attested, error_code, error_message, voice_id, credits_used, created_at, updated_at
            from projects where id = $1 and deleted_at is null`,
         [String(projectId)],
       );
@@ -343,14 +343,16 @@ export function createPostgresStore(db) {
       );
     },
 
-    async listExports(actor, workspaceId) {
+    async listExports(actor, workspaceId, projectId = null) {
       await requireActor(actor);
       return run(
-        `select id, project_id, kind, bucket, object_key, bytes, created_at, expires_at
-           from exports
-          where workspace_id = $1 and deleted_at is null
-          order by created_at desc`,
-        [workspaceId],
+        `select e.id, e.project_id, e.kind, e.bucket, e.object_key, e.bytes, e.created_at, e.expires_at,
+                e.status, e.language, e.verified_at
+           from exports e join projects p on p.id = e.project_id and p.workspace_id = e.workspace_id and p.deleted_at is null
+          where e.workspace_id = $1 and e.deleted_at is null
+            and ($2::bigint is null or e.project_id = $2)
+          order by e.created_at desc`,
+        [workspaceId, projectId],
       );
     },
 
@@ -445,7 +447,11 @@ export function createPostgresStore(db) {
         `select count(*)::int                                               as total,
                 count(*) filter (where status = 'verified')::int            as verified,
                 count(*) filter (where status <> 'verified')::int           as unverified,
-                count(*) filter (where kind = 'video' and status = 'verified')::int as verified_videos
+                count(*) filter (where kind = 'video' and status = 'verified' and exists (
+                  select 1 from dubbing_jobs j where j.id::text=exports.verification->>'worker_job_id'
+                    and j.workspace_id=exports.workspace_id and j.project_id=exports.project_id and j.status='succeeded'
+                    and exports.object_key like exports.workspace_id::text || '/' || exports.project_id::text ||
+                        '/exports/' || j.id::text || '-%'))::int as verified_videos
            from exports
           where workspace_id = $1 and project_id = $2 and deleted_at is null`,
         [workspaceId, String(projectId)],
@@ -522,8 +528,16 @@ export function createPostgresStore(db) {
       if (!OWNED_TABLES.has(table)) throw new StoreError('Table is not object-addressable', { code: 'INVALID_INPUT' });
       if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return null;
       return one(
-        `select id, workspace_id, project_id, bucket, object_key, kind
-           from ${table} where id = $1`,
+        `select o.id, o.workspace_id, o.project_id, o.bucket, o.object_key, o.kind
+                 ${table === 'exports' ? `, o.status, o.expires_at, o.verified_at,
+                   exists(select 1 from dubbing_jobs j
+                    where j.id::text=o.verification->>'worker_job_id' and j.workspace_id=o.workspace_id
+                      and j.project_id=o.project_id and j.status='succeeded'
+                      and o.object_key like o.workspace_id::text || '/' || o.project_id::text || '/exports/' || j.id::text || '-%') as worker_verified` : ''}
+           from ${table} o
+           left join projects p on p.id = o.project_id and p.workspace_id = o.workspace_id and p.deleted_at is null
+          where o.id = $1 and o.deleted_at is null
+            and (o.project_id is null or p.id is not null)`,
         [id],
       );
     },
@@ -617,6 +631,48 @@ export function createPostgresStore(db) {
      * Only a job row is written; the worker decides whether it can run. If no ASR provider is
      * configured the job is released back to `queued` by the worker rather than faked (rule R3).
      */
+    async getActiveDubJob(actor, projectId, workspaceId) {
+      await requireActor(actor);
+      return one(
+        `select id,status,payload->>'source_asset_id' as source_asset_id from dubbing_jobs where project_id=$1 and workspace_id=$2
+           and kind in ('dub','redub') and status in ('queued','running','paused')
+           order by created_at desc limit 1`, [projectId, workspaceId]);
+    },
+
+    async countActiveDubJobs(actor, workspaceId) {
+      await requireActor(actor);
+      const row = await one(
+        `select count(*)::int as total from dubbing_jobs where workspace_id=$1
+           and kind in ('dub','redub') and status in ('queued','running','paused')`, [workspaceId]);
+      return row.total;
+    },
+
+    async queuePrivateDub(actor, projectId, workspaceId, assetId, requestId) {
+      await requireActor(actor);
+      // An existing idempotency constraint makes repeated starts of the same source safe.
+      const key = `private-dub:${projectId}:${assetId}`;
+      const queued = await one(
+        `with candidate as (
+           select p.id,p.workspace_id,m.id as asset
+             from projects p join media_assets m on m.project_id=p.id and m.workspace_id=p.workspace_id
+             join upload_sessions u on u.project_id=p.id and u.object_key=m.object_key
+            where p.id=$1 and p.workspace_id=$2 and p.consent_attested and p.deleted_at is null
+              and m.id=$3 and m.kind='source' and m.bucket='media' and m.deleted_at is null
+              and u.status='completed' and u.received_bytes=m.bytes
+         ), inserted as (
+           insert into dubbing_jobs (workspace_id,project_id,created_by,kind,status,payload,correlation_id,idempotency_key)
+           select workspace_id,id,$4,'dub','queued',jsonb_build_object('source_asset_id',asset),$5,$6 from candidate
+           on conflict do nothing
+           returning id,project_id,status,payload->>'source_asset_id' as source_asset_id
+         ), updated as (
+           update projects p set status='queued',stage='upload',progress=0,error_code=null,error_message=null,updated_at=now()
+             from inserted j where p.id=j.project_id returning p.id
+         )
+         select id,status,source_asset_id from inserted`, [projectId, workspaceId, assetId, actor, requestId, key]);
+      return queued ?? await one(`select id,status,payload->>'source_asset_id' as source_asset_id from dubbing_jobs where workspace_id=$1 and idempotency_key=$2`, [workspaceId,key])
+        ?? this.getActiveDubJob(actor, projectId, workspaceId);
+    },
+
     async queueTranscription(actor, { projectId, language, diarize }, requestId) {
       await requireActor(actor);
       const project = await one(
