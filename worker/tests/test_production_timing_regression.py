@@ -172,3 +172,15 @@ def test_pause_compaction_only_removes_quiet_interior_and_preserves_voice():
     compacted, report = compact_internal_pauses(signal, sr, remove_ms=1000)
     assert report["removed_ms"] == 0
     assert np.array_equal(compacted, signal)
+
+
+def test_hindi_time_variants_keep_facts_and_object_markers():
+    from dubverse_worker.mt.duration import calendar_facts, hindi_time_variants
+
+    line = "पार्सल 56789 9 मई को भेजा गया और शुक्रवार को पहुंचता है।"
+    forms = hindi_time_variants(line)
+    assert len(forms) == 3
+    assert forms[0] == "पार्सल 56789 9 मई भेजा गया और शुक्रवार पहुंचता है।"
+    assert all(calendar_facts(form, "hi") == calendar_facts(line, "hi") for form in forms)
+    assert hindi_time_variants("सीमा को भेजा गया।") == []
+    assert hindi_time_variants("सोमवार को छुट्टी है।") == []

@@ -12,6 +12,9 @@ number that was measured is written as a number. Where something is unverified, 
 
 ## Unreleased — PR #19 CI and timing fixes
 
+- Screen optional Hindi time expressions alongside neural paraphrases for audio overruns. Preserve
+  dates, identifiers and verb tense, and measure each shortlisted take against the original limits.
+
 - Compare multilingual calendar dates by month and day instead of rejecting an added numeric month.
   Preserve exact remaining numeric identifiers. Japanese labelled IDs are spoken digit by digit,
   and short scheduled-delivery phrasing is considered by the same semantic screen.

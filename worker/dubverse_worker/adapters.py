@@ -200,7 +200,7 @@ class TranslationAdapter:
         index: int, slot_ms: int, glossary: dict | None = None,
     ) -> list[str]:
         """Measured-overrun repair using only an already configured local NMT engine."""
-        from .mt.duration import acceptable
+        from .mt.duration import acceptable, hindi_time_variants
         from .mt.glossary import parse_glossary
         from .mt.types import MtError, TranslationSegment
 
@@ -219,7 +219,15 @@ class TranslationAdapter:
         # A bounded shortlist, ordered by estimated spoken length. Every retained
         # alternative still needs the semantic screen and a real audio render.
         selected = []
-        for candidate in sorted(alternatives, key=len)[:16]:
+        shortlist = sorted(alternatives, key=len)[:16]
+        if target == "hi":
+            # Keep the original shortlist intact. The shortest neural paraphrases
+            # can fail QA, while a small edit to a longer one can fit the audio.
+            variants = dict.fromkeys(
+                form for line in [original, *shortlist] for form in hindi_time_variants(line)
+            )
+            shortlist = list(dict.fromkeys([*sorted(variants, key=len)[:12], *shortlist]))
+        for candidate in shortlist:
             try:
                 back = reverse(candidate, source, target)
             except MtError:

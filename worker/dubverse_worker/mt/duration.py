@@ -153,3 +153,21 @@ def acceptable(
 
     score = chrf(candidate_back, source.source_text)
     return score >= max(BACK_TRANSLATION_FLOOR, chrf(original_back, source.source_text) - 0.03)
+
+
+def hindi_time_variants(text: str) -> list[str]:
+    """Offer optional temporal postposition elision without changing verb tense or facts.
+
+    Keep object markers intact. Restrict elision to calendar expressions immediately
+    followed by a known event verb. Each form still goes through reverse MT and QA.
+    """
+    months = "|".join(_MONTHS["hi"])
+    weekday = r"(?:सोम|मंगल|बुध|गुरु|शुक्र|शनि|रवि)वार"
+    date = rf"(?<!\d)\d{{1,2}}\s+(?:{months})"
+    event = r"(?=\s+(?:भेज|मिल|आए|पहुं|पहुँ|हो|गया|गई|निकले|रवाना|शुरू))"
+    forms = []
+    for when in (rf"{date}|{weekday}", date, weekday):
+        variant = re.sub(rf"((?:{when}))\s+को{event}", r"\1", text)
+        if variant != text and variant not in forms:
+            forms.append(variant)
+    return forms
