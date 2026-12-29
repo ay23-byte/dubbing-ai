@@ -128,6 +128,9 @@ def probe(
     target_spm = sentencepiece.SentencePieceProcessor(model_file=str(target_spm_path))
     config = json.loads((model_dir / "config.json").read_text(encoding="utf-8"))
     tokens = source_tokens(text, source_spm, auto_source_eos=config.get("add_source_eos") is True)
+    multilingual = source_spm_path.name == "sentencepiece.bpe.model"
+    if multilingual:
+        tokens.insert(0, f"__{source}__")
     _notice("probe source", f"{len(tokens)} pieces: {' '.join(tokens)}")
     _notice("probe target pieces", str(target_spm.encode("Good morning", out_type=str)))
 
@@ -197,6 +200,8 @@ def probe(
             ),
         }
         for label, options in settings.items():
+            if multilingual:
+                options["target_prefix"] = [[f"__{target}__"]]
             try:
                 output, rendered = _decode(translator, target_spm, tokens, **options)
             except Exception as error:  # pragma: no cover - depends on the wheel

@@ -1,35 +1,10 @@
-"""Local neural machine translation: OPUS-MT (Marian) checkpoints executed by CTranslate2.
+"""Offline neural translation using OPUS-MT and M2M100 checkpoints in CTranslate2.
 
-Why this engine exists at all. Before Phase 14 the repository could *describe* translation — providers,
-capabilities, prompts, glossaries, metrics — but the only engine it could actually execute was transliteration
-(`script_variant`), and every other provider needed a vendor key or a Hugging Face pipeline with `torch`. The
-result was an honest but useless position: cross-language dubbing could not be demonstrated, only promised.
-
-OPUS-MT is the right fit for a CPU-only deployment:
-
-  * the weights are **CC-BY-4.0** (attribution, commercial use allowed), trained by the OPUS project;
-  * the checkpoints are small — 74-77 M parameters, ~100 MB each — so six directions cost less than one Whisper
-    `small` and load in under a second;
-  * they are bilingual, so the model for `en → hi` can only ever write Hindi; a mis-set language tag cannot make
-    it answer in the wrong language, which is the failure mode a multilingual checkpoint has;
-  * the export to CTranslate2 is int8 and runs on the same runtime the recogniser already ships.
-
-What this adapter deliberately does *not* do:
-
-  * it does not download anything at request time — weights must be present under `MT_NMT_MODEL_DIR`
-    (`python -m dubverse_worker.mt.fetch_nmt --convert …` puts them there);
-  * it does not claim a pair it has no checkpoint for: `validate()` lists the pairs on disk, and a missing pair
-    raises `MT_MODEL_MISSING` naming the directory it looked in;
-  * it does not pretend to support register control. A bilingual Marian model has no style parameter, so
-    `tones={"neutral"}` and a `formal` request is refused rather than silently answered plainly;
-  * it does not pivot. `hi → es` has no checkpoint here and is refused, instead of being routed through English
-    and called translation.
-
-The tokenisation recipe is the one Argos Translate uses for the same checkpoints: SentencePiece source encoding,
-CTranslate2 decoding with the model-owned decoder start token, explicit source EOS when required,
-SentencePiece target decoding, then a light
-detokenisation pass for punctuation spacing. `worker/tests/test_phase14_nmt.py` pins the recipe with injected
-fakes so the assembly logic is testable without a 100 MB download.
+Spanish uses bilingual Marian models (CC-BY-4.0); Hindi and Japanese use the
+commercially permitted M2M100 checkpoint (MIT), with explicit language tags.
+Both are provisioned offline, with no request-time downloads or hosted API.
+Only the six declared directions and neutral tone are supported. The serving
+image requires SentencePiece and CTranslate2, not torch or transformers.
 """
 
 from __future__ import annotations
@@ -76,8 +51,8 @@ PAIR_DIRECTORY = re.compile(r"^(?P<source>[a-z]{2,3}(?:-[A-Za-z]{2,4})?)[-_](?P<
 
 #: SentencePiece model file names in the layouts we accept: our own conversion writes `source.spm`/`target.spm`;
 #: an Argos package carries one shared `sentencepiece.model`.
-SOURCE_SPM = ("source.spm", "spm.source.model", "sentencepiece.model")
-TARGET_SPM = ("target.spm", "spm.target.model", "sentencepiece.model")
+SOURCE_SPM = ("source.spm", "spm.source.model", "sentencepiece.model", "sentencepiece.bpe.model")
+TARGET_SPM = ("target.spm", "spm.target.model", "sentencepiece.model", "sentencepiece.bpe.model")
 
 #: Punctuation that must hug the preceding token in Latin and Devanagari output. Japanese and Chinese use
 #: full-width forms that SentencePiece already places correctly, so they are left alone.
@@ -116,7 +91,7 @@ def detokenise(text: str) -> str:
 
 
 class LocalNmtProvider:
-    """Bilingual OPUS-MT translation executed by CTranslate2."""
+    """Bilingual and multilingual offline translation executed by CTranslate2."""
 
     name = "nmt"
 
@@ -146,7 +121,7 @@ class LocalNmtProvider:
         #: Injected in tests, and usable by an operator who wants a different CTranslate2 entry point.
         self._translator_factory = translator_factory
         self._tokenizer_factory = tokenizer_factory
-        self._models: dict[tuple[str, str], tuple[Any, Any, Any, bool]] = {}
+        self._models: dict[tuple[str, str], tuple[Any, Any, Any, bool, bool]] = {}
 
     # ------------------------------------------------------------------ discovery
     def pair_directory(self, source: str, target: str) -> Path | None:
@@ -210,7 +185,7 @@ class LocalNmtProvider:
         )
 
     # ------------------------------------------------------------------ loading
-    def _load(self, source: str, target: str) -> tuple[Any, Any, Any, bool]:
+    def _load(self, source: str, target: str) -> tuple[Any, Any, Any, bool, bool]:
         key = (source, target)
         if key in self._models:
             return self._models[key]
@@ -264,7 +239,8 @@ class LocalNmtProvider:
         # model config rather than sending either no EOS or two of them.
         config_file = model_dir / "config.json"
         config = json.loads(config_file.read_text(encoding="utf-8")) if config_file.is_file() else {}
-        loaded = (translator, source_spm, target_spm, config.get("add_source_eos") is True)
+        multilingual = source_spm_path.name == "sentencepiece.bpe.model"
+        loaded = (translator, source_spm, target_spm, config.get("add_source_eos") is True, multilingual)
         self._models[key] = loaded
         return loaded
 
@@ -277,8 +253,10 @@ class LocalNmtProvider:
         return None
 
     # ------------------------------------------------------------------ translation
-    def _translate_one(self, text: str, loaded: tuple[Any, Any, Any, bool]) -> str:
-        translator, source_spm, target_spm, auto_source_eos = loaded
+    def _translate_one(
+        self, text: str, loaded: tuple[Any, Any, Any, bool, bool], source: str, target: str
+    ) -> str:
+        translator, source_spm, target_spm, auto_source_eos, multilingual = loaded
         tokens = source_tokens(text, source_spm, auto_source_eos=auto_source_eos)
         if not tokens:
             return ""
@@ -295,17 +273,31 @@ class LocalNmtProvider:
         # told when to stop *and* that the recogniser will hand it two-word segments.
         source_length = len(tokens) - int(tokens[-1] == START_TOKEN)
         limit = min(self.max_decoding_length, max(8, 3 * source_length + 8))
+        kwargs: dict[str, Any] = {}
+        target_tag = f"__{target}__"
+        if multilingual:
+            tokens.insert(0, f"__{source}__")
+            kwargs["target_prefix"] = [[target_tag]]
+        beam = max(4, self.beam_size) if multilingual else self.beam_size
+
+        def decode_hypothesis(result: Any) -> list[str]:
+            hypotheses = getattr(result, "hypotheses", None) or [result]
+            output = list(hypotheses[0])
+            if output and output[0] == START_TOKEN:
+                output = output[1:]
+            if multilingual and output and output[0] == target_tag:
+                output = output[1:]
+            return output
+
         results = translator.translate_batch(
             [tokens],
-            beam_size=self.beam_size,
+            beam_size=beam,
             max_decoding_length=limit,
             end_token=START_TOKEN,
             no_repeat_ngram_size=self.no_repeat_ngram_size,
+            **kwargs,
         )
-        hypotheses = getattr(results[0], "hypotheses", None) or [results[0]]
-        output_tokens = list(hypotheses[0])
-        if output_tokens and output_tokens[0] == START_TOKEN:
-            output_tokens = output_tokens[1:]
+        output_tokens = decode_hypothesis(results[0])
         if not output_tokens:
             return ""
         if degenerate(output_tokens):
@@ -313,16 +305,14 @@ class LocalNmtProvider:
             # refusal rather than a line of nonsense spoken in a customer's language.
             retried = translator.translate_batch(
                 [tokens],
-                beam_size=self.beam_size,
+                beam_size=beam,
                 max_decoding_length=limit,
                 end_token=START_TOKEN,
                 no_repeat_ngram_size=self.no_repeat_ngram_size,
                 repetition_penalty=1.2,
+                **kwargs,
             )
-            retry_hypotheses = getattr(retried[0], "hypotheses", None) or [retried[0]]
-            output_tokens = list(retry_hypotheses[0])
-            if output_tokens and output_tokens[0] == START_TOKEN:
-                output_tokens = output_tokens[1:]
+            output_tokens = decode_hypothesis(retried[0])
             if not output_tokens or degenerate(output_tokens):
                 raise InvalidStructuredOutput(
                     "the model produced a repeating hypothesis for this segment",
@@ -348,7 +338,7 @@ class LocalNmtProvider:
         started = time.perf_counter()
         mapped: dict[int, str] = {}
         for segment in batch.segments:
-            text = self._translate_one(segment.source_text.strip(), loaded)
+            text = self._translate_one(segment.source_text.strip(), loaded, source, target)
             if not text:
                 raise InvalidStructuredOutput(
                     f"the {source} -> {target} model produced no text for segment {segment.segment_id}",
@@ -368,6 +358,6 @@ class LocalNmtProvider:
                 output_chars=sum(len(value) for value in mapped.values()),
                 latency_ms=round(elapsed_ms, 1),
             ),
-            model=f"opus-mt-ct2:{source}-{target}",
+            model=f"{'m2m100-ct2' if loaded[4] else 'opus-mt-ct2'}:{source}-{target}",
             detected_source_language=source,
         )

@@ -70,11 +70,13 @@ def test_the_provider_does_not_import_torch_or_transformers_anywhere() -> None:
 
 def test_the_fetch_script_declares_the_same_directions_as_the_capability() -> None:
     from dubverse_worker.mt.capabilities import NMT
-    from dubverse_worker.mt.fetch_nmt import PAIRS
+    from dubverse_worker.mt.fetch_nmt import M2M100, M2M100_REVISION, PAIRS
 
     declared = {tuple(pair.split("-")) for pair in PAIRS}
     assert declared == NMT.pairs
-    assert PAIRS["en-ja"] == "Helsinki-NLP/opus-mt-en-jap", "the upstream id is en-jap, not en-ja"
+    assert all(PAIRS[pair] == M2M100 for pair in ("en-hi", "hi-en", "en-ja", "ja-en"))
+    assert re.fullmatch(r"[0-9a-f]{40}", M2M100_REVISION)
+    assert PAIRS["en-es"] == "Helsinki-NLP/opus-mt-en-es"
 
 
 def test_nllb_stays_forbidden() -> None:

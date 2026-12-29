@@ -9,7 +9,7 @@ each engine is in `docs/phase05/` … `docs/phase10/` and summarised in `docs/PH
 | Stage | Variable | What it does | Local option | Hosted option |
 |---|---|---|---|---|
 | Transcription | `ASR_PROVIDER` | source audio → timed transcript | `pocketsphinx` (en-US only), `faster_whisper` (multilingual) | `hosted_whisper` |
-| Translation | `MT_PROVIDER` | transcript → target language | `nmt` (provisioned OPUS-MT pairs) | hosted MT adapter |
+| Translation | `MT_PROVIDER` | transcript → target language | `nmt` (provisioned local NMT pairs) | hosted MT adapter |
 | Voice | `TTS_PROVIDER` | translated text → speech | `kokoro` (9 languages/accents), `piper`, `espeak` | hosted TTS adapter |
 | Separation | `SEPARATION_PROVIDER` | optional music/voice split | — | adapter |
 
@@ -34,7 +34,7 @@ export FASTER_WHISPER_MODEL_PATH=/models/whisper
 
 ### Translation
 
-The commercial local provider is `nmt` (OPUS-MT, CC-BY-4.0 with attribution), with six provisionable directions between English and Hindi, Spanish or Japanese. NLLB non-commercial weights are not enabled. The
+The commercial local provider is `nmt` (Spanish OPUS-MT, CC-BY-4.0 with attribution; Hindi/Japanese M2M100, MIT), with six provisionable directions between English and Hindi, Spanish or Japanese. NLLB non-commercial weights are not enabled. When upgrading legacy OPUS-MT installations, provision a fresh model directory before switching the mount; old checkpoints are not silently relabelled. The
 capability file that ships (`server/translation-capabilities.json`) is generated from the engine's own
 registry, and a test fails if the two drift.
 
@@ -107,7 +107,7 @@ That is rule R1, and it is enforced by the readiness gate rather than by discipl
 
 ## Production model verification
 
-The production Compose template selects Faster-Whisper, OPUS-MT and Kokoro with a zero hosted-provider
+The production Compose template selects Faster-Whisper, local NMT and Kokoro with a zero hosted-provider
 spend cap. Populate the read-only model mount before starting. The second-pass lexical gate requires
 a *different* local Faster-Whisper checkpoint (default small versus base). Use the existing fetcher with
 a reviewed immutable revision, on a machine that can reach the model host:
@@ -144,7 +144,7 @@ python -m dubverse_worker.provision_models --root /srv/dubverse/models
 ```
 
 The first command resolves immutable revisions, downloads or converts the two Whisper checkpoints
-and the registered OPUS-MT pairs, and installs the pinned Kokoro assets. The second only verifies local
+and the registered local NMT pairs, and installs the pinned Kokoro assets. The second only verifies local
 files, never downloads them. Mount that directory read-only as /models for production Compose.
 Primary ASR pin verification is mandatory by default in that deployment. Model integrity checks
 do not constitute successful inference; perform the real acceptance matrix before offering the service.

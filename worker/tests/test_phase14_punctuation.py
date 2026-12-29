@@ -183,3 +183,13 @@ def test_a_finished_sentence_is_not_glued_to_the_next_one() -> None:
         ]
     )
     assert len(merged) == 2
+
+def test_real_comma_pause_does_not_create_subsecond_dub_slot() -> None:
+    rows = [
+        {"index": 0, "start_ms": 0, "end_ms": 460, "text": "Good morning,", "speaker": "SPK_1"},
+        {"index": 1, "start_ms": 920, "end_ms": 2820, "text": "this is Priya.", "speaker": "SPK_1"},
+    ]
+    merged = merge_fragments(rows)
+    assert len(merged) == 1
+    assert merged[0]["text"] == "Good morning, this is Priya."
+    assert (merged[0]["start_ms"], merged[0]["end_ms"]) == (0, 2820)

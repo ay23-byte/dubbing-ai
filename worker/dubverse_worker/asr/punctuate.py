@@ -319,7 +319,7 @@ def merge_fragments(rows: list[dict], *, language: str = "en", gap_ms: int = MER
         same_speaker = (previous.get("speaker") or None) == (row.get("speaker") or None)
         candidate = f"{previous['text']} {text}".strip()
         if (
-            gap <= gap_ms
+            gap <= (max(gap_ms, 750) if previous["text"].endswith((",", ":", "，", "、")) else gap_ms)
             and same_speaker
             and text
             and not ends_sentence(previous["text"])

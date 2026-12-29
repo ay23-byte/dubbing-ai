@@ -20,6 +20,10 @@ number that was measured is written as a number. Where something is unverified, 
   Keep per-line translation and timing evidence when the cross-language run fails.
 - Preserve canonical Hindi speech while generating romanized subtitles, select native Hindi voices, and test the
   larger Whisper small checkpoint for cross-language acceptance.
+- Merge comma-delimited ASR fragments across a measured short pause, retaining the source timestamps.
+- Replace Hindi/Japanese Marian weights with pinned MIT M2M100 int8 weights and explicit language tags;
+  retain the Spanish Marian models. Invalidate the old model cache and record model-specific attribution.
+  Live model quality and duration acceptance are pending the new CI run.
 - Add focused timing and input-token regression tests. Full PostgreSQL, browser and live multilingual acceptance
   remain CI gates.
 
