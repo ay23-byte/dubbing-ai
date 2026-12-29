@@ -158,7 +158,8 @@ class DeliveryStore(PipelineStore):
                 )
             minutes = math.ceil(float(outputs["validate"]["duration_seconds"]) / 60 * 100) / 100
             cursor.execute(
-                "select * from app.settle_credits(%(workspace)s::uuid,%(job_id)s,%(minutes)s,'verified dub delivered')",
+                "select * from app.settle_credits("
+                "%(workspace)s::uuid,%(job_id)s,%(minutes)s::numeric,'verified dub delivered')",
                 {**params, "minutes": minutes},
             )
             cursor.execute(

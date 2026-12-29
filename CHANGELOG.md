@@ -10,6 +10,14 @@ number that was measured is written as a number. Where something is unverified, 
 
 ---
 
+## Unreleased — PR #19 CI and timing fixes
+
+- Match PostgreSQL credit function signatures explicitly for reserve and settle calls, including atomic delivery.
+- Use the real seeded project title in browser lifecycle and screenshot assertions.
+- Share measured silence budgets between synthesis and alignment, preserve segment IDs, and record the selected
+  take's actual rate. Use bounded per-voice re-synthesis and sample-accurate placements; refuse speech overruns.
+- Add focused timing regression tests. Full PostgreSQL, browser and live multilingual acceptance remain CI gates.
+
 ## [v0.18.0-rc.1] — 2026-12-26 — the release audit that decided not to call it a release
 
 Phase 18 audited all eighteen phases against the repository rather than against the phase reports, and published

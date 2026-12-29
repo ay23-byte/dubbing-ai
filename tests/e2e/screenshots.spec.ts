@@ -37,7 +37,7 @@ test('capture the product surface', async ({ page, request }) => {
   await page.goto('/studio');
   await signIn(page, account);
   await page.goto('/studio');
-  await expect(page.getByText("A's video").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Seeded project').first()).toBeVisible({ timeout: 20_000 });
   await shot(page, '03-studio-projects');
 
   await page.goto(`/studio/${SEEDED_PROJECT}`);

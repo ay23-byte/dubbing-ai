@@ -255,14 +255,14 @@ SELECT id, status, attempts, created_at FROM dubbing_jobs
 #: hold from a replay, which is what the duplicate-request test asserts.
 RESERVE_SQL = """
 SELECT reserved, balance_after, created
-  FROM app.reserve_credits(%(workspace_id)s::uuid, %(job_id)s, %(minutes)s, %(note)s);
+  FROM app.reserve_credits(%(workspace_id)s::uuid, %(job_id)s, %(minutes)s::numeric, %(note)s);
 """
 
 #: Settlement releases the hold and charges the measured amount in one transaction. `settled` is false
 #: on a replay, so a retried settle cannot charge twice.
 SETTLE_SQL = """
 SELECT charged, balance_after, settled
-  FROM app.settle_credits(%(workspace_id)s::uuid, %(job_id)s, %(minutes)s, %(note)s);
+  FROM app.settle_credits(%(workspace_id)s::uuid, %(job_id)s, %(minutes)s::numeric, %(note)s);
 """
 
 REFUND_SQL = """
