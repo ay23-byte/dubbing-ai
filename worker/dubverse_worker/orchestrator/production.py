@@ -230,7 +230,10 @@ def translate(context: StageContext) -> dict:
         for position, row in enumerate(rows)
     ]
     context.report_progress(10)
-    translated = adapter.translate(candidates, source=source, target=target, **settings)
+    # Romanized Hindi is a script of Hindi. Bilingual NMT checkpoints do not
+    # translate English directly into a writing-system variant.
+    translate_target = "hi" if target == "hi-Latn" and source != "hi" else target
+    translated = adapter.translate(candidates, source=source, target=translate_target, **settings)
     context.report_progress(90)
 
     by_index = {segment.index: segment for segment in translated}
@@ -248,6 +251,13 @@ def translate(context: StageContext) -> dict:
                 "speaker": row.get("speaker"),
             }
         )
+
+    if target == "hi-Latn" and translate_target == "hi":
+        from ..mt.transliterate import to_hinglish
+
+        for item in output:
+            item["spoken_text"] = item["translated_text"]
+            item["translated_text"] = to_hinglish(item["translated_text"])
 
     outcome = getattr(adapter, "last_outcome", None)
     quality = outcome.as_dict() if outcome is not None and hasattr(outcome, "as_dict") else None
@@ -344,7 +354,8 @@ def synthesize(context: StageContext) -> dict:
         # Speak the translated line. Before Phase 11 this passed `str(segment)` — the Python repr of a
         # dict — so a job would have synthesised punctuation and field names instead of the script.
         text = str(
-            segment.get("translated_text") or segment.get("source_text") or segment.get("text") or ""
+            (segment.get("spoken_text") if target == "hi-Latn" else None)
+            or segment.get("translated_text") or segment.get("source_text") or segment.get("text") or ""
         ).strip()
         if not text:
             raise StageFailed(

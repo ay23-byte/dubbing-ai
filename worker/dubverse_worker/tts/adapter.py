@@ -28,9 +28,9 @@ def _speakable(text: str, language: str) -> tuple[str, dict]:
     Failure to normalise must never fail a synthesis: the normaliser refuses empty or oversized input, and a
     stage that already has text should speak it rather than raise. The fallback is recorded instead.
     """
-    from .text import normalize
-
     try:
+        from .text import normalize
+
         normalized = normalize(text, language)
     except Exception as error:
         return text, {"applied": False, "reason": f"{type(error).__name__}: {error}"}
@@ -70,15 +70,25 @@ class SynthesisAdapter:
         else:
             spec = resolve_voice(voice_id)
 
-        # Synthesise in the *voice's* language, not the requested one. They differ only when the requested
-        # language has no native voice (Hinglish is spoken with English voices): the phonemiser must match
-        # the voice, or the engine pronounces the line with the wrong phoneme set and produces noise.
+        # The phonemiser must match the voice. Romanized Hindi is a writing system, not
+        # an English pronunciation, so convert it before handing it to a Hindi voice.
         spoken_as = spec.language or language
         requested_rate = float(max(0.85, min(1.35, rate or 1.0)))
         # Phase 15.04-15.06: normalise before speaking. The engine (`tts.synth`) has always done this, but the
         # adapter the production stages use went straight to the provider, so "₹1,299", "3/4", "API" and
         # "priya@example.com" reached the model exactly as written and were read as glyphs or skipped.
-        spoken_text, normalisation = _speakable(text, spoken_as)
+        text_for_speech = text
+        script_adapted = False
+        if language == "hi-Latn" and spoken_as == "hi":
+            from ..mt.transliterate import to_devanagari
+
+            # The translation stage may already provide canonical Devanagari;
+            # do not convert it back and forth through a lossy Latin spelling.
+            if not any("\u0900" <= char <= "\u097f" for char in text):
+                text_for_speech = to_devanagari(text).text
+                script_adapted = True
+        spoken_text, normalisation = _speakable(text_for_speech, spoken_as)
+        normalisation["script_adapted"] = script_adapted
         provider, audio = self.chain.synthesize(
             spoken_text, spec, SynthesisOptions(language=spoken_as, voice_id=spec.id, rate=requested_rate)
         )

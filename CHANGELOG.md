@@ -18,6 +18,8 @@ number that was measured is written as a number. Where something is unverified, 
   take's actual rate. Use bounded per-voice re-synthesis and sample-accurate placements; refuse speech overruns.
 - Supply the source end token required by converted Marian models, respecting native CTranslate2 automatic EOS.
   Keep per-line translation and timing evidence when the cross-language run fails.
+- Preserve canonical Hindi speech while generating romanized subtitles, select native Hindi voices, and test the
+  larger Whisper small checkpoint for cross-language acceptance.
 - Add focused timing and input-token regression tests. Full PostgreSQL, browser and live multilingual acceptance
   remain CI gates.
 

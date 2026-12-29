@@ -304,6 +304,7 @@ def transliterate_output(context: StageContext, source_script: str, target_scrip
         if latin != text:
             converted += 1
             characters += len(text)
+        row["spoken_text"] = text
         row["translated_text"] = latin
     context.outputs["translate"] = {**context.output("translate"), "segments": rows}
     return {

@@ -204,6 +204,7 @@ jobs:
           set -o pipefail
           docker build --progress=plain -f worker/Dockerfile --target cpu \
             --build-arg FETCH_MODELS=1 \
+            --build-arg WHISPER_MODEL=small \
             --build-arg INSTALL_MT=1 \
             -t dubverse-worker:cpu-phase14 . 2>&1 | tee "$RUNNER_TEMP/build-cpu.log"
 

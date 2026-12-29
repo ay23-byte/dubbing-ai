@@ -97,13 +97,9 @@ STOCK_VOICES: tuple[VoiceSpec, ...] = tuple(_kokoro_spec(*row) for row in KOKORO
 #: Languages the shipped voice bank can actually speak. Anything else is refused before a job is queued.
 SUPPORTED_LANGUAGES: tuple[str, ...] = tuple(sorted({voice.language for voice in STOCK_VOICES}))
 
-#: Languages this product accepts as a *target* even though no stock voice speaks them natively, and the
-#: voice language used instead. Hinglish is written in Latin script and pronounced with English phonetics,
-#: which is how it is actually spoken; refusing it outright (the behaviour until Phase 11) meant the
-#: product could not dub into one of its five advertised target languages at all. The substitution is
-#: recorded in the assignment rule, so a reviewer can see it rather than discover it by ear.
-VOICE_LANGUAGE_FALLBACK: dict[str, str] = {"hi-Latn": "en-US"}
-
+#: Romanized Hindi is pronounced using native Hindi voices. The synthesis
+#: adapter converts the script (or uses the original Hindi translation).
+VOICE_LANGUAGE_FALLBACK: dict[str, str] = {"hi-Latn": "hi"}
 
 def voice_language_for(language: str | None) -> str:
     """The language whose voices speak `language`, following the documented fallbacks."""

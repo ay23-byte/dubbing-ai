@@ -54,7 +54,7 @@ def verify_clips(segments: list[dict], clips: list[dict], language: str, engine,
     records = []
     for position, (segment, clip) in enumerate(zip(segments, clips, strict=True)):
         checkpoint()
-        if clip.get("index") != position:
+        if clip.get("index") != int(segment.get("index", position)):
             raise ValueError("lexical verification received mismatched clip ordering")
         text = str(segment.get("translated_text") or "").strip()
         if not text:
@@ -64,7 +64,12 @@ def verify_clips(segments: list[dict], clips: list[dict], language: str, engine,
         # Whisper uses ISO language codes; region and transliteration qualifiers are not model codes.
         spoken_language = str(clip.get("spoken_as") or language)
         asr_language = spoken_language.split("-")[0]
-        spoken = normalize(text, spoken_language).spoken
+        intended = str(segment.get("spoken_text") or text)
+        if language == "hi-Latn" and spoken_language == "hi" and not segment.get("spoken_text"):
+            from .tts.text import hinglish_to_devanagari
+
+            intended = hinglish_to_devanagari(text)
+        spoken = normalize(intended, spoken_language).spoken
 
         def transcribe(_samples, _rate, _language, path=path, asr_language=asr_language):
             result = engine.transcribe(path, language=asr_language)
@@ -72,7 +77,7 @@ def verify_clips(segments: list[dict], clips: list[dict], language: str, engine,
             return hypothesis, engine.model
 
         verdict = check_lexical(
-            samples, rate, spoken_text=spoken, raw_text=text, language=language, transcribe=transcribe
+            samples, rate, spoken_text=spoken, raw_text=intended, language=spoken_language, transcribe=transcribe
         )
         records.append({"index": position, **verdict.to_dict(),
                         "passed": verdict.executed and bool(verdict.hypothesis.strip()) and not verdict.failed})

@@ -164,6 +164,7 @@ def test_transliterate_output_converts_devanagari_to_latin(tmp_path: Path) -> No
     texts = [row["translated_text"] for row in context.output("translate")["segments"]]
     assert all(text.isascii() for text in texts), texts
     assert texts[0].lower().startswith("suprabhaat")
+    assert context.output("translate")["segments"][0]["spoken_text"] == "सुप्रभात"
 
 
 def test_transliterate_output_refuses_a_pair_it_cannot_do_exactly(tmp_path: Path) -> None:
