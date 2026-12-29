@@ -320,6 +320,40 @@ class LocalNmtProvider:
                 )
         return detokenise(target_spm.decode(output_tokens))
 
+    def duration_candidates(self, text: str, original: str, source: str, target: str) -> list[str]:
+        """Generate complete alternate hypotheses with short-output search, never a hard word cutoff."""
+        from ..duration import compact_target, concise_source
+
+        translator, src_spm, tgt_spm, auto_eos, multilingual = self._load(source, target)
+        if not multilingual:
+            return []
+        tag = f"__{target}__"
+        alternatives = [compact_target(original, target)]
+        for variant in dict.fromkeys((concise_source(text, source), text)):
+            tokens = source_tokens(variant, src_spm, auto_source_eos=auto_eos)
+            tokens.insert(0, f"__{source}__")
+            # A full decoder limit, not a duration-derived cap: a short candidate must
+            # reach EOS naturally, not lose the last clause because a cap was reached.
+            for penalty in (0.0, 0.8):
+                result = translator.translate_batch(
+                    [tokens], target_prefix=[[tag]], beam_size=8, num_hypotheses=8,
+                    length_penalty=penalty, max_decoding_length=self.max_decoding_length,
+                    end_token=START_TOKEN, no_repeat_ngram_size=self.no_repeat_ngram_size,
+                )[0]
+                for hypothesis in result.hypotheses:
+                    output = list(hypothesis)
+                    if output and output[0] == START_TOKEN:
+                        output.pop(0)
+                    if output and output[0] == tag:
+                        output.pop(0)
+                    if output and len(output) < self.max_decoding_length - 1 and not degenerate(output):
+                        candidate = detokenise(tgt_spm.decode(output))
+                        alternatives.extend((candidate, compact_target(candidate, target)))
+        return list(dict.fromkeys(candidate for candidate in alternatives if candidate and candidate != original))
+
+    def reverse_for_duration(self, text: str, source: str, target: str) -> str:
+        return self._translate_one(text, self._load(target, source), target, source)
+
     def translate(self, batch: BatchRequest, *, prompt: PromptPayload | None = None) -> ProviderResponse:
         source = batch.source_language
         target = batch.target_language

@@ -12,6 +12,13 @@ number that was measured is written as a number. Where something is unverified, 
 
 ## Unreleased — PR #19 CI and timing fixes
 
+- Fix the measured-overrun dead end: generate bounded local neural alternatives, screen numeric facts,
+  names, glossary and same-model round-trip agreement, and render real candidate WAVs. Keep the same
+  maximum synthesis rate and alignment stretch. Refuse unresolved timing failures as before.
+- Checkpoint the selected spoken translation with synthesis; alignment, subtitles, independent lexical
+  verification, delivery and Phase 14 evidence all use the selected cues after a retry or resume.
+  Same-model reverse translation is not an independent semantic quality approval.
+
 - Match PostgreSQL credit function signatures explicitly for reserve and settle calls, including atomic delivery.
 - Use the real seeded project title in browser lifecycle and screenshot assertions.
 - Share measured silence budgets between synthesis and alignment, preserve segment IDs, and record the selected

@@ -145,7 +145,7 @@ class DeliveryStore(PipelineStore):
                         "export", "export conflicts with a deleted or foreign object", code="EXPORT_CONFLICT"
                     )
             # Persist the cues used in the verified export for the customer's preview.
-            for cue in outputs["translate"]["segments"]:
+            for cue in (outputs.get("synthesize", {}).get("segments") or outputs["translate"]["segments"]):
                 cursor.execute(
                     """insert into subtitles(project_id, sequence, start_ms, end_ms, language,
                                               source_text, translated_text)

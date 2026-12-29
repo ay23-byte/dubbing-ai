@@ -431,8 +431,12 @@ def run_pair(pair: Pair, sources: dict[str, Source], work_root: Path, *, dataset
                 for row in context.output(name).get("segments", [])
             ]
         if name == "synthesize":
+            run.stages[name]["effective_segments"] = [
+                {key: row.get(key) for key in ("index", "source_text", "translated_text")}
+                for row in production.effective_translation(context)
+            ]
             run.stages[name]["takes"] = [
-                {key: row.get(key) for key in ("index", "slot_ms", "rate", "refit", "padding")}
+                {key: row.get(key) for key in ("index", "slot_ms", "rate", "refit", "padding", "duration_repair")}
                 for row in output.get("clips", [])
             ]
         if name == "align":
@@ -444,7 +448,7 @@ def run_pair(pair: Pair, sources: dict[str, Source], work_root: Path, *, dataset
 
     # ------------------------------------------------------------------ measurements
     asr_rows = context.output("asr").get("segments", [])
-    translated_rows = context.output("translate").get("segments", [])
+    translated_rows = production.effective_translation(context)
     hypothesis = " ".join(str(row.get("text") or "") for row in asr_rows)
     translated_text = " ".join(str(row.get("translated_text") or "") for row in translated_rows)
 

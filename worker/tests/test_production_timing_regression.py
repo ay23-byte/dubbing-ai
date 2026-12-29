@@ -57,3 +57,80 @@ def test_synthesis_refits_overflow_and_keeps_segment_identity(tmp_path):
     assert not alignment["regenerate"]
     assert [row["segment_id"] for row in alignment["placements"]] == [7, 9]
     assert all(row["length_samples"] <= 24000 for row in alignment["placements"])
+
+
+def test_measured_overrun_retranslates_and_checkpoints_actual_spoken_cues(tmp_path):
+    from dubverse_worker.mt.duration import acceptable, concise_source
+    from dubverse_worker.mt.types import TranslationSegment
+
+    original = "आपका टिकट 1234 भेज दिया गया था।"
+    revised = "आपका टिकट 1234 भेजा गया।"
+    source = "Your ticket 1234 was sent."
+    row = TranslationSegment(5, 0, 0, 1000, source, "en")
+    assert not acceptable(row, original, "टिकट भेजा गया।", target="hi", glossary=None,
+                          original_back=source, candidate_back=source)
+    assert concise_source("This is Alex calling from customer service.", "en") == "Alex from customer service."
+    calls = []
+
+    class TestTTS:
+        def synthesize(self, text, *, language, voice, destination, rate):
+            calls.append((text, rate))
+            seconds = 0.95 if text == revised else 1.35
+            samples = np.arange(round(24000 * seconds))
+            write_wav(destination, 0.15 * np.sin(samples * 0.1), 24000)
+
+    class TestMT:
+        def duration_candidates(self, **kwargs):
+            assert kwargs["source_text"] == source
+            assert kwargs["slot_ms"] == 1000
+            return [revised]
+
+    context = StageContext(
+        job_id="fit", project_id=1, workspace_id="test", work_dir=tmp_path,
+        payload={"source_language": "en", "target_language": "hi"},
+        outputs={
+            "translate": {"segments": [{"index": 5, "start_ms": 0, "end_ms": 850, "speaker": "A",
+                                       "source_text": source, "translated_text": original}]},
+            "validate": {"duration_seconds": 1.0}, "extract": {"duration_seconds": 1.0},
+        },
+    )
+    with patch.object(
+        production, "_adapter", side_effect=lambda _context, kind: TestTTS() if kind == "tts" else TestMT()
+    ):
+        synthesis = production.synthesize(context)
+    assert synthesis["clips"][0]["duration_repair"]["selected_ms"] == 950.0
+    assert synthesis["segments"][0]["translated_text"] == revised
+    assert context.output("translate")["segments"][0]["translated_text"] == original
+    context.outputs["synthesize"] = synthesis
+    assert production.effective_translation(context)[0]["translated_text"] == revised
+    assert not production.align(context)["regenerate"]
+    assert calls[-1] == (revised, 1.12)
+
+
+def test_unresolved_overrun_still_fails_alignment(tmp_path):
+    class TestTTS:
+        def synthesize(self, text, *, language, voice, destination, rate):
+            samples = np.arange(32000)
+            write_wav(destination, 0.15 * np.sin(samples * 0.1), 24000)
+
+    class TestMT:
+        def duration_candidates(self, **kwargs):
+            return ["दूसरा वाक्य।"]
+
+    context = StageContext(
+        job_id="fit", project_id=1, workspace_id="test", work_dir=tmp_path,
+        payload={"source_language": "en", "target_language": "hi"},
+        outputs={
+            "translate": {"segments": [{"index": 5, "start_ms": 0, "end_ms": 850,
+                                       "source_text": "A sentence.", "translated_text": "एक वाक्य।"}]},
+            "validate": {"duration_seconds": 1.0}, "extract": {"duration_seconds": 1.0},
+        },
+    )
+    with patch.object(
+        production, "_adapter", side_effect=lambda _context, kind: TestTTS() if kind == "tts" else TestMT()
+    ):
+        synthesis = production.synthesize(context)
+    assert synthesis["clips"][0]["duration_repair"]["selected_ms"] is None
+    assert synthesis["segments"][0]["translated_text"] == "एक वाक्य।"
+    context.outputs["synthesize"] = synthesis
+    assert production.align(context)["regenerate"]
