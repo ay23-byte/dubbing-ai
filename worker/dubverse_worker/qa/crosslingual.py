@@ -422,6 +422,24 @@ def run_pair(pair: Pair, sources: dict[str, Source], work_root: Path, *, dataset
         if name == "translate" and pipeline_target != pair.target:
             run.stages["transliteration"] = transliterate_output(context, pipeline_target, pair.target)
             context.payload["target_language"] = pair.target
+        # Keep debugging evidence even if mix/render fails before aggregate measurements.
+        # This harness uses our own public test fixtures, not customer transcripts.
+        if name == "translate":
+            run.stages[name]["segments"] = [
+                {key: row.get(key) for key in ("index", "start_ms", "end_ms", "source_text", "translated_text")}
+                for row in context.output(name).get("segments", [])
+            ]
+        if name == "synthesize":
+            run.stages[name]["takes"] = [
+                {key: row.get(key) for key in ("index", "slot_ms", "rate", "refit", "padding")}
+                for row in output.get("clips", [])
+            ]
+        if name == "align":
+            run.stages[name]["regenerate"] = output.get("regenerate", [])
+            run.stages[name]["placements"] = [
+                {key: row.get(key) for key in ("segment_id", "start_ms", "end_ms", "clip_ms", "rate", "flags")}
+                for row in output.get("placements", [])
+            ]
 
     # ------------------------------------------------------------------ measurements
     asr_rows = context.output("asr").get("segments", [])

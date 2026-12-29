@@ -26,13 +26,15 @@ What this adapter deliberately does *not* do:
     and called translation.
 
 The tokenisation recipe is the one Argos Translate uses for the same checkpoints: SentencePiece source encoding,
-CTranslate2 decoding with the Marian start token as target prefix, SentencePiece target decoding, then a light
+CTranslate2 decoding with the model-owned decoder start token, explicit source EOS when required,
+SentencePiece target decoding, then a light
 detokenisation pass for punctuation spacing. `worker/tests/test_phase14_nmt.py` pins the recipe with injected
 fakes so the assembly logic is testable without a 100 MB download.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -52,6 +54,14 @@ from ..types import (
 
 #: The Marian decoder's end token, and the token a hypothesis may start with.
 START_TOKEN = "</s>"
+
+
+def source_tokens(text: str, tokenizer: Any, *, auto_source_eos: bool) -> list[str]:
+    """Match MarianTokenizer: append EOS exactly once unless CTranslate2 does it itself."""
+    tokens = list(tokenizer.encode(text, out_type=str))
+    if tokens and not auto_source_eos and tokens[-1] != START_TOKEN:
+        tokens.append(START_TOKEN)
+    return tokens
 
 #: Greedy by default, and the choice is measured rather than stylistic: inside the production image, beam 4 on
 #: these checkpoints searched for ways to avoid repeating a trigram and settled on lists of synonyms ("सुप्रभात,
@@ -136,7 +146,7 @@ class LocalNmtProvider:
         #: Injected in tests, and usable by an operator who wants a different CTranslate2 entry point.
         self._translator_factory = translator_factory
         self._tokenizer_factory = tokenizer_factory
-        self._models: dict[tuple[str, str], tuple[Any, Any, Any]] = {}
+        self._models: dict[tuple[str, str], tuple[Any, Any, Any, bool]] = {}
 
     # ------------------------------------------------------------------ discovery
     def pair_directory(self, source: str, target: str) -> Path | None:
@@ -200,7 +210,7 @@ class LocalNmtProvider:
         )
 
     # ------------------------------------------------------------------ loading
-    def _load(self, source: str, target: str) -> tuple[Any, Any, Any]:
+    def _load(self, source: str, target: str) -> tuple[Any, Any, Any, bool]:
         key = (source, target)
         if key in self._models:
             return self._models[key]
@@ -249,7 +259,12 @@ class LocalNmtProvider:
                 f"the {source} -> {target} checkpoint could not be loaded: {error}",
                 details={"code": "MT_MODEL_UNLOADABLE", "provider": self.name, "directory": str(folder)},
             ) from error
-        loaded = (translator, source_spm, target_spm)
+        # TransformersConverter does not insert special source tokens at inference time.
+        # A native Marian conversion can opt in to automatic EOS, so honor the actual
+        # model config rather than sending either no EOS or two of them.
+        config_file = model_dir / "config.json"
+        config = json.loads(config_file.read_text(encoding="utf-8")) if config_file.is_file() else {}
+        loaded = (translator, source_spm, target_spm, config.get("add_source_eos") is True)
         self._models[key] = loaded
         return loaded
 
@@ -262,9 +277,9 @@ class LocalNmtProvider:
         return None
 
     # ------------------------------------------------------------------ translation
-    def _translate_one(self, text: str, loaded: tuple[Any, Any, Any]) -> str:
-        translator, source_spm, target_spm = loaded
-        tokens = list(source_spm.encode(text, out_type=str))
+    def _translate_one(self, text: str, loaded: tuple[Any, Any, Any, bool]) -> str:
+        translator, source_spm, target_spm, auto_source_eos = loaded
+        tokens = source_tokens(text, source_spm, auto_source_eos=auto_source_eos)
         if not tokens:
             return ""
         # No `target_prefix`. A CTranslate2 Marian model already starts the decoder with its own `</s>`, and
@@ -278,7 +293,8 @@ class LocalNmtProvider:
         # The cap is proportional to the source: a translation of n tokens is very rarely longer than 3n + 8, and
         # the run that produced a list of eighteen greetings from a two-word segment proved the model needs to be
         # told when to stop *and* that the recogniser will hand it two-word segments.
-        limit = min(self.max_decoding_length, max(8, 3 * len(tokens) + 8))
+        source_length = len(tokens) - int(tokens[-1] == START_TOKEN)
+        limit = min(self.max_decoding_length, max(8, 3 * source_length + 8))
         results = translator.translate_batch(
             [tokens],
             beam_size=self.beam_size,

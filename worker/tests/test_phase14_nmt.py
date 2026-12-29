@@ -137,6 +137,7 @@ def test_translation_asks_for_the_end_token_and_never_prefixes(tmp_path: Path) -
     response = make_provider(tmp_path, translator).translate(batch("en", "hi", ["Hello, world!"]))
     assert response.translations == {0: "नमस्ते दुनिया!"}
     call = translator.calls[0]
+    assert call["source"] == [["Hello,", "world!", "</s>"]]
     assert "target_prefix" not in call
     assert call["end_token"] == "</s>"
     assert call["no_repeat_ngram_size"] == 3
@@ -146,6 +147,14 @@ def test_translation_asks_for_the_end_token_and_never_prefixes(tmp_path: Path) -
     assert response.model == "opus-mt-ct2:en-hi"
     assert response.detected_source_language == "en"
     assert response.usage.input_chars == 13
+
+
+def test_native_conversion_does_not_receive_duplicate_eos(tmp_path: Path) -> None:
+    folder = build_tree(tmp_path, "en-hi")
+    (folder / "config.json").write_text('{"add_source_eos": true}', encoding="utf-8")
+    translator = FakeTranslator()
+    make_provider(tmp_path, translator).translate(batch("en", "hi", ["Hello world"]))
+    assert translator.calls[0]["source"] == [["Hello", "world"]]
 
 
 def test_translation_refuses_an_undeclared_pair_before_touching_the_model(tmp_path: Path) -> None:

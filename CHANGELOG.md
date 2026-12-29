@@ -16,7 +16,10 @@ number that was measured is written as a number. Where something is unverified, 
 - Use the real seeded project title in browser lifecycle and screenshot assertions.
 - Share measured silence budgets between synthesis and alignment, preserve segment IDs, and record the selected
   take's actual rate. Use bounded per-voice re-synthesis and sample-accurate placements; refuse speech overruns.
-- Add focused timing regression tests. Full PostgreSQL, browser and live multilingual acceptance remain CI gates.
+- Supply the source end token required by converted Marian models, respecting native CTranslate2 automatic EOS.
+  Keep per-line translation and timing evidence when the cross-language run fails.
+- Add focused timing and input-token regression tests. Full PostgreSQL, browser and live multilingual acceptance
+  remain CI gates.
 
 ## [v0.18.0-rc.1] — 2026-12-26 — the release audit that decided not to call it a release
 
