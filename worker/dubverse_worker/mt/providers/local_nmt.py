@@ -328,7 +328,7 @@ class LocalNmtProvider:
         if not multilingual:
             return []
         tag = f"__{target}__"
-        alternatives = [compact_target(original, target)]
+        alternatives = [compact_target(original, target, source_text=text)]
         for variant in dict.fromkeys((concise_source(text, source), text)):
             tokens = source_tokens(variant, src_spm, auto_source_eos=auto_eos)
             tokens.insert(0, f"__{source}__")
@@ -348,7 +348,7 @@ class LocalNmtProvider:
                         output.pop(0)
                     if output and len(output) < self.max_decoding_length - 1 and not degenerate(output):
                         candidate = detokenise(tgt_spm.decode(output))
-                        alternatives.extend((candidate, compact_target(candidate, target)))
+                        alternatives.extend((candidate, compact_target(candidate, target, source_text=text)))
         return list(dict.fromkeys(candidate for candidate in alternatives if candidate and candidate != original))
 
     def reverse_for_duration(self, text: str, source: str, target: str) -> str:

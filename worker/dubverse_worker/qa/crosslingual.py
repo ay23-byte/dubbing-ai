@@ -436,7 +436,9 @@ def run_pair(pair: Pair, sources: dict[str, Source], work_root: Path, *, dataset
                 for row in production.effective_translation(context)
             ]
             run.stages[name]["takes"] = [
-                {key: row.get(key) for key in ("index", "slot_ms", "rate", "refit", "padding", "duration_repair")}
+                {key: row.get(key) for key in (
+                    "index", "slot_ms", "rate", "refit", "padding", "duration_repair", "pause_compaction"
+                )}
                 for row in output.get("clips", [])
             ]
         if name == "align":

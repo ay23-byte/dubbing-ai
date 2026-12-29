@@ -301,6 +301,19 @@ def effective_translation(context: StageContext) -> list[dict]:
     return list(context.output("synthesize").get("segments") or context.output("translate").get("segments", []))
 
 
+def _compact_take_pauses(path: Path, limit_ms: float) -> dict:
+    """Use only genuinely silent internal padding to meet the unchanged timing bound."""
+    from ..audio.cleanup import compact_internal_pauses
+    from ..media.extract import write_wav
+
+    samples, rate = _clip_samples(path)
+    excess = max(0.0, len(samples) * 1000.0 / rate - limit_ms)
+    compacted, report = compact_internal_pauses(samples, rate, remove_ms=excess + (1 if excess else 0))
+    if report["removed_ms"]:
+        write_wav(path, compacted, rate)
+    return report
+
+
 def _duration_repair(context, adapter, segment, text, target, voice, destination, slot_ms, limit):
     """Try bounded, semantically screened local MT alternatives and measure every take."""
     from ..tts.prosody import MAX_FIT_RATE
@@ -331,7 +344,9 @@ def _duration_repair(context, adapter, segment, text, target, voice, destination
                                destination=candidate_file, rate=MAX_FIT_RATE)
             padding = _trim_take(candidate_file)
             measured = _clip_seconds(candidate_file) * 1000.0
-            attempts.append({"text": candidate_text, "duration_ms": round(measured, 1)})
+            pauses = _compact_take_pauses(candidate_file, limit) if measured > limit else None
+            measured = _clip_seconds(candidate_file) * 1000.0
+            attempts.append({"text": candidate_text, "duration_ms": round(measured, 1), "pauses": pauses})
             if 0 < measured <= limit:
                 candidate_file.replace(destination)
                 return candidate_text, padding, measured, attempts
@@ -457,6 +472,10 @@ def synthesize(context: StageContext) -> dict:
                          "overflow": True, "reason": decision.action}
 
         spoken_ms = _clip_seconds(destination) * 1000.0
+        pauses = None
+        if slot_ms and spoken_ms > slot_ms * slot_options.max_stretch:
+            pauses = _compact_take_pauses(destination, slot_ms * slot_options.max_stretch)
+            spoken_ms = _clip_seconds(destination) * 1000.0
         # The old path merely reported overflow and passed the same impossible
         # take to mix. Repair the text now, before any timeline or subtitle is built.
         repair = None
@@ -497,6 +516,7 @@ def synthesize(context: StageContext) -> dict:
                 "rate": actual_rate,
                 "refit": refit,
                 "duration_repair": repair,
+                "pause_compaction": pauses,
                 "padding": padding,
             }
         )

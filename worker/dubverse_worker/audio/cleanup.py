@@ -329,3 +329,53 @@ __all__ = [
     "spectral_report",
     "trim_edges",
 ]
+
+
+def compact_internal_pauses(
+    samples: np.ndarray, sample_rate: int, *, remove_ms: float,
+) -> tuple[np.ndarray, dict]:
+    """Remove only measured near-silent internal pause centres, retaining 120 ms.
+
+    Use peak, rather than RMS, so a quiet consonant or breath above -48 dBFS
+    prevents that frame from being edited. Never trim edges or change speech rate.
+    Only pauses of at least 180 ms are eligible; report every removed interval.
+    """
+    x = as_mono(samples)
+    frame = max(1, round(sample_rate * 0.01))
+    count = x.size // frame
+    budget = max(0, int(remove_ms * sample_rate / 1000))
+    if count < 20 or budget == 0:
+        return x, {"removed_ms": 0.0, "intervals": []}
+    quiet = np.max(np.abs(x[:count * frame].reshape(count, frame)), axis=1) <= db_to_amplitude(-48)
+    # Exclude leading/trailing padding and preserve both voiced boundaries.
+    changes = np.diff(np.r_[False, quiet, False].astype(np.int8))
+    starts = np.flatnonzero(changes == 1)
+    ends = np.flatnonzero(changes == -1)
+    intervals = []
+    keep = round(sample_rate * 0.12)
+    for start, end in sorted(zip(starts, ends, strict=True), key=lambda item: item[0]):
+        left, right = int(start) * frame, int(end) * frame
+        if left == 0 or right >= count * frame or right - left < round(sample_rate * 0.18):
+            continue
+        remove = min(budget, right - left - keep)
+        if remove <= 0:
+            continue
+        cut_start = left + (right - left - remove) // 2
+        cut_end = cut_start + remove
+        intervals.append((cut_start, cut_end))
+        budget -= remove
+        if budget == 0:
+            break
+    if not intervals:
+        return x, {"removed_ms": 0.0, "intervals": []}
+    pieces = []
+    cursor = 0
+    for left, right in intervals:
+        pieces.append(x[cursor:left])
+        cursor = right
+    pieces.append(x[cursor:])
+    out = np.concatenate(pieces)
+    return out, {
+        "removed_ms": round(1000 * (x.size - out.size) / sample_rate, 2),
+        "intervals": [[round(1000 * a / sample_rate, 2), round(1000 * b / sample_rate, 2)] for a, b in intervals],
+    }

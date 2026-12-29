@@ -134,3 +134,41 @@ def test_unresolved_overrun_still_fails_alignment(tmp_path):
     assert synthesis["segments"][0]["translated_text"] == "एक वाक्य।"
     context.outputs["synthesize"] = synthesis
     assert production.align(context)["regenerate"]
+
+
+def test_japanese_calendar_numbers_preserve_date_and_id():
+    from dubverse_worker.mt.duration import acceptable, calendar_facts, compact_target
+    from dubverse_worker.mt.types import TranslationSegment
+
+    source = "Your order 56789 was shipped on 9 May and arrives on Friday."
+    original = "あなたの注文56789は5月9日に送られており、金曜日に到着します。"
+    candidate = compact_target(original, "ja", source_text=source)
+    assert candidate == "ご注文56789は5月9日発送、金曜到着です。"
+    assert calendar_facts(source, "en") == calendar_facts(candidate, "ja")
+    row = TranslationSegment(2, 0, 0, 3000, source, "en")
+    assert acceptable(row, original, candidate, target="ja", glossary=None,
+                      original_back=source, candidate_back=source)
+    for changed in (candidate.replace("5月", "6月"), candidate.replace("9日", "8日"),
+                    candidate.replace("56789", "56788")):
+        assert not acceptable(row, original, changed, target="ja", glossary=None,
+                              original_back=source, candidate_back=source)
+
+
+def test_pause_compaction_only_removes_quiet_interior_and_preserves_voice():
+    from dubverse_worker.audio.cleanup import compact_internal_pauses
+
+    sr = 24000
+    voice = np.sin(np.arange(sr) * 0.1) * 0.2
+    # 350ms silence in the middle, 200ms at the edges: only 230ms interior removable.
+    edge = np.zeros(sr // 5)
+    middle = np.zeros(int(sr * 0.35))
+    signal = np.concatenate((edge, voice, middle, voice, edge))
+    compacted, report = compact_internal_pauses(signal, sr, remove_ms=1000)
+    assert report["removed_ms"] == 230
+    assert np.array_equal(compacted, np.concatenate((edge, voice, np.zeros(int(sr * 0.12)), voice, edge)))
+    # A voiced or breathy interval above the peak floor must stay intact.
+    voiced_pause = np.full(int(sr * 0.35), 0.015)
+    signal = np.concatenate((voice, voiced_pause, voice))
+    compacted, report = compact_internal_pauses(signal, sr, remove_ms=1000)
+    assert report["removed_ms"] == 0
+    assert np.array_equal(compacted, signal)

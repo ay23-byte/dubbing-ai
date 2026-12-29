@@ -12,6 +12,12 @@ number that was measured is written as a number. Where something is unverified, 
 
 ## Unreleased — PR #19 CI and timing fixes
 
+- Compare multilingual calendar dates by month and day instead of rejecting an added numeric month.
+  Preserve exact remaining numeric identifiers. Japanese labelled IDs are spoken digit by digit,
+  and short scheduled-delivery phrasing is considered by the same semantic screen.
+- Recover genuinely silent internal padding (peak below -48 dBFS; retain at least 120 ms)
+  before retranslation and for candidate takes. No phoneme clipping or timing-limit change.
+
 - Fix the measured-overrun dead end: generate bounded local neural alternatives, screen numeric facts,
   names, glossary and same-model round-trip agreement, and render real candidate WAVs. Keep the same
   maximum synthesis rate and alignment stretch. Refuse unresolved timing failures as before.

@@ -54,11 +54,67 @@ def concise_source(text: str, language: str) -> str:
     return result
 
 
-def compact_target(text: str, language: str) -> str:
+def compact_target(text: str, language: str, *, source_text: str = "") -> str:
     result = text
     for pattern, replacement in _TARGET.get(language, ()):
         result = re.sub(pattern, replacement, result)
+    # Scheduled delivery in a single shipment update permits a future form; do
+    # not turn habitual present-tense customer statements into future promises.
+    if language == "hi" and re.search(r"\b(?:shipped|dispatched|sent)\b", source_text, re.I) and re.search(
+        r"\b(?:arrives|will arrive)\b", source_text, re.I
+    ):
+        result = re.sub(
+            r"((?:सोम|मंगल|बुध|गुरु|शुक्र|शनि|रवि)वार) को प(?:हुं|हुँ)चता है",
+            r"\1 पहुँचेगा", result,
+        )
+    if language == "ja":
+        result = re.sub(r"([月火水木金土日])曜日(?=到着)", r"\1曜", result)
+        result = result.replace("到着します。", "到着です。")
     return result
+
+
+_MONTHS = {
+    "en": ("January", "February", "March", "April", "May", "June", "July", "August",
+           "September", "October", "November", "December"),
+    "hi": ("जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त",
+           "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"),
+}
+
+
+def calendar_facts(text: str, language: str) -> tuple[Counter, Counter]:
+    """Compare calendar dates as month/day facts rather than surface digit counts.
+
+    March 12 and 3月12日 carry the same date, whereas 4月12日 or 3月21日 do not.
+    Numeric identifiers outside recognised dates remain counted exactly.
+    """
+    text = normalise_digits(text)
+    dates: Counter = Counter()
+
+    def record(day: int, month: int) -> str:
+        if not 1 <= day <= 31 or not 1 <= month <= 12:
+            return f"{month} {day}"
+        dates[(month, day)] += 1
+        return " "
+
+    if language == "ja":
+        text = re.sub(
+            r"(\d{1,2})月\s*(\d{1,2})日",
+            lambda m: record(int(m[2]), int(m[1])), text,
+        )
+    elif language in _MONTHS:
+        months = {month.casefold(): i for i, month in enumerate(_MONTHS[language], 1)}
+        if language == "hi":
+            months.update({"फरवरी": 2, "सितम्बर": 9, "नवम्बर": 11, "दिसम्बर": 12})
+        names = "|".join(months)
+        text = re.sub(
+            rf"(?<!\d)(\d{{1,2}})(?:st|nd|rd|th)?\s+({names})(?![A-Za-z])",
+            lambda m: record(int(m[1]), months[m[2].casefold()]), text, flags=re.I,
+        )
+        text = re.sub(
+            rf"(?<![A-Za-z])({names})\s+(\d{{1,2}})(?:st|nd|rd|th)?(?!\d)",
+            lambda m: record(int(m[2]), months[m[1].casefold()]), text, flags=re.I,
+        )
+    return dates, _numbers(text)
 
 
 def _numbers(text: str) -> Counter[str]:
@@ -72,7 +128,7 @@ def acceptable(
     if not candidate.strip() or candidate == original:
         return False
     # Require all literal numeric facts that the source provided, including counts.
-    if _numbers(candidate) != _numbers(source.source_text):
+    if calendar_facts(candidate, target) != calendar_facts(source.source_text, source.source_language):
         return False
     before = check_segment(source, original, target_language=target, glossary=glossary)
     after = check_segment(source, candidate, target_language=target, glossary=glossary)

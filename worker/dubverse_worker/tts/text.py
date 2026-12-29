@@ -633,6 +633,18 @@ def _ordinal_suffix(value: int, language: str) -> str:
     return ""
 
 
+_JA_IDENTIFIER = re.compile(
+    r"(注文番号|注文ID|注文|予約番号|追跡番号|受付番号|伝票番号|請求番号|顧客番号|商品番号)"
+    r"\s*(\d{4,})(?![\d.,円個件月日])"
+)
+_JA_DIGITS = ("ゼロ", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう")
+
+
+def japanese_identifier_words(text: str) -> str:
+    """Read labelled identifiers digit by digit, not as a large cardinal quantity."""
+    return _JA_IDENTIFIER.sub(lambda match: match[1] + "".join(_JA_DIGITS[int(d)] for d in match[2]), text)
+
+
 class TextNormalizer:
     """Turns written text into the words a speaker would say, in the target language."""
 
@@ -790,6 +802,11 @@ class TextNormalizer:
                 return raw
             return number_words(value, lang)
 
+        if lang == "ja":
+            spoken = japanese_identifier_words(text)
+            if spoken != text:
+                rules.append("Japanese labelled identifier digits")
+                text = spoken
         text = _SCI.sub(sci, text)
         text = _VERSION.sub(version, text)
         text = _MONEY.sub(money, text)
